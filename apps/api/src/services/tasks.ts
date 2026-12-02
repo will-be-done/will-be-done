@@ -60,7 +60,7 @@ export interface TaskSchedule {
 
 type SpaceDatabase = Awaited<ReturnType<typeof getSpaceDatabase>>;
 
-const replaceTask = action({
+export const replaceTask = action({
   name: "replaceApiTask",
   args: {
     task: tasksTable.v(),

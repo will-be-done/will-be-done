@@ -65,6 +65,10 @@ For HTTPS access, put a reverse proxy in front of port 3000 and allow WebSocket
 connections for sync. Use the resulting base URL in your browser or
 [desktop app](/docs/install/).
 
+To let AI assistants such as Claude work with your tasks, connect them to
+`/api/mcp` on the same base URL. See
+[Self-hosted servers](/docs/api/#self-hosted-servers) in the API docs.
+
 Your server is separate from the cloud app. An account on it is a new account,
 even with the same email and password, and it never syncs with the cloud. To
 sync your devices through your server, sign in to it on each of them: open its

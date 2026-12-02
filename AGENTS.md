@@ -161,6 +161,12 @@ or how results open, read @docs/search.md. Update it in the same change.
 Before changing space membership, roles, invites, or how viewers are kept from
 writing, read @docs/sharing.md and update it in the same change.
 
+# MCP
+
+Before changing the MCP server in `apps/api/src/mcp`, its tools, their output format, batching,
+or MCP auth, read @docs/mcp.md. It explains how the tools keep assistants to a few round trips
+(view-shaped reads, array writes, all-or-nothing batches). Update it in the same change.
+
 # Query Performance
 
 For API handlers, request hooks, and user-triggered actions:
