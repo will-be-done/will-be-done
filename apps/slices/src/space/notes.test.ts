@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { DB, execSync, selectSync, syncDispatch } from "@will-be-done/hyperdb";
+import {
+  DB,
+  execSync,
+  selectSync,
+  syncDispatch,
+  type HyperDB,
+} from "@will-be-done/hyperdb";
 import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
-import { dbIdTrait } from "../traits";
+import { currentUserTrait, dbIdTrait } from "../traits";
 import { createItem, checklistItemChildren } from "./checklistItems";
 import { appHandleDrop } from "./app";
 import { addToDailyList, dailyEntryByTaskId } from "./dailyEntries";
@@ -43,7 +49,7 @@ function createDB() {
   return { db, sectionId: section.id };
 }
 
-function addTask(db: DB, projectSectionId: string, id: string) {
+function addTask(db: HyperDB, projectSectionId: string, id: string) {
   return syncDispatch(
     db,
     createTaskInSection({
@@ -55,6 +61,35 @@ function addTask(db: DB, projectSectionId: string, id: string) {
 }
 
 describe("notes", () => {
+  it("records who created a task and keeps it across conversions", () => {
+    const { db, sectionId } = createDB();
+    const task = addTask(
+      db.withTraits(currentUserTrait("creator")),
+      sectionId,
+      "task-1",
+    );
+    expect(task.createdBy).toBe("creator");
+    expect(addTask(db, sectionId, "task-2")).not.toHaveProperty("createdBy");
+
+    const converter = db.withTraits(currentUserTrait("converter"));
+    const note = syncDispatch(
+      converter,
+      convertTaskToNote({ taskId: task.id }),
+    );
+    expect(note.createdBy).toBe("creator");
+    const back = syncDispatch(
+      converter,
+      convertNoteToTask({ noteId: note.id }),
+    );
+    expect(back.createdBy).toBe("creator");
+    expect(
+      syncDispatch(
+        converter,
+        createNoteNextToSectionItem({ itemId: back.id, position: "after" }),
+      ).createdBy,
+    ).toBe("converter");
+  });
+
   it("converts a task to a note in place, dropping schedule, stash and checklist", () => {
     const { db, sectionId } = createDB();
     const task = addTask(db, sectionId, "task-1");

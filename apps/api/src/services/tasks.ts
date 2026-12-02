@@ -44,6 +44,7 @@ export interface PublicTask {
   state: PublicTaskState;
   projectSectionId: string;
   nature: PublicTaskNature;
+  createdBy: string | null;
   createdAt: number;
   lastToggledAt: number;
   scheduledDate: string | null;
@@ -145,6 +146,7 @@ export function toPublicTask(
     state: task.state,
     projectSectionId: task.projectSectionId,
     nature: task.nature ?? "unknown",
+    createdBy: task.createdBy ?? null,
     createdAt: task.createdAt,
     lastToggledAt: task.lastToggledAt,
     scheduledDate: schedule?.date ?? null,

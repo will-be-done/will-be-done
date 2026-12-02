@@ -8,7 +8,7 @@ import {
 } from "@will-be-done/hyperdb";
 import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
 import { hyperDBStrictOptions } from "@will-be-done/slices";
-import { dbIdTrait } from "@will-be-done/slices/traits";
+import { currentUserTrait, dbIdTrait } from "@will-be-done/slices/traits";
 import { getDevtoolsEnabled } from "@/lib/devtools";
 import { openPersistentDriver } from "./persistentDriver";
 import type { SyncConfig } from "./syncTypes";
@@ -57,12 +57,18 @@ export const createStoreDbs = async (
     process.env.NODE_ENV === "development" || getDevtoolsEnabled()
       ? "default"
       : "disabled";
+  const traits = [
+    dbIdTrait(syncConfig.dbType, syncConfig.dbId),
+    ...(syncConfig.currentUserId
+      ? [currentUserTrait(syncConfig.currentUserId)]
+      : []),
+  ];
 
   const persistentDB = await withStoreStartupLock(dbName, async () => {
     const persistentDriver = await openPersistentDriver(dbName);
     const createPersistentDB = (dbName: string) =>
       new DB(persistentDriver, {
-        traits: [dbIdTrait(syncConfig.dbType, syncConfig.dbId)],
+        traits,
         tracer,
         ...hyperDBStrictOptions,
         dbName,
@@ -90,7 +96,7 @@ export const createStoreDbs = async (
   });
 
   const cacheDB = new DB(new BptreeInmemDriver(), {
-    traits: [dbIdTrait(syncConfig.dbType, syncConfig.dbId)],
+    traits,
     tracer,
     ...hyperDBStrictOptions,
     dbName: "hybrid-cache",

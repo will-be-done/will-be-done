@@ -13,7 +13,7 @@ import {
   getLatestChangeCursor,
 } from "@will-be-done/slices/common";
 import { hyperDBStrictOptions } from "@will-be-done/slices";
-import { dbIdTrait } from "@will-be-done/slices/traits";
+import { currentUserTrait, dbIdTrait } from "@will-be-done/slices/traits";
 import {
   applySearchIndexOps,
   createInboxIfNotExists,
@@ -50,10 +50,14 @@ export async function initPopupStore(spaceId: string) {
     syncStateTable,
   ];
 
+  const userId = authUtils.getUserId();
   const asyncDB = await withStoreStartupLock(dbName, async () => {
     const persistentDriver = await openPersistentDriver(dbName);
     const db = new DB(persistentDriver, {
-      traits: [dbIdTrait("space", spaceId)],
+      traits: [
+        dbIdTrait("space", spaceId),
+        ...(userId ? [currentUserTrait(userId)] : []),
+      ],
       ...hyperDBStrictOptions,
     });
 

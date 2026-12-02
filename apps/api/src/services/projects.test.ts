@@ -108,6 +108,7 @@ describe("listSpaceProjects", () => {
         title: "First",
         icon: "1",
         isInbox: true,
+        createdBy: null,
         createdAt: 100,
       },
       {
@@ -115,6 +116,7 @@ describe("listSpaceProjects", () => {
         title: "Second",
         icon: "2",
         isInbox: false,
+        createdBy: null,
         createdAt: 200,
       },
     ]);

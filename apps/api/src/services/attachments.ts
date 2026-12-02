@@ -36,14 +36,20 @@ type SpaceDatabase = Awaited<ReturnType<typeof getSpaceDatabase>>;
 type Parent = { parentType: AttachmentParentType; parentId: string };
 type Space = { spaceId: string; userId: string };
 
-export type PublicAttachment = Omit<Attachment, "type">;
+export type PublicAttachment = Omit<Attachment, "type" | "createdBy"> & {
+  createdBy: string | null;
+};
 export type PublicItemAttachment = Omit<ItemAttachment, "type"> &
   Parent & { attachment: PublicAttachment };
 
 const toPublicAttachment = ({
   type: _type,
+  createdBy,
   ...attachment
-}: Attachment): PublicAttachment => attachment;
+}: Attachment): PublicAttachment => ({
+  ...attachment,
+  createdBy: createdBy ?? null,
+});
 
 // Links read by their parent, whose type is known.
 const toPublicItemAttachment = (

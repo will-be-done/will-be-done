@@ -20,7 +20,7 @@ import {
   taskTemplateById,
 } from "./taskTemplates";
 import { createTaskFromTemplate } from "./tasks";
-import { dbIdTrait } from "@/traits";
+import { currentUserTrait, dbIdTrait } from "@/traits";
 import {
   checklistItemsTable,
   DailyList,
@@ -542,10 +542,12 @@ describe("taskTemplates timezone consistency", () => {
       createdAt: now,
       templateId: null,
       templateDate: null,
+      createdBy: "creator",
     };
 
+    // Another member converts it; the creator stays the task's.
     const template = syncDispatch(
-      db,
+      db.withTraits(currentUserTrait("converter")),
       action({
         name: "anonymousAction",
         args: {},
@@ -579,7 +581,9 @@ describe("taskTemplates timezone consistency", () => {
     );
 
     expect(template.title).toBe(task.title);
+    expect(template.createdBy).toBe("creator");
     expect(tasks).toHaveLength(1);
+    expect(tasks[0].createdBy).toBe("creator");
     expect(tasks[0].id).not.toBe(task.id);
     expect(tasks[0].templateId).toBe(template.id);
     expect(tasks[0].title).toBe(task.title);

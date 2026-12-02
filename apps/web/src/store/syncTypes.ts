@@ -11,6 +11,8 @@ export interface SyncConfig {
   uncachedTables?: TableDefinition[];
   syncableDBTables: TableDefinition[];
   tableNameMap: Record<string, TableDefinition>;
+  // Recorded as the creator of new space rows.
+  currentUserId?: string;
   // Run in the store's scope: work forked there stops with the store.
   beforeInit?: Effect.Effect<void, DatabaseError, Database | Scope.Scope>;
   afterInit: Effect.Effect<void, DatabaseError, Database | Scope.Scope>;

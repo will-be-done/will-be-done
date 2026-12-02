@@ -10,7 +10,7 @@ import { generateJitteredKeyBetween } from "fractional-indexing-jittered";
 import { uuidv7 } from "uuidv7";
 import { action, selector } from "../builders";
 import { changeId, changesTable, isDeletedChange } from "../common/changes";
-import { genUUIDV5Many } from "../traits";
+import { createdByField, genUUIDV5Many } from "../traits";
 import {
   attachmentIdsInMarkdown,
   removeRichTextDocAttachments,
@@ -521,6 +521,7 @@ export const createAttachment = action({
       size: attachment.size,
       sha256: attachment.sha256,
       createdAt: Date.now(),
+      ...(yield* createdByField()),
       ...(attachment.width !== undefined && { width: attachment.width }),
       ...(attachment.height !== undefined && { height: attachment.height }),
     };

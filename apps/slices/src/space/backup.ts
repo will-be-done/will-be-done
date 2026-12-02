@@ -62,6 +62,7 @@ import {
   type TrashSnapshot,
 } from "./tables";
 import { uuidv7 } from "uuidv7";
+import { createdByField, keepCreatedBy } from "../traits";
 import { attachmentRowProblem, imageSizeProblem } from "./attachments";
 
 // TODO: use type from  vackupValidator
@@ -70,6 +71,7 @@ interface ProjectSectionBackup {
   title: string;
   projectId: string;
   createdAt: number;
+  createdBy?: string;
   orderToken: string;
 }
 
@@ -83,6 +85,7 @@ interface TaskBackup {
   orderToken: string;
   lastToggledAt: number;
   createdAt: number;
+  createdBy?: string;
   nature?: "red" | "green" | "unknown";
   templateId: string | null;
   templateDate: number | null;
@@ -99,6 +102,7 @@ interface ProjectBackup {
   isInbox: boolean;
   orderToken: string;
   createdAt: number;
+  createdBy?: string;
 }
 
 interface DailyListBackup {
@@ -124,6 +128,7 @@ interface TaskTemplateBackup {
   repeatRule: string;
   repeatRuleDtStart?: number;
   createdAt: number;
+  createdBy?: string;
   lastGeneratedAt: number;
   projectSectionId: string;
   time?: string;
@@ -137,6 +142,7 @@ interface NoteBackup {
   content?: string;
   orderToken: string;
   createdAt: number;
+  createdBy?: string;
   projectSectionId: string;
 }
 
@@ -148,6 +154,7 @@ interface ChecklistItemBackup {
   state: "todo" | "done";
   content: string;
   createdAt: number;
+  createdBy?: string;
   checkedAt: number | null;
 }
 
@@ -156,6 +163,7 @@ interface MindmapBackup {
   title: string;
   orderToken: string;
   createdAt: number;
+  createdBy?: string;
 }
 
 interface MindmapNodeBackup {
@@ -173,6 +181,7 @@ interface MindmapNodeBackup {
   coverAttachmentId?: string | null;
   collapsed: boolean;
   createdAt: number;
+  createdBy?: string;
 }
 
 interface AttachmentBackup {
@@ -182,6 +191,7 @@ interface AttachmentBackup {
   size: number;
   sha256: string;
   createdAt: number;
+  createdBy?: string;
   width?: number;
   height?: number;
 }
@@ -255,6 +265,7 @@ const backupSchema = v.object({
       orderToken: v.string(),
       lastToggledAt: v.number(),
       createdAt: v.number(),
+      createdBy: v.optional(v.string()),
       nature: v.optional(
         v.union(v.literal("red"), v.literal("green"), v.literal("unknown")),
       ),
@@ -274,6 +285,7 @@ const backupSchema = v.object({
       isInbox: v.boolean(),
       orderToken: v.string(),
       createdAt: v.number(),
+      createdBy: v.optional(v.string()),
     }),
   ),
   dailyLists: v.array(
@@ -292,6 +304,7 @@ const backupSchema = v.object({
       repeatRuleDtStart: v.optional(v.number()),
       coverAttachmentId: v.optional(v.union(v.string(), v.null())),
       createdAt: v.number(),
+      createdBy: v.optional(v.string()),
       lastGeneratedAt: v.number(),
       projectSectionId: v.string(),
       time: v.optional(v.string()),
@@ -304,6 +317,7 @@ const backupSchema = v.object({
       title: v.string(),
       projectId: v.string(),
       createdAt: v.number(),
+      createdBy: v.optional(v.string()),
       orderToken: v.string(),
     }),
   ),
@@ -340,6 +354,7 @@ const backupSchema = v.object({
         state: v.union(v.literal("todo"), v.literal("done")),
         content: v.string(),
         createdAt: v.number(),
+        createdBy: v.optional(v.string()),
         checkedAt: v.union(v.number(), v.null()),
       }),
     ),
@@ -360,6 +375,7 @@ const backupSchema = v.object({
         title: v.string(),
         orderToken: v.string(),
         createdAt: v.number(),
+        createdBy: v.optional(v.string()),
       }),
     ),
   ),
@@ -380,6 +396,7 @@ const backupSchema = v.object({
         coverAttachmentId: v.optional(v.union(v.string(), v.null())),
         collapsed: v.boolean(),
         createdAt: v.number(),
+        createdBy: v.optional(v.string()),
       }),
     ),
   ),
@@ -391,6 +408,7 @@ const backupSchema = v.object({
         content: v.optional(v.string()),
         orderToken: v.string(),
         createdAt: v.number(),
+        createdBy: v.optional(v.string()),
         projectSectionId: v.string(),
         coverAttachmentId: v.optional(v.union(v.string(), v.null())),
       }),
@@ -405,6 +423,7 @@ const backupSchema = v.object({
         size: v.number(),
         sha256: v.string(),
         createdAt: v.number(),
+        createdBy: v.optional(v.string()),
         width: v.optional(v.number()),
         height: v.optional(v.number()),
       }),
@@ -613,6 +632,10 @@ const getNewModels = action({
   args: { backup: backupSchema },
   handler: function* getNewModels({ backup }) {
     const models: AnyModel[] = [];
+    // Imports carry no creator, so their rows are the importing user's.
+    const importedBy = yield* createdByField();
+    const creatorOf = (row: { createdBy?: string }) =>
+      row.createdBy === undefined ? importedBy : { createdBy: row.createdBy };
 
     const inboxProjectIdInBackup = backup.projects.find((p) => p.isInbox)?.id;
     const inboxProjectId = yield* getInboxProjectId({});
@@ -629,6 +652,7 @@ const getNewModels = action({
         isInbox: projectBackup.isInbox,
         orderToken: projectBackup.orderToken,
         createdAt: projectBackup.createdAt,
+        ...creatorOf(projectBackup),
       };
 
       models.push(project);
@@ -644,6 +668,7 @@ const getNewModels = action({
             ? inboxProjectId
             : sectionBackup.projectId,
         createdAt: sectionBackup.createdAt,
+        ...creatorOf(sectionBackup),
         orderToken: sectionBackup.orderToken,
       };
 
@@ -698,6 +723,7 @@ const getNewModels = action({
         orderToken: taskBackup.orderToken,
         lastToggledAt: taskBackup.lastToggledAt,
         createdAt: taskBackup.createdAt,
+        ...creatorOf(taskBackup),
         nature: taskBackup.nature || "unknown",
         templateId: taskBackup.templateId ?? null,
         templateDate: taskBackup.templateDate ?? null,
@@ -761,6 +787,7 @@ const getNewModels = action({
         repeatRuleDtStart:
           templateBackup.repeatRuleDtStart ?? templateBackup.createdAt,
         createdAt: templateBackup.createdAt,
+        ...creatorOf(templateBackup),
         lastGeneratedAt: templateBackup.lastGeneratedAt,
         ...(templateBackup.coverAttachmentId === undefined
           ? {}
@@ -793,6 +820,7 @@ const getNewModels = action({
           : { content: noteBackup.content }),
         orderToken: noteBackup.orderToken,
         createdAt: noteBackup.createdAt,
+        ...creatorOf(noteBackup),
         ...(noteBackup.coverAttachmentId === undefined
           ? {}
           : { coverAttachmentId: noteBackup.coverAttachmentId }),
@@ -855,6 +883,7 @@ const getNewModels = action({
         state: itemBackup.state,
         content: itemBackup.content,
         createdAt: itemBackup.createdAt,
+        ...creatorOf(itemBackup),
         checkedAt: itemBackup.checkedAt,
       };
 
@@ -927,6 +956,7 @@ const getNewModels = action({
     const mindmaps: Mindmap[] = (backup.mindmaps || []).map((mindmap) => ({
       type: mindmapType,
       ...mindmap,
+      ...creatorOf(mindmap),
     }));
     const mindmapIds = new Set(mindmaps.map(({ id }) => id));
     const mindmapNodes: MindmapNode[] = [];
@@ -941,7 +971,7 @@ const getNewModels = action({
         console.warn(`Items ${itemIds.join(", ")} not found for mindmap node`);
         continue;
       }
-      mindmapNodes.push({ type: mindmapNodeType, ...node });
+      mindmapNodes.push({ type: mindmapNodeType, ...node, ...creatorOf(node) });
     }
 
     const attachments: Attachment[] = [];
@@ -956,6 +986,7 @@ const getNewModels = action({
       attachments.push({
         type: attachmentType,
         ...(imageSizeProblem(attachment) ? unsized : attachment),
+        ...creatorOf(attachment),
       });
     }
     const attachmentIds = new Set(attachments.map(({ id }) => id));
@@ -1095,6 +1126,7 @@ export const getSpaceBackup = selector({
         title: group.title,
         projectId: group.projectId,
         createdAt: group.createdAt,
+        ...keepCreatedBy(group),
         orderToken: group.orderToken,
       })),
       tasks: tasks.map((task) => ({
@@ -1104,6 +1136,7 @@ export const getSpaceBackup = selector({
         orderToken: task.orderToken,
         lastToggledAt: task.lastToggledAt,
         createdAt: task.createdAt,
+        ...keepCreatedBy(task),
         templateId: task.templateId,
         templateDate: task.templateDate,
         ...(task.coverAttachmentId === undefined
@@ -1122,6 +1155,7 @@ export const getSpaceBackup = selector({
         isInbox: project.isInbox,
         orderToken: project.orderToken,
         createdAt: project.createdAt,
+        ...keepCreatedBy(project),
       })),
       dailyLists: dailyLists.map((dailyList) => ({
         id: dailyList.id,
@@ -1143,6 +1177,7 @@ export const getSpaceBackup = selector({
         repeatRule: template.repeatRule,
         repeatRuleDtStart: template.repeatRuleDtStart,
         createdAt: template.createdAt,
+        ...keepCreatedBy(template),
         lastGeneratedAt: template.lastGeneratedAt,
         ...(template.coverAttachmentId === undefined
           ? {}
@@ -1161,6 +1196,7 @@ export const getSpaceBackup = selector({
         state: item.state,
         content: item.content,
         createdAt: item.createdAt,
+        ...keepCreatedBy(item),
         checkedAt: item.checkedAt,
       })),
       trashedTasks: trashedTasks.map(({ id, trashedAt, snapshot }) => ({
@@ -1168,12 +1204,15 @@ export const getSpaceBackup = selector({
         trashedAt,
         snapshot,
       })),
-      mindmaps: mindmaps.map(({ id, title, orderToken, createdAt }) => ({
-        id,
-        title,
-        orderToken,
-        createdAt,
-      })),
+      mindmaps: mindmaps.map(
+        ({ id, title, orderToken, createdAt, createdBy }) => ({
+          id,
+          title,
+          orderToken,
+          createdAt,
+          ...keepCreatedBy({ createdBy }),
+        }),
+      ),
       mindmapNodes: mindmapNodes.map(
         ({
           type: _type,
@@ -1188,6 +1227,7 @@ export const getSpaceBackup = selector({
         content: note.content || "",
         orderToken: note.orderToken,
         createdAt: note.createdAt,
+        ...keepCreatedBy(note),
         ...(note.coverAttachmentId === undefined
           ? {}
           : { coverAttachmentId: note.coverAttachmentId }),
