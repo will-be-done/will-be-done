@@ -1,0 +1,314 @@
+import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { Check, Copy, LoaderCircle } from "lucide-react";
+import type { SpaceRole } from "@will-be-done/slices/user";
+import { authUtils } from "@/lib/auth";
+import { hideSpace, roleDescriptions, roleLabels } from "@/lib/spaceSharing";
+import { useTRPC } from "@/lib/trpc";
+import { Route } from "@/routes/spaces.$spaceId";
+import { SettingsGroup, SettingsRow, settingsButtonClass } from "./SettingsUI";
+
+type InviteRole = Exclude<SpaceRole, "owner">;
+const inviteRoles: InviteRole[] = ["admin", "editor", "viewer"];
+
+const selectClass =
+  "cursor-pointer rounded-lg bg-white/[0.06] px-2.5 py-2 text-[13px] text-content ring-1 ring-white/10 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-50";
+
+function RoleSelect({
+  value,
+  onChange,
+  disabled,
+  label,
+}: {
+  value: InviteRole;
+  onChange: (role: InviteRole) => void;
+  disabled?: boolean;
+  label: string;
+}) {
+  return (
+    <select
+      aria-label={label}
+      className={selectClass}
+      value={value}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.value as InviteRole)}
+    >
+      {inviteRoles.map((role) => (
+        <option key={role} value={role} title={roleDescriptions[role]}>
+          {roleLabels[role]}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function InviteForm({
+  spaceId,
+  onInvited,
+}: {
+  spaceId: string;
+  onInvited: () => void;
+}) {
+  const trpc = useTRPC();
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<InviteRole>("editor");
+  const [copied, setCopied] = useState(false);
+  const invite = useMutation(
+    trpc.sharing.invite.mutationOptions({
+      onSuccess: () => {
+        setEmail("");
+        setCopied(false);
+        onInvited();
+      },
+    }),
+  );
+  const link =
+    invite.data &&
+    `${window.location.origin}/invite#token=${invite.data.token}`;
+
+  const copy = async () => {
+    if (!link) return;
+    await navigator.clipboard.writeText(link);
+    setCopied(true);
+  };
+
+  return (
+    <div className="flex flex-col gap-3 px-5 py-4">
+      <form
+        className="flex flex-col gap-2 sm:flex-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (email.trim()) invite.mutate({ spaceId, email, role });
+        }}
+      >
+        <input
+          type="email"
+          required
+          placeholder="name@example.com"
+          aria-label="Email to invite"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className="min-w-0 flex-1 rounded-lg bg-white/[0.04] px-3 py-2 text-[13px] text-content ring-1 ring-white/10 outline-none placeholder:text-content-tinted/40 focus-visible:ring-2 focus-visible:ring-accent/50"
+        />
+        <RoleSelect label="Role" value={role} onChange={setRole} />
+        <button
+          type="submit"
+          className={settingsButtonClass}
+          disabled={invite.isPending}
+        >
+          {invite.isPending && (
+            <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+          )}
+          Invite
+        </button>
+      </form>
+      <p className="text-[12px] text-content-tinted/50">
+        {roleLabels[role]}: {roleDescriptions[role].toLowerCase()}.
+      </p>
+      {invite.error && (
+        <p role="alert" className="text-[13px] text-red-400">
+          {invite.error.message}
+        </p>
+      )}
+      {link && (
+        <div className="flex flex-col gap-2 rounded-lg bg-white/[0.03] p-3 ring-1 ring-white/[0.06]">
+          <p className="text-[13px] text-content-tinted/70">
+            {invite.data?.emailSent
+              ? "Invite sent. You can also share this link:"
+              : "Send this link to them. It works once and expires in 7 days:"}
+          </p>
+          <div className="flex items-center gap-2">
+            <code className="min-w-0 flex-1 truncate text-[12px] text-content-tinted/80">
+              {link}
+            </code>
+            <button
+              type="button"
+              className={settingsButtonClass}
+              onClick={() => void copy()}
+            >
+              {copied ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function MembersSection() {
+  const { spaceId } = Route.useParams();
+  const trpc = useTRPC();
+  const navigate = useNavigate();
+  const userId = authUtils.getUserId();
+  const members = useQuery(trpc.sharing.members.queryOptions({ spaceId }));
+  const refetch = () => void members.refetch();
+
+  const changeRole = useMutation(
+    trpc.sharing.changeRole.mutationOptions({ onSuccess: refetch }),
+  );
+  const remove = useMutation(
+    trpc.sharing.removeMember.mutationOptions({ onSuccess: refetch }),
+  );
+  const transfer = useMutation(
+    trpc.sharing.transferOwnership.mutationOptions({ onSuccess: refetch }),
+  );
+  const revoke = useMutation(
+    trpc.sharing.revokeInvite.mutationOptions({ onSuccess: refetch }),
+  );
+  const leave = useMutation(
+    trpc.sharing.removeMember.mutationOptions({
+      onSuccess: async () => {
+        await hideSpace(spaceId);
+        await navigate({ to: "/spaces" });
+      },
+    }),
+  );
+
+  const error =
+    members.error ??
+    changeRole.error ??
+    remove.error ??
+    transfer.error ??
+    revoke.error ??
+    leave.error;
+
+  if (!members.data) {
+    return (
+      <p className="px-1 text-[13px] text-content-tinted/60">
+        {members.error ? members.error.message : "Loading members…"}
+      </p>
+    );
+  }
+
+  const { role: myRole, invites } = members.data;
+  const manager = myRole === "owner" || myRole === "admin";
+
+  return (
+    <div className="flex flex-col gap-8">
+      {manager && (
+        <SettingsGroup title="Invite people">
+          <InviteForm spaceId={spaceId} onInvited={refetch} />
+        </SettingsGroup>
+      )}
+
+      <SettingsGroup title="Members">
+        {members.data.members.map((member) => {
+          const self = member.userId === userId;
+          const editable = manager && !self && member.role !== "owner";
+          return (
+            <SettingsRow
+              key={member.userId}
+              title={`${member.email}${self ? " (you)" : ""}`}
+              description={
+                member.role === "owner"
+                  ? "Owner: manages members and can delete the space"
+                  : `${roleLabels[member.role]}: ${roleDescriptions[member.role].toLowerCase()}`
+              }
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                {editable && member.role !== "owner" ? (
+                  <RoleSelect
+                    label={`Role of ${member.email}`}
+                    value={member.role}
+                    disabled={changeRole.isPending}
+                    onChange={(role) =>
+                      changeRole.mutate({
+                        spaceId,
+                        userId: member.userId,
+                        role,
+                      })
+                    }
+                  />
+                ) : (
+                  <span className="px-1 text-[13px] text-content-tinted/60">
+                    {roleLabels[member.role]}
+                  </span>
+                )}
+                {myRole === "owner" && !self && (
+                  <button
+                    className={settingsButtonClass}
+                    disabled={transfer.isPending}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Make ${member.email} the owner? You become an admin.`,
+                        )
+                      )
+                        transfer.mutate({ spaceId, userId: member.userId });
+                    }}
+                  >
+                    Make owner
+                  </button>
+                )}
+                {editable && (
+                  <button
+                    className={settingsButtonClass}
+                    disabled={remove.isPending}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Remove ${member.email}? They lose access, but keep what is already on their devices.`,
+                        )
+                      )
+                        remove.mutate({ spaceId, userId: member.userId });
+                    }}
+                  >
+                    Remove
+                  </button>
+                )}
+                {self && member.role !== "owner" && (
+                  <button
+                    className={settingsButtonClass}
+                    disabled={leave.isPending}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "Leave this space? You'll need a new invite to join again.",
+                        )
+                      )
+                        leave.mutate({ spaceId, userId: member.userId });
+                    }}
+                  >
+                    Leave space
+                  </button>
+                )}
+              </div>
+            </SettingsRow>
+          );
+        })}
+      </SettingsGroup>
+
+      {manager && invites.length > 0 && (
+        <SettingsGroup title="Pending invites">
+          {invites.map((invite) => (
+            <SettingsRow
+              key={invite.id}
+              title={invite.email}
+              description={`${roleLabels[invite.role]} · expires ${new Date(invite.expiresAt).toLocaleDateString()}`}
+            >
+              <button
+                className={settingsButtonClass}
+                disabled={revoke.isPending}
+                onClick={() => revoke.mutate({ spaceId, inviteId: invite.id })}
+              >
+                Revoke
+              </button>
+            </SettingsRow>
+          ))}
+        </SettingsGroup>
+      )}
+
+      {error && members.data && (
+        <p role="alert" className="px-1 text-[13px] text-red-400">
+          {error.message}
+        </p>
+      )}
+    </div>
+  );
+}

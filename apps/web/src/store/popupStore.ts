@@ -27,6 +27,11 @@ import {
   spaceMigrationsTable,
   spaceStorageMigrationTables,
 } from "@will-be-done/slices/space";
+import {
+  getSpaceById,
+  spaceRoleOf,
+  spacesTable,
+} from "@will-be-done/slices/user";
 import { BroadcastChannel } from "broadcast-channel";
 import { authUtils } from "@/lib/auth";
 import {
@@ -36,8 +41,22 @@ import {
 import { getClientId, initClock, observePersistedClock } from "./syncClock";
 import { syncChannelName } from "./syncCompatibility";
 import { withStoreStartupLock } from "./storeDbs";
+import { ReadOnlySpaceError } from "./spaceAccess";
+
+async function readSpaceRole(userId: string, spaceId: string) {
+  const dbName = "user-" + userId;
+  const space = await withStoreStartupLock(dbName, async () => {
+    const db = new DB(await openPersistentDriver(dbName), hyperDBStrictOptions);
+    await execAsync(db.loadTables([spacesTable]));
+    return selectAsync(db, { selector: getSpaceById, args: { id: spaceId } });
+  });
+  return space ? spaceRoleOf(space) : "owner";
+}
 
 export async function initPopupStore(spaceId: string) {
+  const viewerUserId = authUtils.getUserId();
+  if (viewerUserId && (await readSpaceRole(viewerUserId, spaceId)) === "viewer")
+    throw new ReadOnlySpaceError();
   const dbName = "space-" + spaceId;
   const persistentDriverKind = await resolvePersistentDriverKind(dbName);
   const clientId = getClientId(dbName, persistentDriverKind);

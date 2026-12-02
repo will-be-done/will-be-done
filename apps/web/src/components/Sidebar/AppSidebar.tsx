@@ -41,7 +41,8 @@ import {
   isActiveDropTarget,
   type DndModelData,
 } from "@/lib/dnd/models";
-import { CalendarDays, GanttChart, Network, Search } from "lucide-react";
+import { CalendarDays, Eye, GanttChart, Network, Search } from "lucide-react";
+import { useCanEditSpace } from "@/components/spaceRoleContext";
 import { openSearch } from "@/components/Search/searchStore.ts";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
@@ -331,6 +332,7 @@ const NavStrip = () => {
 };
 
 export const AppSidebar = () => {
+  const canEdit = useCanEditSpace();
   const dispatch = useAsyncDispatch();
   const openProject = useOpenProject();
   const closeMobile = useCloseMobileOnNav();
@@ -406,13 +408,23 @@ export const AppSidebar = () => {
       </ScrollArea>
 
       <div className="flex items-center justify-between px-4 pb-3 pt-2 border-t border-ring/40">
-        <button
-          type="button"
-          onClick={() => void handleAddProjectClick()}
-          className="cursor-pointer text-[12px] text-content-tinted/60 hover:text-accent transition-colors"
-        >
-          + Add Project
-        </button>
+        {canEdit ? (
+          <button
+            type="button"
+            onClick={() => void handleAddProjectClick()}
+            className="cursor-pointer text-[12px] text-content-tinted/60 hover:text-accent transition-colors"
+          >
+            + Add Project
+          </button>
+        ) : (
+          <span
+            className="flex items-center gap-1.5 text-[12px] text-content-tinted/60"
+            title="You were invited to view this space. Ask an admin for edit access."
+          >
+            <Eye className="h-3.5 w-3.5" aria-hidden />
+            View only
+          </span>
+        )}
         <TrashNavItem />
       </div>
 

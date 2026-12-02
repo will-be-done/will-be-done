@@ -60,7 +60,7 @@ async function putSpaceInList(
   spaceId: string,
   role: SpaceRole,
 ) {
-  await asyncDispatch(
+  const space = await asyncDispatch(
     await userDb(userId),
     putSharedSpace({
       id: spaceId,
@@ -68,6 +68,7 @@ async function putSpaceInList(
       role,
     }),
   );
+  return space.name;
 }
 
 async function requireUser(mainDB: DB, userId: string) {
@@ -237,8 +238,8 @@ export async function acceptInvite(
       ...(email ? { email } : {}),
     }),
   );
-  await putSpaceInList(mainDB, userId, spaceId, role);
-  return { spaceId };
+  const name = await putSpaceInList(mainDB, userId, spaceId, role);
+  return { spaceId, role, name };
 }
 
 export async function declineInvite(

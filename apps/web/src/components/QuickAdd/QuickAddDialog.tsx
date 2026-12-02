@@ -50,6 +50,7 @@ import { TimeInput } from "@/components/Task/TaskTimeInputs";
 import { ProjectIcon } from "@/components/ui/emoji";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { isEditingText } from "@/utils/isEditingText";
+import { useCanEditSpace } from "@/components/spaceRoleContext";
 
 const chipClass =
   "flex h-7 min-w-0 cursor-pointer items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.03] px-2 text-xs text-content-tinted transition-colors hover:bg-white/[0.05] hover:text-content focus:outline-none focus-visible:border-accent/60";
@@ -79,6 +80,7 @@ function usePageDefaults() {
 export function QuickAddDialog() {
   const request = useQuickAdd((s) => s.request);
   const defaults = usePageDefaults();
+  const canEdit = useCanEditSpace();
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -104,6 +106,8 @@ export function QuickAddDialog() {
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, []);
+
+  if (!canEdit) return null;
 
   return (
     <Dialog
