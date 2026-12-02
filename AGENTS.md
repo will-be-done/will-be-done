@@ -108,6 +108,11 @@ mindmap behavior changes.
 Before changing the search index, tokenizer, ranking, highlighting, which models are searchable,
 or how results open, read @docs/search.md. Update it in the same change.
 
+# Sharing
+
+Before changing space membership, roles, invites, or how viewers are kept from
+writing, read @docs/sharing.md and update it in the same change.
+
 # Query Performance
 
 For API handlers, request hooks, and user-triggered actions:
