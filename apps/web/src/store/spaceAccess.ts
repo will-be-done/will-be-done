@@ -1,5 +1,6 @@
 import {
   noop,
+  type HyperDB,
   type SubscribableDB,
   type TableDefinition,
 } from "@will-be-done/hyperdb";
@@ -50,3 +51,10 @@ export function installReadOnlyGuard(
   db.afterUpsert(guard);
   db.afterDelete(guard);
 }
+
+// Views create some rows on demand, such as empty daily lists, under
+// deterministic IDs. A viewer keeps them local; synced copies replace them.
+export const onDemandWriteTarget = <T extends HyperDB>(
+  db: T,
+  spaceId: string,
+) => (isSpaceReadOnly(spaceId) ? db.withTraits({ type: "skip-sync" }) : db);

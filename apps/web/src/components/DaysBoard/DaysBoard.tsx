@@ -16,6 +16,7 @@ import {
 } from "date-fns";
 import {
   useAsyncDispatch,
+  useDB,
   useAsyncSelector,
   useSelectAsync,
 } from "@will-be-done/hyperdb/react";
@@ -54,6 +55,8 @@ import { TasksColumn } from "@/components/TasksGrid/TasksGrid.tsx";
 import { useHorizontalDragAutoScroll } from "@/components/TasksGrid/useHorizontalDragAutoScroll.ts";
 import { Link } from "@tanstack/react-router";
 import { Route } from "@/routes/spaces.$spaceId.tsx";
+import { onDemandWriteTarget } from "@/store/spaceAccess";
+import { asyncDispatch } from "@will-be-done/hyperdb";
 import { getStashOpenWidth, useStashOpen, useStashSize } from "./StashStore.ts";
 import { ItemDetails } from "@/components/ItemDetails/ItemDetails.tsx";
 import { Stash } from "@/components/Stash/Stash.tsx";
@@ -279,7 +282,6 @@ const DaysTimeline = ({
   onVisibleDaysChange: (days: DayRange) => void;
   onTaskAdd: (dailyListId: string) => void;
 }) => {
-  const dispatch = useAsyncDispatch();
   const isStashOpen = useStashOpen((s) => s.isOpen);
   const stashWidth = useStashSize((s) => s.width);
 
@@ -346,9 +348,14 @@ const DaysTimeline = ({
   const occurrencesOf = useUpcomingOccurrences(windowDates);
   const externalEventsByDate = useExternalEvents(windowDates);
 
+  const db = useDB();
+  const { spaceId } = Route.useParams();
   useEffect(() => {
-    void dispatch(createManyDailyListsIfNotPresent({ dates: windowTimes }));
-  }, [dispatch, windowTimes]);
+    void asyncDispatch(
+      onDemandWriteTarget(db, spaceId),
+      createManyDailyListsIfNotPresent({ dates: windowTimes }),
+    );
+  }, [db, spaceId, windowTimes]);
 
   const scrollToShownDay = (day: number) => {
     shownDay.current = day;
