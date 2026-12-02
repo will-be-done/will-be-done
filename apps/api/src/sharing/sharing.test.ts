@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/await-thenable -- Bun's rejects matchers
+   are thenable at runtime, despite their current type declaration. */
 import {
   afterEach,
   beforeEach,

@@ -14,11 +14,9 @@ import { searchRoutes } from "./v1/search";
 import type { AttachmentStore } from "../attachments/storage";
 import { attachmentRoutes } from "./v1/attachments";
 import { authenticateBearerToken } from "../services/authentication";
-import {
-  getSpaceDatabase,
-  getSpaceRole,
-  SpaceReadOnlyError,
-} from "../services/databaseAccess";
+import { spaceDBConfig } from "../db/configs";
+import { getHyperDB } from "../db/db";
+import { getSpaceRole, SpaceReadOnlyError } from "../services/databaseAccess";
 import { canWrite } from "../sharing/actions";
 import { sendError } from "./errors";
 import { asyncDispatch } from "@will-be-done/hyperdb";
@@ -103,7 +101,8 @@ export const v1Routes: FastifyPluginAsyncZod<V1RoutesOptions> = async (
     try {
       role = await getSpaceRole(spaceId, user.id);
       if (write && !canWrite(role)) throw new SpaceReadOnlyError();
-      db = await getSpaceDatabase(spaceId, user.id);
+      // Generated tasks keep their template's creator, so no user trait.
+      db = (await getHyperDB(spaceDBConfig(spaceId))).db;
     } catch (error) {
       return sendError(request, reply, error, "Failed to prepare space data");
     }

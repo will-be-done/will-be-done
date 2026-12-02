@@ -5,10 +5,25 @@
  * Public HTTP API for Will Be Done.
  * OpenAPI spec version: 1.0.0
  */
+/**
+ * Your role in the space. Viewers can read but not change its content.
+ */
+export type ListSpaces200SpacesItemRole =
+  (typeof ListSpaces200SpacesItemRole)[keyof typeof ListSpaces200SpacesItemRole];
+
+export const ListSpaces200SpacesItemRole = {
+  owner: "owner",
+  admin: "admin",
+  editor: "editor",
+  viewer: "viewer",
+} as const;
+
 export type ListSpaces200SpacesItem = {
   /** Space identifier */
   id: string;
   name: string;
+  /** Your role in the space. Viewers can read but not change its content. */
+  role: ListSpaces200SpacesItemRole;
   /**
    * Creation time in ISO 8601 format
    * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
@@ -22,7 +37,7 @@ export type ListSpaces200SpacesItem = {
 };
 
 /**
- * Spaces belonging to the authenticated user
+ * Spaces the authenticated user owns or was invited to
  */
 export type ListSpaces200 = {
   spaces: ListSpaces200SpacesItem[];
@@ -76,10 +91,25 @@ export type CreateSpaceBody = {
   name: string;
 };
 
+/**
+ * Your role in the space. Viewers can read but not change its content.
+ */
+export type CreateSpace201SpaceRole =
+  (typeof CreateSpace201SpaceRole)[keyof typeof CreateSpace201SpaceRole];
+
+export const CreateSpace201SpaceRole = {
+  owner: "owner",
+  admin: "admin",
+  editor: "editor",
+  viewer: "viewer",
+} as const;
+
 export type CreateSpace201Space = {
   /** Space identifier */
   id: string;
   name: string;
+  /** Your role in the space. Viewers can read but not change its content. */
+  role: CreateSpace201SpaceRole;
   /**
    * Creation time in ISO 8601 format
    * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
@@ -156,10 +186,25 @@ export type CreateSpace500 = {
   message: string;
 };
 
+/**
+ * Your role in the space. Viewers can read but not change its content.
+ */
+export type GetSpace200SpaceRole =
+  (typeof GetSpace200SpaceRole)[keyof typeof GetSpace200SpaceRole];
+
+export const GetSpace200SpaceRole = {
+  owner: "owner",
+  admin: "admin",
+  editor: "editor",
+  viewer: "viewer",
+} as const;
+
 export type GetSpace200Space = {
   /** Space identifier */
   id: string;
   name: string;
+  /** Your role in the space. Viewers can read but not change its content. */
+  role: GetSpace200SpaceRole;
   /**
    * Creation time in ISO 8601 format
    * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
@@ -364,10 +409,25 @@ export type UpdateSpaceBody = {
   name?: string;
 };
 
+/**
+ * Your role in the space. Viewers can read but not change its content.
+ */
+export type UpdateSpace200SpaceRole =
+  (typeof UpdateSpace200SpaceRole)[keyof typeof UpdateSpace200SpaceRole];
+
+export const UpdateSpace200SpaceRole = {
+  owner: "owner",
+  admin: "admin",
+  editor: "editor",
+  viewer: "viewer",
+} as const;
+
 export type UpdateSpace200Space = {
   /** Space identifier */
   id: string;
   name: string;
+  /** Your role in the space. Viewers can read but not change its content. */
+  role: UpdateSpace200SpaceRole;
   /**
    * Creation time in ISO 8601 format
    * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
@@ -11913,7 +11973,8 @@ export const getDeleteSpaceUrl = (spaceId: string) => {
 };
 
 /**
- * @summary Delete a space
+ * The owner deletes the space for every member. Anyone else leaves it.
+ * @summary Delete or leave a space
  */
 export const deleteSpace = async (
   spaceId: string,

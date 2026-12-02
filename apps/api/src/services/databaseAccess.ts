@@ -2,6 +2,7 @@ import { asyncDispatch, selectAsync, type DB } from "@will-be-done/hyperdb";
 import { spaceDBConfig } from "../db/configs";
 import { getHyperDB, getMainHyperDB } from "../db/db";
 import { getSpaceById } from "@will-be-done/slices/user";
+import { currentUserTrait } from "@will-be-done/slices/traits";
 import { userDBConfig } from "../db/configs";
 import { canWrite, resolveSpaceRole } from "../sharing/actions";
 import type { SpaceRole } from "../sharing/tables";
@@ -90,5 +91,6 @@ export async function getSpaceDatabase(
     { dbId: spaceId, dbType: "space", userId, write },
     mainDB,
   );
-  return (await getHyperDB(spaceDBConfig(spaceId))).db;
+  const { db } = await getHyperDB(spaceDBConfig(spaceId));
+  return db.withTraits(currentUserTrait(userId));
 }
