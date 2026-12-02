@@ -58,7 +58,8 @@ they don't own.
 
 Joining claims the invite for that user (`acceptedBy`) and deletes it only
 after the space is written to their list, so a join that fails halfway can be
-retried with the same link while nobody else can use it.
+retried with the same link while nobody else can use it. A claimed invite
+whose member was removed since is void.
 
 Removing a member stops server access immediately and disconnects their
 calendars, whose events would otherwise keep mirroring into the space. Data
@@ -67,6 +68,11 @@ already on their devices stays there; local-first sync cannot take it back.
 Deleting a space keeps its `dbs` row with `deletedAt` set. Without it, any
 device that still lists the space would register it again as its owner on the
 next access, because that is how spaces created offline are registered.
+
+Deleting or leaving goes through the server, which picks the operation from
+the caller's role; the client sends the action the user confirmed so a role
+change in between can't turn a leave into a delete. Offline, the space is only
+removed from the local list, as before sharing.
 
 ## Creators
 

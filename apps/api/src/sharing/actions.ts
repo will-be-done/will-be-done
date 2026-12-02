@@ -272,6 +272,8 @@ export const acceptInvite = action({
     const existing = yield* getSpaceMember({ spaceId: invite.spaceId, userId });
     // Joining again never changes an existing role.
     if (existing) return { ...joined, role: existing.role as SpaceRole };
+    // Claimed earlier but no longer a member: they were removed since.
+    if (invite.acceptedBy) throw new InviteNotFoundError();
 
     yield* insert(spaceMembersTable, [
       {
@@ -344,16 +346,30 @@ export const transferOwnership = action({
 });
 
 // Removing yourself is leaving; the owner must transfer ownership or delete.
+function* removableMember(spaceId: string, actorId: string, userId: string) {
+  if (actorId !== userId) yield* requireManager(spaceId, actorId);
+  const member = yield* requireMember(spaceId, userId);
+  if (member.role === "owner")
+    throw new SharingForbiddenError(
+      "The owner can't leave; transfer ownership or delete the space",
+    );
+  return member;
+}
+
+// Checked before cleanup that must finish while the member still exists.
+export const assertCanRemoveMember = selector({
+  name: "assertCanRemoveSpaceMember",
+  args: { spaceId: v.string(), actorId: v.string(), userId: v.string() },
+  handler: function* ({ spaceId, actorId, userId }) {
+    yield* removableMember(spaceId, actorId, userId);
+  },
+});
+
 export const removeMember = action({
   name: "removeSpaceMember",
   args: { spaceId: v.string(), actorId: v.string(), userId: v.string() },
   handler: function* ({ spaceId, actorId, userId }) {
-    if (actorId !== userId) yield* requireManager(spaceId, actorId);
-    const member = yield* requireMember(spaceId, userId);
-    if (member.role === "owner")
-      throw new SharingForbiddenError(
-        "The owner can't leave; transfer ownership or delete the space",
-      );
+    const member = yield* removableMember(spaceId, actorId, userId);
     yield* deleteRows(spaceMembersTable, [member.id]);
   },
 });

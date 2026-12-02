@@ -83,7 +83,11 @@ export function QuickAddDialog() {
   const canEdit = useCanEditSpace();
 
   useEffect(() => {
-    if (!canEdit) return;
+    // A request left open would reopen in the next space the user can edit.
+    if (!canEdit) {
+      closeQuickAdd();
+      return;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
         event.code !== "KeyA" ||

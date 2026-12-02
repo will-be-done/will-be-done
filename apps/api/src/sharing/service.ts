@@ -22,6 +22,7 @@ import { MainDatabase } from "../db/mainDatabase";
 import { getSpaceRole } from "../services/databaseAccess";
 import {
   acceptInvite as acceptInviteAction,
+  assertCanRemoveMember,
   canManage,
   consumeInvite,
   createInvite,
@@ -318,8 +319,11 @@ export async function removeMember(
   mainDB: DB,
   args: { spaceId: string; actorId: string; userId: string },
 ) {
-  await asyncDispatch(mainDB, removeMemberAction(args));
+  // Calendars go first so that a failed cleanup is retried while the member
+  // still exists to be removed.
+  await selectAsync(mainDB, { selector: assertCanRemoveMember, args });
   await removeMemberCalendars(mainDB, args.spaceId, args.userId);
+  await asyncDispatch(mainDB, removeMemberAction(args));
   await removeFromList(args.userId, args.spaceId);
 }
 
@@ -348,10 +352,23 @@ export async function deleteSharedSpace(
 // Owners delete the space for everyone; anyone else leaves it.
 export async function deleteOrLeaveSpace(
   mainDB: DB,
-  { spaceId, userId }: { spaceId: string; userId: string },
+  {
+    spaceId,
+    userId,
+    action,
+  }: {
+    spaceId: string;
+    userId: string;
+    // What the user confirmed; their role may have changed since.
+    action?: "delete" | "leave";
+  },
 ) {
   const role = await getSpaceRole(spaceId, userId, mainDB);
-  if (role === "owner")
-    await deleteSharedSpace(mainDB, { spaceId, actorId: userId });
+  const owner = role === "owner";
+  if (action && action !== (owner ? "delete" : "leave"))
+    throw new SharingForbiddenError(
+      "Your role in this space changed. Reload and try again.",
+    );
+  if (owner) await deleteSharedSpace(mainDB, { spaceId, actorId: userId });
   else await removeMember(mainDB, { spaceId, actorId: userId, userId });
 }

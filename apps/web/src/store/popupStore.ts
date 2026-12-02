@@ -51,8 +51,14 @@ async function readSpaceRole(userId: string, spaceId: string) {
 
 export async function initPopupStore(spaceId: string) {
   const viewerUserId = authUtils.getUserId();
-  if (viewerUserId && (await readSpaceRole(viewerUserId, spaceId)) === "viewer")
-    throw new ReadOnlySpaceError();
+  const assertCanEdit = async () => {
+    if (
+      viewerUserId &&
+      (await readSpaceRole(viewerUserId, spaceId)) === "viewer"
+    )
+      throw new ReadOnlySpaceError();
+  };
+  await assertCanEdit();
   const dbName = "space-" + spaceId;
   const persistentDriverKind = await resolvePersistentDriverKind(dbName);
   const clientId = getClientId(dbName, persistentDriverKind);
@@ -100,6 +106,8 @@ export async function initPopupStore(spaceId: string) {
 
   return {
     async createInboxTask(title: string) {
+      // The popup outlives a role change made while it was hidden.
+      await assertCanEdit();
       const result = await asyncDispatch(
         asyncDB,
         (function* () {

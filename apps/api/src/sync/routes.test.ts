@@ -363,7 +363,7 @@ describe("sync v4 routes", () => {
       const staged = await commit(1);
       expect(staged.statusCode).toBe(403);
       expect(staged.json()).toMatchObject({ code: "SPACE_READ_ONLY" });
-      expect((await commit(0)).statusCode).not.toBe(403);
+      expect((await commit(0)).statusCode).toBe(200);
     } finally {
       await server.close();
     }

@@ -152,16 +152,18 @@ function SpacePageComponent() {
     if (!ok) return;
 
     try {
-      await deleteOrLeave.mutateAsync({ spaceId });
+      await deleteOrLeave.mutateAsync({
+        spaceId,
+        action: owner ? "delete" : "leave",
+      });
     } catch (error) {
-      // A space created offline is not on the server yet.
-      if (
-        !(
-          error instanceof Error &&
-          "data" in error &&
-          (error.data as { code?: string } | undefined)?.code === "NOT_FOUND"
-        )
-      ) {
+      const code =
+        error instanceof Error && "data" in error
+          ? (error.data as { code?: string } | undefined)?.code
+          : undefined;
+      // Not on the server yet (created offline), or the server is
+      // unreachable: remove it from this list only, as before sharing.
+      if (code !== "NOT_FOUND" && navigator.onLine) {
         window.alert(
           error instanceof Error ? error.message : "Could not delete space",
         );

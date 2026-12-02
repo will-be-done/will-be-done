@@ -135,12 +135,13 @@ export function sharingRouter(
       ),
     // Owners delete the space for everyone; anyone else leaves it.
     deleteOrLeave: protectedProcedure
-      .input(spaceInput)
+      .input(spaceInput.extend({ action: z.enum(["delete", "leave"]) }))
       .mutation(({ ctx, input }) =>
         mapErrors(() =>
           deleteOrLeaveSpace(mainDB, {
             spaceId: input.spaceId,
             userId: ctx.user.id,
+            action: input.action,
           }),
         ),
       ),

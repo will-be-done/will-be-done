@@ -242,6 +242,22 @@ describe("space sharing", () => {
     expect(await previewInvite(mainDB, token)).toBeNull();
   });
 
+  test("a half-finished join can't bring back a removed member", async () => {
+    const { token } = await invite("viewer");
+    spyOn(databases, "getHyperDB").mockImplementationOnce(() =>
+      Promise.reject(new Error("user database unavailable")),
+    );
+    await expect(
+      acceptInvite(mainDB, undefined, { userId: bob, token }),
+    ).rejects.toThrow("user database unavailable");
+    await removeMember(mainDB, { spaceId, actorId: owner, userId: bob });
+
+    await expect(
+      acceptInvite(mainDB, undefined, { userId: bob, token }),
+    ).rejects.toBeInstanceOf(InviteNotFoundError);
+    await expect(getSpaceRole(spaceId, bob, mainDB)).rejects.toThrow();
+  });
+
   test("viewers read but can't write", async () => {
     await acceptInvite(mainDB, undefined, {
       userId: bob,
@@ -327,6 +343,36 @@ describe("space sharing", () => {
     await deleteOrLeaveSpace(mainDB, { spaceId, userId: bob });
     expect(spaceIn(bob, spaceId)).toBeUndefined();
     expect(spaceIn(owner, spaceId)).toBeDefined();
+  });
+
+  test("a removal that fails to disconnect calendars can be retried", async () => {
+    await acceptInvite(mainDB, undefined, {
+      userId: bob,
+      token: (await invite("editor")).token,
+    });
+    syncDispatch(mainDB, calendarSource(bob, spaceId));
+    spyOn(databases, "getHyperDB").mockImplementationOnce(() =>
+      Promise.reject(new Error("space database unavailable")),
+    );
+    await expect(
+      removeMember(mainDB, { spaceId, actorId: owner, userId: bob }),
+    ).rejects.toThrow("space database unavailable");
+
+    await removeMember(mainDB, { spaceId, actorId: owner, userId: bob });
+    expect(calendarOwners()).toEqual([]);
+    expect(spaceIn(bob, spaceId)).toBeUndefined();
+  });
+
+  test("leaving never deletes a space its caller now owns", async () => {
+    await acceptInvite(mainDB, undefined, {
+      userId: bob,
+      token: (await invite("editor")).token,
+    });
+    await transferOwnership(mainDB, { spaceId, actorId: owner, userId: bob });
+    await expect(
+      deleteOrLeaveSpace(mainDB, { spaceId, userId: bob, action: "leave" }),
+    ).rejects.toBeInstanceOf(SharingForbiddenError);
+    expect(await getSpaceRole(spaceId, owner, mainDB)).toBe("admin");
   });
 
   test("transferring ownership swaps the roles; the owner deletes for everyone", async () => {
