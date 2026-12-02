@@ -4,6 +4,11 @@ import {
   type SubscribableDB,
   type TableDefinition,
 } from "@will-be-done/hyperdb";
+import {
+  spaceRoleOf,
+  type Space,
+  type SpaceRole,
+} from "@will-be-done/slices/user";
 
 // Spaces the signed-in user may only view. The server rejects their uploads
 // too; refusing the write here keeps local state from drifting from it.
@@ -15,6 +20,12 @@ export class ReadOnlySpaceError extends Error {
     this.name = "ReadOnlySpaceError";
   }
 }
+
+// A space missing from the local list was joined elsewhere and has not synced
+// yet; it stays view-only until its row brings the real role.
+export const listedSpaceRole = (
+  space: Pick<Space, "role"> | undefined,
+): SpaceRole => (space ? spaceRoleOf(space) : "viewer");
 
 export const isSpaceReadOnly = (spaceId: string) => readOnlySpaces.has(spaceId);
 

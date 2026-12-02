@@ -27,11 +27,7 @@ import {
   spaceMigrationsTable,
   spaceStorageMigrationTables,
 } from "@will-be-done/slices/space";
-import {
-  getSpaceById,
-  spaceRoleOf,
-  spacesTable,
-} from "@will-be-done/slices/user";
+import { getSpaceById, spacesTable } from "@will-be-done/slices/user";
 import { BroadcastChannel } from "broadcast-channel";
 import { authUtils } from "@/lib/auth";
 import {
@@ -41,7 +37,7 @@ import {
 import { getClientId, initClock, observePersistedClock } from "./syncClock";
 import { syncChannelName } from "./syncCompatibility";
 import { withStoreStartupLock } from "./storeDbs";
-import { ReadOnlySpaceError } from "./spaceAccess";
+import { listedSpaceRole, ReadOnlySpaceError } from "./spaceAccess";
 
 async function readSpaceRole(userId: string, spaceId: string) {
   const dbName = "user-" + userId;
@@ -50,7 +46,7 @@ async function readSpaceRole(userId: string, spaceId: string) {
     await execAsync(db.loadTables([spacesTable]));
     return selectAsync(db, { selector: getSpaceById, args: { id: spaceId } });
   });
-  return space ? spaceRoleOf(space) : "owner";
+  return listedSpaceRole(space);
 }
 
 export async function initPopupStore(spaceId: string) {

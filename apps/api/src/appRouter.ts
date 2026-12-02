@@ -85,8 +85,8 @@ export function createAppRouter({
 
   return router({
     google: googleRouter(mainDB, google, analytics),
-    calendars: calendarsRouter(mainDB, calendars, (spaceId, userId) =>
-      checkDatabaseAccess(spaceId, "space", userId, true),
+    calendars: calendarsRouter(mainDB, calendars, (spaceId, userId, write) =>
+      checkDatabaseAccess(spaceId, "space", userId, write),
     ),
     sharing: sharingRouter(mainDB, accountEmail),
     getAuthConfig: publicProcedure.query(() => ({

@@ -5,6 +5,7 @@ import { getSpaceById } from "@will-be-done/slices/user";
 import { currentUserTrait } from "@will-be-done/slices/traits";
 import { userDBConfig } from "../db/configs";
 import { canWrite, resolveSpaceRole } from "../sharing/actions";
+import { getDbById } from "../slices/dbSlice";
 import type { SpaceRole } from "../sharing/tables";
 import { ResourceNotFoundError } from "./errors";
 
@@ -42,8 +43,15 @@ export async function getSpaceRole(
   const role = await resolve(false);
   if (role) return role;
 
-  // Not a member: the user may have created this space offline, in which case
-  // it is in their own list but not registered yet.
+  const registered = await selectAsync(resolvedMainDB, {
+    selector: getDbById,
+    args: { id: spaceId, type: "space" },
+  });
+  if (registered?.deletedAt) throw new ResourceNotFoundError("Space");
+  if (registered) throw new DatabaseAccessDeniedError("space");
+
+  // The user may have created this space offline, in which case it is in
+  // their own list but not registered yet.
   const userDb = (await getHyperDB(userDBConfig(userId))).db;
   const space = await selectAsync(userDb, {
     selector: getSpaceById,
@@ -51,9 +59,9 @@ export async function getSpaceRole(
   });
   if (!space) throw new ResourceNotFoundError("Space");
 
-  const registered = await resolve(true);
-  if (!registered) throw new DatabaseAccessDeniedError("space");
-  return registered;
+  const created = await resolve(true);
+  if (!created) throw new DatabaseAccessDeniedError("space");
+  return created;
 }
 
 export async function ensureDatabaseAccessOrCreate(

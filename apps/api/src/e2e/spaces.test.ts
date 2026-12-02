@@ -36,7 +36,7 @@ test("covers every space operation and authentication boundaries", async () => {
   expect(updated.data.space.name).toBe("Updated space");
 
   const otherUserOptions = requestOptions(await createAuthorization());
-  expect((await getSpace(space.id, otherUserOptions)).status).toBe(404);
+  expect((await getSpace(space.id, otherUserOptions)).status).toBe(403);
 
   const unauthorized = await listSpaces({
     headers: { Authorization: "Bearer invalid-api-e2e-token" },

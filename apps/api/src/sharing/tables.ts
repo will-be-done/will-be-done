@@ -31,6 +31,9 @@ export const spaceInvitesTable = defineTable("space_invites", {
   invitedBy: v.string(),
   createdAt: v.number(),
   expiresAt: v.number(),
+  // Claimed by the joining user until their space list is updated, so a
+  // failed join can be retried with the same invite.
+  acceptedBy: v.optional(v.string()),
 })
   .index("byTokenHash", ["tokenHash"], { type: "uniqhash" })
   .index("bySpaceEmail", ["spaceId", "email"])

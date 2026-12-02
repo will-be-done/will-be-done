@@ -313,10 +313,11 @@ The invite email has a link that works once and expires in 7 days. People
 without an account can sign up from it. The Members page also shows the link so
 you can send it another way, which you need when your server doesn't send
 email. Someone who signs in with the invited address also sees the invitation
-on their Spaces page.
+on their Spaces page. When your server sends email, they need to verify that
+address first. The link works without it.
 
 The owner can transfer ownership or delete the space, which removes it for
 every member. Anyone else can leave from the Members page or the Spaces page.
 A space's name belongs to each member: renaming it changes only your own list.
-Removing someone stops their access, but what was already synced to their
-devices stays there.
+Removing someone stops their access and disconnects the calendars they added,
+but what was already synced to their devices stays there.

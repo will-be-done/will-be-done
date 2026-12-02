@@ -82,15 +82,6 @@ export const v1Routes: FastifyPluginAsyncZod<V1RoutesOptions> = async (
     const user = await authenticateBearerToken(request.headers.authorization);
     if (!user) return;
 
-    if (
-      request.method === "PATCH" &&
-      request.routeOptions.url?.endsWith(
-        "/spaces/:spaceId/task-templates/:templateId",
-      )
-    ) {
-      return;
-    }
-
     // Renaming or removing a space changes only the caller's own list.
     const write =
       request.method !== "GET" &&
@@ -108,6 +99,14 @@ export const v1Routes: FastifyPluginAsyncZod<V1RoutesOptions> = async (
     }
     // A viewer can't write the tasks a recurrence check would generate.
     if (!canWrite(role)) return;
+    if (
+      request.method === "PATCH" &&
+      request.routeOptions.url?.endsWith(
+        "/spaces/:spaceId/task-templates/:templateId",
+      )
+    ) {
+      return;
+    }
 
     const now = Date.now();
     const lastCheckAt = lastRecurrenceCheckAt.get(db);

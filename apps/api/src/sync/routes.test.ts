@@ -4,6 +4,7 @@ import {
   createAction,
   DB,
   execSync,
+  insert,
   selectFrom,
   syncDispatch,
   upsert,
@@ -16,12 +17,12 @@ import {
   SYNC_V4_SESSION_TTL_MS,
 } from "@will-be-done/slices/common";
 import { createAppRouter } from "../appRouter";
-import { userDBConfig } from "../db/configs";
+import { spaceDBConfig, userDBConfig } from "../db/configs";
 import * as databases from "../db/db";
 import { createServer } from "../server";
 import { register, tokensTable, usersTable } from "../slices/authSlice";
 import { dbsTable } from "../slices/dbSlice";
-import { sharingTables } from "../sharing/tables";
+import { sharingTables, spaceMembersTable } from "../sharing/tables";
 import { syncUploadSessionsTable } from "./tables";
 
 const sha256 = (value: string) =>
@@ -37,6 +38,22 @@ const overwriteSessionMaxObservedClock = testAction({
     if (!session) throw new Error("Missing upload session");
     yield* upsert(syncUploadSessionsTable, [
       { ...session, maxObservedClock: clock },
+    ]);
+  },
+});
+
+const addViewer = testAction({
+  name: "addViewer",
+  args: { spaceId: v.string(), userId: v.string() },
+  handler: function* ({ spaceId, userId }) {
+    yield* insert(spaceMembersTable, [
+      {
+        id: `${spaceId}:${userId}`,
+        spaceId,
+        userId,
+        role: "viewer",
+        createdAt: 0,
+      },
     ]);
   },
 });
@@ -280,6 +297,73 @@ describe("sync v4 routes", () => {
       expect(expiredResponse.json() as { error: string }).toEqual({
         error: "Sync upload session is not active",
       });
+    } finally {
+      await server.close();
+    }
+  });
+
+  test("viewers commit only empty uploads", async () => {
+    const mainDB = new DB(new BptreeInmemDriver());
+    execSync(
+      mainDB.loadTables([usersTable, tokensTable, dbsTable, ...sharingTables]),
+    );
+    const auth = syncDispatch(
+      mainDB,
+      register({ email: "viewer@example.com", hashedPassword: "hash" }),
+    );
+    const spaceId = "space-1";
+    syncDispatch(mainDB, addViewer({ spaceId, userId: auth.userId }));
+    const config = spaceDBConfig(spaceId);
+    const spaceDB = new DB(new BptreeInmemDriver());
+    execSync(spaceDB.loadTables(config.persistDBTables));
+    spyOn(databases, "getHyperDB").mockResolvedValue({
+      db: spaceDB,
+      dbConfig: config,
+      nextClock: Object.assign(() => "", { observe: () => {} }),
+      clientId: "server",
+    } as never);
+
+    const server = createServer({
+      appRouter: createAppRouter({ mainDB, captchaConfig: null }),
+      logger: false,
+      serveFrontend: false,
+      mainDB,
+    });
+    try {
+      const sessionResponse = await server.inject({
+        method: "POST",
+        url: `/api/sync/v4/space/${spaceId}/sessions`,
+        headers: { authorization: `Bearer ${auth.token}` },
+        payload: {
+          syncVersion: 11,
+          dbId: spaceId,
+          dbType: "space",
+          clientId: "client",
+          expectedAcceptedClientCursor: null,
+          coveredClientCursor: null,
+          expectedAcknowledgedServerRevision: 0,
+          appliedServerRevision: 0,
+        },
+      });
+      expect(sessionResponse.statusCode).toBe(200);
+      const { uploadId } = sessionResponse.json() as { uploadId: string };
+      const commit = (chunkCount: number) =>
+        server.inject({
+          method: "POST",
+          url: `/api/sync/v4/space/${spaceId}/sessions/${uploadId}/commit`,
+          headers: { authorization: `Bearer ${auth.token}` },
+          payload: {
+            chunkCount,
+            changeCount: chunkCount,
+            throughCursor: null,
+            checksum: sha256(""),
+          },
+        });
+
+      const staged = await commit(1);
+      expect(staged.statusCode).toBe(403);
+      expect(staged.json()).toMatchObject({ code: "SPACE_READ_ONLY" });
+      expect((await commit(0)).statusCode).not.toBe(403);
     } finally {
       await server.close();
     }

@@ -12,6 +12,17 @@ import { spacesTable, spacesTableType, type Space } from "./tables";
 
 export { spacesTable, spacesTableType, type Space } from "./tables";
 
+export const getSpacesByIds = selector({
+  name: "getSpacesByIds",
+  args: { ids: v.array(v.string()) },
+  handler: function* getSpacesByIds({ ids }) {
+    if (ids.length === 0) return [];
+    return (yield* selectFrom(spacesTable, "byId").where((q) =>
+      ids.map((id) => q.eq("id", id)),
+    )) as Space[];
+  },
+});
+
 export const getSpaceById = selector({
   name: "getSpaceById",
   args: { id: v.string() },

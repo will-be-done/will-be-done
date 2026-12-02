@@ -10,6 +10,7 @@ import {
 import { Cause, Effect, Option, Predicate } from "effect";
 import { toast } from "sonner";
 import { attachmentTransfersByDB } from "@/store/attachments/transfers";
+import { useCanEditSpace } from "@/components/spaceRoleContext";
 
 export const isImageAttachment = isImageAttachmentType;
 
@@ -150,11 +151,13 @@ export function useAttachmentUrl(id: string | undefined) {
 // For an <img> onLoad: stores the size of an image saved without one.
 export function useRememberImageSize() {
   const dispatch = useAsyncDispatch();
+  const canEdit = useCanEditSpace();
   return (
     attachment: Pick<Attachment, "id" | "width">,
     image: HTMLImageElement,
   ) => {
-    if (attachment.width !== undefined || !image.naturalWidth) return;
+    if (!canEdit || attachment.width !== undefined || !image.naturalWidth)
+      return;
     void dispatch(
       setAttachmentImageSize({
         id: attachment.id,

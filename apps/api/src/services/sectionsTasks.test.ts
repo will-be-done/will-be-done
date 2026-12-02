@@ -185,6 +185,7 @@ const seedDomain = action({
         projectId: "project-1",
         title: "First",
         orderToken: orderA,
+        createdBy: "user-1",
         createdAt: 101,
       },
       {
@@ -335,7 +336,7 @@ describe("section and task services", () => {
         id: "section-1",
         projectId: "project-1",
         title: "First",
-        createdBy: null,
+        createdBy: "user-1",
         createdAt: 101,
       },
       {

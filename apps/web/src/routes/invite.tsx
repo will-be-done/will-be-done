@@ -78,6 +78,22 @@ function InvitePage() {
               Go to your spaces
             </Link>
           </>
+        ) : preview.isError ? (
+          <div className="space-y-2">
+            <p role="alert">
+              Couldn't load the invite: {preview.error.message}
+            </p>
+            <button
+              className={primaryButton}
+              disabled={preview.isFetching}
+              onClick={() => void preview.refetch()}
+            >
+              Try again
+            </button>
+            <button className={secondaryButton} onClick={decline}>
+              Not now
+            </button>
+          </div>
         ) : !invite ? (
           <p role="status">Loading invite…</p>
         ) : (

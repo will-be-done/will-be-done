@@ -10,12 +10,8 @@ import {
 import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { selectAsync, type SubscribableDB } from "@will-be-done/hyperdb";
-import {
-  getSpaceById,
-  spaceRoleOf,
-  type SpaceRole,
-} from "@will-be-done/slices/user";
-import { setSpaceReadOnly } from "@/store/spaceAccess";
+import { getSpaceById, type SpaceRole } from "@will-be-done/slices/user";
+import { listedSpaceRole, setSpaceReadOnly } from "@/store/spaceAccess";
 import { SpaceRoleProvider } from "@/components/SpaceRole";
 import { DBProvider } from "@will-be-done/hyperdb/react";
 import { initDbStore } from "@/store/load.ts";
@@ -76,7 +72,7 @@ async function loadSpaceDb(spaceId: string) {
     selector: getSpaceById,
     args: { id: spaceId },
   });
-  const role = space ? spaceRoleOf(space) : "owner";
+  const role = listedSpaceRole(space);
   // Known before the space opens, so its startup writes respect it.
   setSpaceReadOnly(spaceId, role === "viewer");
   return {

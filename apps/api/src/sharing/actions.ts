@@ -82,6 +82,20 @@ export const listSpaceMembers = selector({
   },
 });
 
+// The registration row names the owner, including for spaces from before
+// sharing.
+export const getSpaceOwners = selector({
+  name: "getSpaceOwners",
+  args: { spaceIds: v.array(v.string()) },
+  handler: function* ({ spaceIds }) {
+    if (spaceIds.length === 0) return [];
+    const dbs = yield* selectFrom(dbsTable, "byIdTypes").where((q) =>
+      spaceIds.map((id) => q.eq("id", id).eq("type", "space")),
+    );
+    return dbs.map((db) => ({ spaceId: db.id, userId: db.userId }));
+  },
+});
+
 export const listSpaceInvites = selector({
   name: "listSpaceInvites",
   args: { spaceId: v.string() },
@@ -130,7 +144,7 @@ export const resolveSpaceRole = action({
     if (member) return member.role as SpaceRole | null;
 
     const db = yield* getDbById({ id: spaceId, type: "space" });
-    if (db && db.userId !== userId) return null;
+    if (db && (db.userId !== userId || db.deletedAt)) return null;
     if (!db) {
       if (!register) return null;
       yield* insert(dbsTable, [{ id: spaceId, type: "space", userId }]);
@@ -248,15 +262,16 @@ export const acceptInvite = action({
     if (
       !invite ||
       invite.expiresAt <= now ||
-      (!tokenHash && invite.email !== email)
+      (!tokenHash && invite.email !== email) ||
+      (invite.acceptedBy && invite.acceptedBy !== userId)
     )
       throw new InviteNotFoundError();
 
-    yield* deleteRows(spaceInvitesTable, [invite.id]);
+    const joined = { inviteId: invite.id, spaceId: invite.spaceId };
+    yield* upsert(spaceInvitesTable, [{ ...invite, acceptedBy: userId }]);
     const existing = yield* getSpaceMember({ spaceId: invite.spaceId, userId });
     // Joining again never changes an existing role.
-    if (existing)
-      return { spaceId: invite.spaceId, role: existing.role as SpaceRole };
+    if (existing) return { ...joined, role: existing.role as SpaceRole };
 
     yield* insert(spaceMembersTable, [
       {
@@ -267,7 +282,15 @@ export const acceptInvite = action({
         createdAt: now,
       },
     ]);
-    return { spaceId: invite.spaceId, role: invite.role as SpaceRole };
+    return { ...joined, role: invite.role as SpaceRole };
+  },
+});
+
+export const consumeInvite = action({
+  name: "consumeSpaceInvite",
+  args: { inviteId: v.string() },
+  handler: function* ({ inviteId }) {
+    yield* deleteRows(spaceInvitesTable, [inviteId]);
   },
 });
 
@@ -337,8 +360,10 @@ export const removeMember = action({
 
 export const deleteSpaceSharing = action({
   name: "deleteSpaceSharing",
-  args: { spaceId: v.string() },
-  handler: function* ({ spaceId }) {
+  args: { spaceId: v.string(), now: v.number() },
+  handler: function* ({ spaceId, now }) {
+    const db = yield* getDbById({ id: spaceId, type: "space" });
+    if (db) yield* upsert(dbsTable, [{ ...db, deletedAt: now }]);
     const members = yield* listSpaceMembers({ spaceId });
     const invites = yield* listSpaceInvites({ spaceId });
     if (members.length)
@@ -351,7 +376,6 @@ export const deleteSpaceSharing = action({
         spaceInvitesTable,
         invites.map((invite) => invite.id),
       );
-    return members.map((member) => member.userId);
   },
 });
 

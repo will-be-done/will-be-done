@@ -38,7 +38,7 @@ export function renderSpaceInviteEmail(
     config,
     to,
     `${inviterEmail} invited you to "${spaceName}"`,
-    `${inviterEmail} invited you to join the space "${spaceName}" on Will Be Done as ${role === "admin" ? "an" : "a"} ${role}. If you don't have an account yet, you can create one from the link. This link expires in 7 days.`,
+    `${inviterEmail} invited you to join the space "${spaceName}" on Will Be Done as ${role === "viewer" ? "a" : "an"} ${role}. If you don't have an account yet, you can create one from the link. This link expires in 7 days.`,
     "Join space",
     `${config.appUrl}/invite#token=${encodeURIComponent(token)}`,
   );

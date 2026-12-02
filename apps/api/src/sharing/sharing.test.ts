@@ -24,15 +24,24 @@ import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
 import {
   createSpace,
   getSpaceById,
+  putSharedSpace,
+  spaceRoleOf,
   spacesTable,
 } from "@will-be-done/slices/user";
+import { dbIdTrait } from "@will-be-done/slices/traits";
+import { spaceDBConfig } from "../db/configs";
 import * as databases from "../db/db";
 import { accountEmailTables, emailOutboxTable } from "../email/tables";
 import type { AccountEmailService } from "../email/service";
 import { register, tokensTable, usersTable } from "../slices/authSlice";
 import { dbsTable } from "../slices/dbSlice";
+import {
+  calendarSourcesBySpace,
+  saveCalendarSource,
+} from "../calendars/sources";
 import { calendarSourcesTable } from "../calendars/tables";
 import {
+  DatabaseAccessDeniedError,
   ensureDatabaseAccessOrCreate,
   getSpaceRole,
   SpaceReadOnlyError,
@@ -69,6 +78,25 @@ const outbox = createSelector()({
   },
 });
 
+const calendarSource = (userId: string, spaceId: string) =>
+  saveCalendarSource({
+    source: {
+      id: `${userId}-calendar`,
+      userId,
+      spaceId,
+      kind: "ics",
+      name: "Calendar",
+      secret: "secret",
+      calendars: "[]",
+      disabledCalendarKeys: "[]",
+      status: "ok",
+      lastError: null,
+      lastSyncedAt: null,
+      nextSyncAt: 0,
+      createdAt: 0,
+    },
+  });
+
 const emailEnabled: AccountEmailService = {
   enabled: true,
   templateConfig: { from: "app@example.com", appUrl: "https://app.test" },
@@ -86,11 +114,28 @@ describe("space sharing", () => {
     }
     return db;
   };
+  const spaceDBs = new Map<string, DB>();
+  const spaceDB = (id: string) => {
+    let db = spaceDBs.get(id);
+    if (!db) {
+      db = new DB(new BptreeInmemDriver(), {
+        traits: [dbIdTrait("space", id)],
+      });
+      execSync(db.loadTables(spaceDBConfig(id).persistDBTables));
+      spaceDBs.set(id, db);
+    }
+    return db;
+  };
   const spaceIn = (userId: string, spaceId: string) =>
     selectSync(userDB(userId), {
       selector: getSpaceById,
       args: { id: spaceId },
     });
+  const calendarOwners = () =>
+    selectSync(mainDB, {
+      selector: calendarSourcesBySpace,
+      args: { spaceId },
+    }).map((source) => source.userId);
   const signUp = (email: string) =>
     syncDispatch(mainDB, register({ email, hashedPassword: "hash" })).userId;
 
@@ -100,6 +145,7 @@ describe("space sharing", () => {
 
   beforeEach(async () => {
     userDBs.clear();
+    spaceDBs.clear();
     mainDB = new DB(new BptreeInmemDriver());
     execSync(
       mainDB.loadTables([
@@ -113,9 +159,12 @@ describe("space sharing", () => {
     );
     spyOn(databases, "getHyperDB").mockImplementation(
       async (config) =>
-        ({ db: userDB(config.dbId) }) as unknown as Awaited<
-          ReturnType<typeof databases.getHyperDB>
-        >,
+        ({
+          db:
+            config.dbType === "space"
+              ? spaceDB(config.dbId)
+              : userDB(config.dbId),
+        }) as unknown as Awaited<ReturnType<typeof databases.getHyperDB>>,
     );
     owner = signUp("ada@example.com");
     bob = signUp("bob@example.com");
@@ -173,6 +222,24 @@ describe("space sharing", () => {
     ]);
     // Only managers see pending invites.
     expect(invites).toEqual([]);
+  });
+
+  test("a join that fails to update the list can be retried", async () => {
+    const { token } = await invite("viewer");
+    spyOn(databases, "getHyperDB").mockImplementationOnce(() =>
+      Promise.reject(new Error("user database unavailable")),
+    );
+    await expect(
+      acceptInvite(mainDB, undefined, { userId: bob, token }),
+    ).rejects.toThrow("user database unavailable");
+
+    const carol = signUp("carol@example.com");
+    await expect(
+      acceptInvite(mainDB, undefined, { userId: carol, token }),
+    ).rejects.toBeInstanceOf(InviteNotFoundError);
+    await acceptInvite(mainDB, undefined, { userId: bob, token });
+    expect(spaceIn(bob, spaceId)?.role).toBe("viewer");
+    expect(await previewInvite(mainDB, token)).toBeNull();
   });
 
   test("viewers read but can't write", async () => {
@@ -244,9 +311,14 @@ describe("space sharing", () => {
       userId: bob,
       token: (await invite("editor")).token,
     });
+    syncDispatch(mainDB, calendarSource(bob, spaceId));
+    syncDispatch(mainDB, calendarSource(owner, spaceId));
     await removeMember(mainDB, { spaceId, actorId: owner, userId: bob });
     expect(spaceIn(bob, spaceId)).toBeUndefined();
-    await expect(getSpaceRole(spaceId, bob, mainDB)).rejects.toThrow();
+    expect(calendarOwners()).toEqual([owner]);
+    await expect(getSpaceRole(spaceId, bob, mainDB)).rejects.toBeInstanceOf(
+      DatabaseAccessDeniedError,
+    );
 
     await acceptInvite(mainDB, undefined, {
       userId: bob,
@@ -262,18 +334,33 @@ describe("space sharing", () => {
       userId: bob,
       token: (await invite("editor")).token,
     });
+    await transferOwnership(mainDB, { spaceId, actorId: owner, userId: owner });
+    expect(spaceRoleOf(spaceIn(owner, spaceId)!)).toBe("owner");
+
     await transferOwnership(mainDB, { spaceId, actorId: owner, userId: bob });
     expect(await getSpaceRole(spaceId, bob, mainDB)).toBe("owner");
     expect(await getSpaceRole(spaceId, owner, mainDB)).toBe("admin");
     expect(spaceIn(owner, spaceId)?.role).toBe("admin");
 
-    await expect(
-      deleteOrLeaveSpace(mainDB, { spaceId, userId: bob }).then(() =>
-        getSpaceRole(spaceId, owner, mainDB),
-      ),
-    ).rejects.toBeInstanceOf(ResourceNotFoundError);
+    await deleteOrLeaveSpace(mainDB, { spaceId, userId: bob });
     expect(spaceIn(owner, spaceId)).toBeUndefined();
     expect(spaceIn(bob, spaceId)).toBeUndefined();
+
+    // A device that still lists the deleted space must not claim it.
+    syncDispatch(
+      userDB(owner),
+      putSharedSpace({ id: spaceId, name: "Home", role: "admin" }),
+    );
+    await expect(getSpaceRole(spaceId, owner, mainDB)).rejects.toBeInstanceOf(
+      ResourceNotFoundError,
+    );
+    syncDispatch(
+      userDB(bob),
+      putSharedSpace({ id: spaceId, name: "Home", role: "owner" }),
+    );
+    await expect(getSpaceRole(spaceId, bob, mainDB)).rejects.toBeInstanceOf(
+      ResourceNotFoundError,
+    );
   });
 
   test("in-app invites go to the verified address and email the link", async () => {

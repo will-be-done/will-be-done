@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { uuidv7 } from "uuidv7";
 import { asyncDispatch, selectAsync, type DB } from "@will-be-done/hyperdb";
+import { Effect } from "effect";
 import {
   deleteSpace as deleteSpaceFromList,
-  getSpaceById,
+  getSpacesByIds,
   putSharedSpace,
 } from "@will-be-done/slices/user";
 import { userDBConfig } from "../db/configs";
@@ -12,16 +13,22 @@ import { hashEmailToken } from "../email/actions";
 import type { AccountEmailService } from "../email/service";
 import { renderSpaceInviteEmail } from "../email/templates";
 import { getUserById, normalizeEmail } from "../slices/authSlice";
-import { deleteDb } from "../slices/dbSlice";
-import { deleteCalendarSourcesBySpace } from "../calendars/sources";
+import { removeCalendarSource } from "../calendars/service";
+import {
+  calendarSourcesBySpace,
+  deleteCalendarSourcesBySpace,
+} from "../calendars/sources";
+import { MainDatabase } from "../db/mainDatabase";
 import { getSpaceRole } from "../services/databaseAccess";
 import {
   acceptInvite as acceptInviteAction,
   canManage,
+  consumeInvite,
   createInvite,
   declineInvite as declineInviteAction,
   deleteSpaceSharing,
   getInviteByTokenHash,
+  getSpaceOwners,
   getUsersByIds,
   listInvitesForEmail,
   listSpaceInvites,
@@ -39,20 +46,27 @@ const userDb = async (userId: string) =>
 
 // Members name a space in their own list; the owner's name is the one shown
 // to people who have not joined yet.
-async function ownerSpaceName(mainDB: DB, spaceId: string) {
-  const members = await selectAsync(mainDB, {
-    selector: listSpaceMembers,
-    args: { spaceId },
+async function ownerSpaceNames(mainDB: DB, spaceIds: string[]) {
+  const owners = await selectAsync(mainDB, {
+    selector: getSpaceOwners,
+    args: { spaceIds: [...new Set(spaceIds)] },
   });
-  const owner = members.find((member) => member.role === "owner");
-  const space =
-    owner &&
-    (await selectAsync(await userDb(owner.userId), {
-      selector: getSpaceById,
-      args: { id: spaceId },
-    }));
-  return space?.name ?? "Shared space";
+  const spacesByOwner = new Map<string, string[]>();
+  for (const { userId, spaceId } of owners)
+    spacesByOwner.set(userId, [...(spacesByOwner.get(userId) ?? []), spaceId]);
+  const names = new Map<string, string>();
+  for (const [ownerId, ids] of spacesByOwner) {
+    const spaces = await selectAsync(await userDb(ownerId), {
+      selector: getSpacesByIds,
+      args: { ids },
+    });
+    for (const space of spaces) names.set(space.id, space.name);
+  }
+  return (spaceId: string) => names.get(spaceId) ?? "Shared space";
 }
+
+const ownerSpaceName = async (mainDB: DB, spaceId: string) =>
+  (await ownerSpaceNames(mainDB, [spaceId]))(spaceId);
 
 async function putSpaceInList(
   mainDB: DB,
@@ -206,14 +220,16 @@ export async function listMyInvites(
     args: { ids: [...new Set(invites.map((invite) => invite.invitedBy))] },
   });
   const inviterEmails = new Map(inviters.map((user) => [user.id, user.email]));
-  return Promise.all(
-    invites.map(async (invite) => ({
-      id: invite.id,
-      role: invite.role,
-      spaceName: await ownerSpaceName(mainDB, invite.spaceId),
-      inviterEmail: inviterEmails.get(invite.invitedBy) ?? null,
-    })),
+  const spaceName = await ownerSpaceNames(
+    mainDB,
+    invites.map((invite) => invite.spaceId),
   );
+  return invites.map((invite) => ({
+    id: invite.id,
+    role: invite.role,
+    spaceName: spaceName(invite.spaceId),
+    inviterEmail: inviterEmails.get(invite.invitedBy) ?? null,
+  }));
 }
 
 export async function acceptInvite(
@@ -228,7 +244,11 @@ export async function acceptInvite(
   const email = token
     ? undefined
     : await verifiedEmail(mainDB, accountEmail, userId);
-  const { spaceId, role } = await asyncDispatch(
+  const {
+    inviteId: acceptedId,
+    spaceId,
+    role,
+  } = await asyncDispatch(
     mainDB,
     acceptInviteAction({
       userId,
@@ -239,6 +259,7 @@ export async function acceptInvite(
     }),
   );
   const name = await putSpaceInList(mainDB, userId, spaceId, role);
+  await asyncDispatch(mainDB, consumeInvite({ inviteId: acceptedId }));
   return { spaceId, role, name };
 }
 
@@ -264,22 +285,47 @@ export async function transferOwnership(
   mainDB: DB,
   args: { spaceId: string; actorId: string; userId: string },
 ) {
+  if (args.actorId === args.userId) return;
   await asyncDispatch(mainDB, transferOwnershipAction(args));
   await putSpaceInList(mainDB, args.userId, args.spaceId, "owner");
   await putSpaceInList(mainDB, args.actorId, args.spaceId, "admin");
 }
+
+// Their calendars mirror personal events into the space, so they go too.
+async function removeMemberCalendars(
+  mainDB: DB,
+  spaceId: string,
+  userId: string,
+) {
+  const sources = await selectAsync(mainDB, {
+    selector: calendarSourcesBySpace,
+    args: { spaceId },
+  });
+  for (const source of sources) {
+    if (source.userId !== userId) continue;
+    await Effect.runPromise(
+      removeCalendarSource(source).pipe(
+        Effect.provideService(MainDatabase, mainDB),
+      ),
+    );
+  }
+}
+
+const removeFromList = async (userId: string, spaceId: string) =>
+  asyncDispatch(await userDb(userId), deleteSpaceFromList({ id: spaceId }));
 
 export async function removeMember(
   mainDB: DB,
   args: { spaceId: string; actorId: string; userId: string },
 ) {
   await asyncDispatch(mainDB, removeMemberAction(args));
-  await asyncDispatch(
-    await userDb(args.userId),
-    deleteSpaceFromList({ id: args.spaceId }),
-  );
+  await removeMemberCalendars(mainDB, args.spaceId, args.userId);
+  await removeFromList(args.userId, args.spaceId);
 }
 
+// The dbs row stays as a tombstone, so a device that still lists the space
+// can't register it again. Membership goes last, and the owner's own list
+// row after it, so the owner can retry a delete that failed partway.
 export async function deleteSharedSpace(
   mainDB: DB,
   { spaceId, actorId }: { spaceId: string; actorId: string },
@@ -287,18 +333,16 @@ export async function deleteSharedSpace(
   const role = await getSpaceRole(spaceId, actorId, mainDB);
   if (role !== "owner")
     throw new SharingForbiddenError("Only the owner can delete a space");
-  const memberIds = await asyncDispatch(
-    mainDB,
-    deleteSpaceSharing({ spaceId }),
-  );
-  await asyncDispatch(mainDB, deleteDb({ id: spaceId, type: "space" }));
-  await asyncDispatch(mainDB, deleteCalendarSourcesBySpace({ spaceId }));
-  for (const userId of memberIds) {
-    await asyncDispatch(
-      await userDb(userId),
-      deleteSpaceFromList({ id: spaceId }),
-    );
+  const members = await selectAsync(mainDB, {
+    selector: listSpaceMembers,
+    args: { spaceId },
+  });
+  for (const member of members) {
+    if (member.userId !== actorId) await removeFromList(member.userId, spaceId);
   }
+  await asyncDispatch(mainDB, deleteCalendarSourcesBySpace({ spaceId }));
+  await asyncDispatch(mainDB, deleteSpaceSharing({ spaceId, now: Date.now() }));
+  await removeFromList(actorId, spaceId);
 }
 
 // Owners delete the space for everyone; anyone else leaves it.

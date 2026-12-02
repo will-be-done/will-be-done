@@ -97,12 +97,13 @@ describe("space service", () => {
       }),
     ).toEqual([]);
     expect(await listUserSpaces({ userId: "user-1" })).toEqual([]);
+    // Kept so that nobody else can register the deleted space.
     expect(
       selectSync(mainDB, {
         selector: getDbById,
         args: { id: created.id, type: "space" },
       }),
-    ).toBeUndefined();
+    ).toMatchObject({ userId: "user-1", deletedAt: expect.any(Number) });
     expect(
       await deleteUserSpace({ userId: "user-1", spaceId: created.id, mainDB }),
     ).toBe(false);

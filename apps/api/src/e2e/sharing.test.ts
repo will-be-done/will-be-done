@@ -2,9 +2,11 @@ import { expect, test } from "bun:test";
 import { selectAsync } from "@will-be-done/hyperdb";
 import {
   createSectionTask,
+  createTaskTemplate,
   deleteSpace,
   getSpace,
   getTask,
+  updateTaskTemplate,
 } from "../generated/v1-client";
 import { getMainHyperDB } from "../db/db";
 import { acceptInvite, inviteMember } from "../sharing/service";
@@ -31,11 +33,20 @@ test("a viewer of a shared space reads it but can't change it", async () => {
     await createTaskFixture(ownerAuthorization);
   expect(space.role).toBe("owner");
   expect(task.createdBy).toBe(ownerId);
+  const template = expectResponseStatus(
+    await createTaskTemplate(
+      space.id,
+      projectSection.id,
+      { title: "Weekly", repeatRule: "FREQ=WEEKLY;INTERVAL=1" },
+      requestOptions(ownerAuthorization),
+    ),
+    201,
+  ).data.template;
 
   const viewerAuthorization = await createAuthorization();
   const viewerId = await userIdOf(viewerAuthorization);
   const viewer = requestOptions(viewerAuthorization);
-  expect((await getSpace(space.id, viewer)).status).toBe(404);
+  expect((await getSpace(space.id, viewer)).status).toBe(403);
 
   const mainDB = await getMainHyperDB();
   const { token } = await inviteMember(mainDB, undefined, {
@@ -57,10 +68,17 @@ test("a viewer of a shared space reads it but can't change it", async () => {
     viewer,
   );
   expect(write.status).toBe(403);
+  const templateWrite = await updateTaskTemplate(
+    space.id,
+    template.id,
+    { title: "Not allowed" },
+    viewer,
+  );
+  expect(templateWrite.status).toBe(403);
 
   // Leaving removes the space for the viewer only.
   expectResponseStatus(await deleteSpace(space.id, viewer), 204);
-  expect((await getSpace(space.id, viewer)).status).toBe(404);
+  expect((await getSpace(space.id, viewer)).status).toBe(403);
   expectResponseStatus(
     await getSpace(space.id, requestOptions(ownerAuthorization)),
     200,

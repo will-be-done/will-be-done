@@ -1,6 +1,7 @@
 import type { DB } from "@will-be-done/hyperdb";
 import type { FastifyPluginAsync } from "fastify";
 import { ZodError } from "zod";
+import { SyncCommitRequestSchema } from "@will-be-done/slices/common";
 import { dbConfigByType } from "../db/configs";
 import { getHyperDB } from "../db/db";
 import { authenticateRequest } from "../services/authentication";
@@ -163,7 +164,14 @@ export const syncV4Routes: FastifyPluginAsync<{ mainDB?: DB }> = async (
     "/:dbType/:dbId/sessions/:uploadId/commit",
     { bodyLimit: SYNC_V4_SMALL_BODY_LIMIT },
     async (request, reply) => {
-      const sync = await prepare(request, request.params, options.mainDB);
+      // Recheck: the member may have lost write access since staging chunks.
+      const { chunkCount } = SyncCommitRequestSchema.parse(request.body);
+      const sync = await prepare(
+        request,
+        request.params,
+        options.mainDB,
+        chunkCount > 0,
+      );
       if (!sync) return reply.code(401).send({ error: "Unauthorized" });
       return await sync.commit(request.params.uploadId, request.body);
     },

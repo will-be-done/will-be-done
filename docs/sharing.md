@@ -38,8 +38,11 @@ transaction that writes a synced table without the `skip-sync` trait, and the
 space skips inbox creation and background upkeep (recurring task generation,
 trash purge). Members who can edit produce those rows. Rows that views create
 on demand under deterministic IDs, such as empty daily lists, are written with
-`skip-sync` instead (`onDemandWriteTarget`), so a viewer can still open them. The role is read before
-the space database opens, because its startup writes must respect it.
+`skip-sync` instead (`onDemandWriteTarget`), so a viewer can still open them.
+The role is read before the space database opens, because its startup writes
+must respect it. A space not yet in the local list (joined on another device)
+opens view-only until sync brings its row; treating it as owned would create
+an inbox the server then refuses.
 
 An editor demoted while holding unsynced edits keeps getting
 `SPACE_READ_ONLY` until those edits are discarded; nothing does that
@@ -53,8 +56,17 @@ sees the invitation in the app. That in-app list requires a verified address
 when the server sends email, since otherwise anyone could register an address
 they don't own.
 
-Removing a member stops server access immediately. Data already on their
-devices stays there; local-first sync cannot take it back.
+Joining claims the invite for that user (`acceptedBy`) and deletes it only
+after the space is written to their list, so a join that fails halfway can be
+retried with the same link while nobody else can use it.
+
+Removing a member stops server access immediately and disconnects their
+calendars, whose events would otherwise keep mirroring into the space. Data
+already on their devices stays there; local-first sync cannot take it back.
+
+Deleting a space keeps its `dbs` row with `deletedAt` set. Without it, any
+device that still lists the space would register it again as its owner on the
+next access, because that is how spaces created offline are registered.
 
 ## Creators
 
