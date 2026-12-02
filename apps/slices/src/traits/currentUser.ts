@@ -52,3 +52,10 @@ export const keepCreatedBy = ({
   ...(createdBy === undefined ? {} : { createdBy }),
   ...(createdByAgent === undefined ? {} : { createdByAgent }),
 });
+
+// A copy belongs to whoever makes it, not to the source's creator or agent.
+export const withoutCreator = <T extends Creator>({
+  createdBy: _createdBy,
+  createdByAgent: _createdByAgent,
+  ...row
+}: T) => row;

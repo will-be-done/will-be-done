@@ -38,6 +38,7 @@ import {
   taskTemplatesTable,
   type Task,
 } from "./index";
+import { currentUserTrait } from "../traits";
 
 const task = (id: string, projectSectionId: string, orderToken: string) =>
   ({ ...defaultTask, id, projectSectionId, orderToken }) satisfies Task;
@@ -72,7 +73,11 @@ function createDB() {
         { ...defaultProjectSection, id: "s2", projectId: "p2" },
       ]);
       yield* insert(tasksTable, [
-        task("a", "s1", "a0"),
+        {
+          ...task("a", "s1", "a0"),
+          createdBy: "ada",
+          createdByAgent: "assistant",
+        },
         task("b", "s1", "a1"),
         task("c", "s1", "a2"),
         { ...task("d", "s1", "a3"), state: "done" },
@@ -86,6 +91,8 @@ function createDB() {
           parentId: "a",
           content: "step",
           orderToken: "a0",
+          createdBy: "ada",
+          createdByAgent: "assistant",
         },
       ]);
       yield* insert(dailyListsTable, [
@@ -240,6 +247,27 @@ describe("pasteListItemCopies", () => {
         args: { parentId: copyA!, parentType: "task" },
       }).map((item) => item.content),
     ).toEqual(["step"]);
+  });
+
+  it("records whoever pastes as the creator of the copies", () => {
+    const db = createDB();
+    const [copyA] = syncDispatch(
+      db.withTraits(currentUserTrait("bob")),
+      pasteListItemCopies({
+        listItems: [aAndEntryC[0]!],
+        id: "x",
+        modelType: "task",
+        edge: "bottom",
+      }),
+    );
+    const [checklistCopy] = selectSync(db, {
+      selector: checklistItemChildren,
+      args: { parentId: copyA!.id, parentType: "task" },
+    });
+    for (const copy of [copyA, checklistCopy]) {
+      expect(copy).toMatchObject({ createdBy: "bob" });
+      expect(copy).not.toHaveProperty("createdByAgent");
+    }
   });
 
   it("schedules copies pasted into a daily list next to their originals", () => {

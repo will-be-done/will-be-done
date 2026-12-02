@@ -10,7 +10,7 @@ import {
 import { generateJitteredKeyBetween } from "fractional-indexing-jittered";
 import { uuidv7 } from "uuidv7";
 import { action, selector } from "../builders";
-import { createdByField } from "../traits";
+import { createdByField, withoutCreator } from "../traits";
 import { appDeleteModel, appDropModelData, appHandleDropMany } from "./app";
 import {
   dailyEntriesByIds,
@@ -263,7 +263,7 @@ function* copiesOf(
     };
     const copy: Item = isTask(original)
       ? {
-          ...original,
+          ...withoutCreator(original),
           ...fields,
           state: "todo",
           lastToggledAt: now,
@@ -271,8 +271,8 @@ function* copiesOf(
           templateDate: null,
         }
       : isTaskTemplate(original)
-        ? { ...original, ...fields, lastGeneratedAt: now }
-        : { ...original, ...fields };
+        ? { ...withoutCreator(original), ...fields, lastGeneratedAt: now }
+        : { ...withoutCreator(original), ...fields };
     return { original, copy };
   });
 }
@@ -328,7 +328,7 @@ export function* insertItemCopies(
       return parentId
         ? [
             {
-              ...checklistItem,
+              ...withoutCreator(checklistItem),
               ...createdBy,
               id: uuidv7(),
               parentId,

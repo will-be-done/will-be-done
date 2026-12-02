@@ -13,7 +13,7 @@ import {
   generateNJitteredKeysBetween,
 } from "fractional-indexing-jittered";
 import { uuidv7 } from "uuidv7";
-import { createdByField } from "../traits";
+import { createdByField, withoutCreator } from "../traits";
 import { action, selector } from "../builders";
 import {
   normalizeRichTextMarkdown,
@@ -1055,7 +1055,7 @@ export const pasteMindmapNodes = action({
         y: _y,
         noteId: _noteId,
         ...rest
-      } = isItem ? asItemNode(source) : source;
+      } = withoutCreator(isItem ? asItemNode(source) : source);
       const node: MindmapNode = {
         ...rest,
         id: uuidv7(),

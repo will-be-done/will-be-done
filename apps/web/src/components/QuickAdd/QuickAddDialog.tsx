@@ -83,6 +83,7 @@ export function QuickAddDialog() {
   const canEdit = useCanEditSpace();
 
   useEffect(() => {
+    if (!canEdit) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
         event.code !== "KeyA" ||
@@ -105,7 +106,7 @@ export function QuickAddDialog() {
 
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, []);
+  }, [canEdit]);
 
   if (!canEdit) return null;
 

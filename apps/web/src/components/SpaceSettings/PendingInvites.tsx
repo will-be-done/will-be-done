@@ -27,6 +27,7 @@ export function PendingInvites() {
     }),
   );
 
+  const error = accept.error ?? decline.error;
   if (!invites.data?.length) return null;
 
   return (
@@ -66,9 +67,9 @@ export function PendingInvites() {
           </div>
         </div>
       ))}
-      {accept.error && (
+      {error && (
         <p role="alert" className="text-[13px] text-red-400">
-          {accept.error.message}
+          {error.message}
         </p>
       )}
     </section>

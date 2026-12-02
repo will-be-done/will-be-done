@@ -15,6 +15,8 @@ process.env.WBD_ATTACHMENTS_STORAGE = "local";
 process.env.WBD_ATTACHMENTS_PATH = join(databasePath, "attachments");
 process.env.WBD_DB_ENGINE = "sqlite";
 process.env.WBD_SYNC_NOTIFICATIONS_BACKEND = "memory";
+// The whole suite comes from one IP within seconds, past the per-minute cap.
+process.env.WBD_RATE_LIMIT_GLOBAL_MAX = "100000";
 
 beforeAll(async () => {
   // This ./harness import is intentionally load-bearing and must stay dynamic:
