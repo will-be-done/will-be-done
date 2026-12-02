@@ -24,6 +24,7 @@ import type { AppRouter } from "./appRouter";
 import { createContext } from "./trpc";
 import { getEnvConfig } from "./env";
 import { v1Routes } from "./http/v1";
+import { mcpRoutes } from "./mcp/routes";
 import {
   makeAttachmentStorage,
   type AttachmentStore,
@@ -138,6 +139,7 @@ export function createServer({
     analytics,
     attachmentStorage,
   });
+  server.register(mcpRoutes, { prefix: "/api", analytics });
   server.register(syncV4Routes, {
     prefix: "/api/sync/v4",
     mainDB,

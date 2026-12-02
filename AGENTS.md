@@ -108,6 +108,12 @@ mindmap behavior changes.
 Before changing the search index, tokenizer, ranking, highlighting, which models are searchable,
 or how results open, read @docs/search.md. Update it in the same change.
 
+# MCP
+
+Before changing the MCP server in `apps/api/src/mcp`, its tools, their output format, batching,
+or MCP auth, read @docs/mcp.md. It explains how the tools keep assistants to a few round trips
+(view-shaped reads, array writes, all-or-nothing batches). Update it in the same change.
+
 # Query Performance
 
 For API handlers, request hooks, and user-triggered actions:
