@@ -36,7 +36,9 @@ The client enforces the same rule locally so a viewer's copy never drifts from
 the server: [spaceAccess.ts](../apps/web/src/store/spaceAccess.ts) aborts any
 transaction that writes a synced table without the `skip-sync` trait, and the
 space skips inbox creation and background upkeep (recurring task generation,
-trash purge). Members who can edit produce those rows. The role is read before
+trash purge). Members who can edit produce those rows. Rows that views create
+on demand under deterministic IDs, such as empty daily lists, are written with
+`skip-sync` instead (`onDemandWriteTarget`), so a viewer can still open them. The role is read before
 the space database opens, because its startup writes must respect it.
 
 An editor demoted while holding unsynced edits keeps getting
