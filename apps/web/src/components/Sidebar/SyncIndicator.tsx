@@ -46,7 +46,7 @@ export function ProgressBar({
         className="h-1 overflow-hidden rounded-full bg-content/10"
       >
         <div
-          className="h-full rounded-full bg-yellow-400 motion-safe:transition-[width]"
+          className="h-full rounded-full bg-warning motion-safe:transition-[width]"
           style={{ width: `${max > 0 ? (value / max) * 100 : 0}%` }}
         />
       </div>
@@ -70,7 +70,7 @@ function SyncingDot() {
       aria-hidden="true"
       className={cn(
         "size-2 rounded-full",
-        slow ? "bg-yellow-400" : "bg-emerald-500",
+        slow ? "bg-warning" : "bg-success",
       )}
     />
   );
@@ -150,7 +150,7 @@ export function SyncIndicator() {
               aria-hidden="true"
               className={cn(
                 "size-2 rounded-full",
-                disconnected ? "bg-red-500" : "bg-emerald-500",
+                disconnected ? "bg-danger" : "bg-success",
               )}
             />
           )}
@@ -161,7 +161,7 @@ export function SyncIndicator() {
         sideOffset={8}
         collisionPadding={12}
         hideArrow
-        className="w-64 rounded-lg bg-task-dropdown p-3 text-left text-content shadow-lg ring-1 ring-white/10"
+        className="w-64 rounded-lg bg-task-dropdown p-3 text-left text-content shadow-lg ring-1 ring-ink/10"
       >
         <p className="text-[12px] font-medium">{label}</p>
         <p className="mt-1 text-[11px] leading-relaxed text-content-tinted">
@@ -200,11 +200,11 @@ export function SyncIndicator() {
           />
         )}
         {transferStatus.error && (
-          <p className="mt-2 text-[11px] leading-relaxed text-amber-400/90">
+          <p className="mt-2 text-[11px] leading-relaxed text-warning/90">
             {transferStatus.error}
           </p>
         )}
-        <div className="mt-3 border-t border-white/10 pt-2 text-[11px]">
+        <div className="mt-3 border-t border-ink/10 pt-2 text-[11px]">
           <span className="text-content-tinted">Last successful sync</span>
           {status.lastSyncedAt ? (
             <time
@@ -224,7 +224,7 @@ export function SyncIndicator() {
             <span className="mt-0.5 block">Not yet in this session</span>
           )}
         </div>
-        <p className="mt-2 border-t border-white/10 pt-2 text-[11px] text-content-tinted">
+        <p className="mt-2 border-t border-ink/10 pt-2 text-[11px] text-content-tinted">
           {leader
             ? "This tab syncs for all open tabs."
             : "Another open tab syncs for this one."}

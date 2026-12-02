@@ -56,7 +56,7 @@ const viewLabels: Record<CalendarView, string> = {
 const urlDate = (date: Date) => format(date, "yyyy-MM-dd");
 
 const navButtonClass =
-  "flex h-8 items-center justify-center rounded-md px-2 text-sm text-content-tinted transition-colors hover:bg-white/5 hover:text-content";
+  "flex h-8 items-center justify-center rounded-md px-2 text-sm text-content-tinted transition-colors hover:bg-ink/5 hover:text-content";
 
 export const CalendarPage = ({
   anchor,
@@ -237,7 +237,7 @@ export const CalendarPage = ({
               </Link>
             </div>
 
-            <div className="flex rounded-lg p-0.5 ring-1 ring-white/10">
+            <div className="flex rounded-lg p-0.5 ring-1 ring-ink/10">
               {calendarViews.map((v) => (
                 <Link
                   key={v}
@@ -245,7 +245,7 @@ export const CalendarPage = ({
                   className={cn(
                     "rounded-md px-3 py-1 text-sm transition-colors",
                     v === view
-                      ? "bg-white/10 font-medium text-content"
+                      ? "bg-ink/10 font-medium text-content"
                       : "text-content-tinted hover:text-content",
                   )}
                 >
@@ -283,7 +283,7 @@ export const CalendarPage = ({
                 <>
                   <WeekdayHeader days={days.slice(0, 7)} />
                   <div
-                    className="grid min-h-0 flex-1 grid-cols-7 border-l border-white/5"
+                    className="grid min-h-0 flex-1 grid-cols-7 border-l border-ink/5"
                     style={{
                       gridTemplateRows: `repeat(${days.length / 7}, minmax(0, 1fr))`,
                     }}

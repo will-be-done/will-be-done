@@ -74,7 +74,7 @@ export type MindmapNodeActions = {
 };
 
 const toolbarButtonClass =
-  "flex size-6 cursor-pointer items-center justify-center rounded-md text-content-tinted transition-colors hover:bg-white/10 hover:text-content";
+  "flex size-6 cursor-pointer items-center justify-center rounded-md text-content-tinted transition-colors hover:bg-ink/10 hover:text-content";
 
 export function MindmapNodeCard({
   mindmapId,
@@ -402,7 +402,7 @@ export function MindmapNodeCard({
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => actions.toggleCollapsed(id)}
           className={cn(
-            "absolute top-1/2 flex h-4 min-w-4 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-panel px-1 text-[10px] font-semibold leading-none text-content-tinted ring-1 ring-white/10 transition-opacity hover:text-content",
+            "absolute top-1/2 flex h-4 min-w-4 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-panel px-1 text-[10px] font-semibold leading-none text-content-tinted ring-1 ring-ink/10 transition-opacity hover:text-content",
             layout.side === "left" ? "right-full mr-1" : "left-full ml-1",
             !node.collapsed &&
               "opacity-0 group-hover/node:opacity-100 group-focus/node:opacity-100",
@@ -427,7 +427,7 @@ export function MindmapNodeCard({
             e.preventDefault();
           }}
         >
-          <div className="flex items-center gap-0.5 rounded-lg bg-task-dropdown p-0.5 ring-1 ring-white/10">
+          <div className="flex items-center gap-0.5 rounded-lg bg-task-dropdown p-0.5 ring-1 ring-ink/10">
             <button
               type="button"
               tabIndex={-1}

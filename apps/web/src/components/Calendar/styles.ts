@@ -3,10 +3,10 @@ import { type CalendarEvent } from "./calendarModel";
 
 const natureClass = (event: CalendarEvent) =>
   event.nature === "red"
-    ? "border-l-rose-400 bg-nature-red"
+    ? "border-l-danger bg-nature-red"
     : event.nature === "green"
-      ? "border-l-emerald-400 bg-nature-green"
-      : "border-l-slate-500 bg-panel-tinted";
+      ? "border-l-success bg-nature-green"
+      : "border-l-content-tinted-2 bg-panel-tinted";
 
 export const cardClass = (
   event: CalendarEvent,

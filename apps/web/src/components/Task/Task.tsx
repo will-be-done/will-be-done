@@ -1442,8 +1442,8 @@ export const PreloadedTaskComp = ({
           type="button"
           className={cn(
             "flex shrink-0 items-center gap-1 whitespace-nowrap px-1.5 py-0.5 rounded transition-colors cursor-pointer",
-            "hover:bg-black/5 dark:hover:bg-white/5",
-            shouldHighlightTime ? "text-amber-400" : "hover:text-content",
+            "hover:bg-ink/5",
+            shouldHighlightTime ? "text-warning" : "hover:text-content",
           )}
           onClick={(e) => {
             e.stopPropagation();

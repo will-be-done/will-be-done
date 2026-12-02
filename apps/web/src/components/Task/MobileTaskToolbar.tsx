@@ -155,7 +155,7 @@ export const MobileToolbar = ({
       style={{
         height: "1px",
         background:
-          "linear-gradient(90deg, transparent 0%, oklch(100% 0 0 / 0.12) 20%, oklch(100% 0 0 / 0.12) 80%, transparent 100%)",
+          "linear-gradient(90deg, transparent 0%, color-mix(in oklab, var(--color-ink) 12%, transparent) 20%, color-mix(in oklab, var(--color-ink) 12%, transparent) 80%, transparent 100%)",
       }}
     />
 
@@ -163,7 +163,8 @@ export const MobileToolbar = ({
     <div
       className="flex items-center"
       style={{
-        background: "oklch(18% 0.03 260 / 0.96)",
+        background:
+          "color-mix(in oklab, var(--color-task-dropdown) 96%, transparent)",
         backdropFilter: "blur(24px) saturate(1.4)",
         WebkitBackdropFilter: "blur(24px) saturate(1.4)",
         paddingBottom: "max(8px, env(safe-area-inset-bottom))",
@@ -179,7 +180,7 @@ export const Divider = () => (
     style={{
       width: "1px",
       height: "24px",
-      background: "oklch(100% 0 0 / 0.08)",
+      background: "color-mix(in oklab, var(--color-ink) 8%, transparent)",
       flexShrink: 0,
     }}
   />
@@ -204,16 +205,14 @@ export const ToolbarButton = ({
     onClick={onPress}
     className={cn(
       "group flex flex-1 flex-col items-center justify-center gap-1 py-2 cursor-pointer",
-      "transition-colors duration-100 active:bg-white/5",
+      "transition-colors duration-100 active:bg-ink/5",
     )}
-    style={{ color: "oklch(92% 0.01 260)" }}
+    style={{ color: "var(--color-content)" }}
   >
     <span
       className={cn(
         "transition-colors duration-100",
-        destructive
-          ? "group-active:text-red-400"
-          : "group-active:text-blue-400",
+        destructive ? "group-active:text-danger" : "group-active:text-accent",
       )}
     >
       {icon}
@@ -221,9 +220,7 @@ export const ToolbarButton = ({
     <span
       className={cn(
         "text-[11px] font-medium tracking-wide transition-colors duration-100",
-        destructive
-          ? "group-active:text-red-400"
-          : "group-active:text-blue-400",
+        destructive ? "group-active:text-danger" : "group-active:text-accent",
       )}
       style={{ letterSpacing: "0.03em" }}
     >

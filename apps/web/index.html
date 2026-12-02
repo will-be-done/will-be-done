@@ -15,6 +15,37 @@
       content="Open source kanban for visual weekly planning. Drag & drop tasks between days and projects, navigate with vim keybindings. Self-host with Docker or use the cloud version. Offline-first, syncs when you're back online."
     />
     <meta name="theme-color" content="#0a0a0f" />
+    <script>
+      // Applies the theme cached by src/lib/theme/runtime.ts before first paint.
+      (function () {
+        var root = document.documentElement;
+        var scheme = "dark";
+        try {
+          var cache = JSON.parse(localStorage.getItem("theme-cache") || "null");
+          if (cache) {
+            scheme =
+              cache.scheme === "system"
+                ? matchMedia("(prefers-color-scheme: dark)").matches
+                  ? "dark"
+                  : "light"
+                : cache.scheme === "light"
+                  ? "light"
+                  : "dark";
+            [
+              ["theme-vars", cache[scheme]],
+              ["theme-css", cache.css],
+            ].forEach(function (entry) {
+              var style = document.createElement("style");
+              style.id = entry[0];
+              style.textContent = entry[1] || "";
+              document.head.appendChild(style);
+            });
+          }
+        } catch (e) {}
+        root.classList.add(scheme);
+        root.style.colorScheme = scheme;
+      })();
+    </script>
     <link rel="canonical" href="https://will-be-done.app/" />
 
     <!-- Open Graph -->

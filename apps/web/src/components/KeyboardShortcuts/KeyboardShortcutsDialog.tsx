@@ -297,7 +297,7 @@ const shortcutGroups: ShortcutGroup[] = [
 
 function Keycap({ children }: { children: string }) {
   return (
-    <kbd className="inline-flex min-w-6 items-center justify-center rounded-md border border-white/12 bg-white/[0.055] px-1.5 py-1 font-sans text-[10px] font-semibold leading-none text-content shadow-[inset_0_-1px_0_rgba(255,255,255,0.08),0_1px_2px_rgba(0,0,0,0.35)]">
+    <kbd className="inline-flex min-w-6 items-center justify-center rounded-md border border-ink/12 bg-ink/[0.055] px-1.5 py-1 font-sans text-[10px] font-semibold leading-none text-content shadow-[inset_0_-1px_0_color-mix(in_oklab,var(--color-ink)_8%,transparent),0_1px_2px_rgba(0,0,0,0.35)]">
       {children}
     </kbd>
   );
@@ -332,7 +332,7 @@ function ShortcutBinding({
 
 function ShortcutSection({ group }: { group: ShortcutGroup }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-dialog-border bg-white/[0.025]">
+    <section className="overflow-hidden rounded-xl border border-dialog-border bg-ink/[0.025]">
       <div className="border-b border-dialog-border px-4 py-3">
         <h3 className="text-[13px] font-semibold text-content">
           {group.title}
@@ -341,7 +341,7 @@ function ShortcutSection({ group }: { group: ShortcutGroup }) {
           {group.description}
         </p>
       </div>
-      <dl className="divide-y divide-white/[0.045] px-4">
+      <dl className="divide-y divide-ink/[0.045] px-4">
         {group.shortcuts.map((shortcut) => {
           const isLongBinding = shortcut.bindings.length > 3;
 
@@ -411,7 +411,7 @@ export function KeyboardShortcutsDialog() {
         <button
           aria-keyshortcuts="?"
           aria-label="Show keyboard shortcuts"
-          className={`fixed bottom-4 z-[1050] flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-dialog-bg/90 text-[14px] font-semibold text-content-tinted shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur-xl transition-[color,background-color,border-color,transform] hover:scale-105 hover:border-blue-400/35 hover:bg-dialog-item-active hover:text-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 active:scale-95 motion-reduce:transition-none ${devtoolsEnabled ? "right-20" : "right-4"}`}
+          className={`fixed bottom-4 z-[1050] flex size-9 cursor-pointer items-center justify-center rounded-full border border-ink/10 bg-dialog-bg/90 text-[14px] font-semibold text-content-tinted shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur-xl transition-[color,background-color,border-color,transform] hover:scale-105 hover:border-accent/35 hover:bg-dialog-item-active hover:text-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-95 motion-reduce:transition-none ${devtoolsEnabled ? "right-20" : "right-4"}`}
           onClick={() => setIsOpen(true)}
           title="Keyboard shortcuts (?)"
           type="button"
@@ -435,7 +435,7 @@ export function KeyboardShortcutsDialog() {
             <DialogPanel className="relative flex max-h-[min(90vh,780px)] w-full max-w-[920px] flex-col overflow-hidden rounded-2xl border border-dialog-border bg-dialog-bg shadow-[0_32px_90px_rgba(0,0,0,0.8)]">
               <header className="flex shrink-0 items-start justify-between gap-4 border-b border-dialog-border px-5 py-4 sm:px-6 sm:py-5">
                 <div className="flex items-center gap-3.5">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-blue-400/20 bg-blue-500/10 text-blue-300 shadow-[0_0_24px_rgba(59,130,246,0.12)]">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent shadow-[0_0_24px_color-mix(in_oklab,var(--color-accent)_12%,transparent)]">
                     <Keyboard className="size-5" strokeWidth={1.8} />
                   </div>
                   <div>
@@ -449,7 +449,7 @@ export function KeyboardShortcutsDialog() {
                 </div>
                 <button
                   aria-label="Close keyboard shortcuts"
-                  className="cursor-pointer rounded-lg p-2 text-content-tinted-2 transition-colors hover:bg-white/[0.06] hover:text-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
+                  className="cursor-pointer rounded-lg p-2 text-content-tinted-2 transition-colors hover:bg-ink/[0.06] hover:text-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   onClick={() => setIsOpen(false)}
                   type="button"
                 >

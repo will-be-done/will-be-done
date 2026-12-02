@@ -127,7 +127,7 @@ export function ImportSection() {
             Upload a CSV file exported from TickTick.
             <ReplaceWarning />
             {tickTickError && (
-              <p className="mt-2 text-[12px] text-red-400">{tickTickError}</p>
+              <p className="mt-2 text-[12px] text-danger">{tickTickError}</p>
             )}
             {tickTickSuccess && (
               <SuccessNote>Imported successfully</SuccessNote>
@@ -174,7 +174,7 @@ export function ImportSection() {
                 onChange={(e) => setTodoistToken(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleTodoistImport()}
                 placeholder="Paste your API token…"
-                className="min-w-0 flex-1 rounded-lg bg-white/[0.05] px-3 py-2 text-[13px] text-content outline-none ring-1 ring-white/10 transition-all placeholder:text-content-tinted/40 focus:ring-white/20"
+                className="min-w-0 flex-1 rounded-lg bg-ink/[0.05] px-3 py-2 text-[13px] text-content outline-none ring-1 ring-ink/10 transition-all placeholder:text-content-tinted/40 focus:ring-ink/20"
               />
               <button
                 onClick={handleTodoistImport}
@@ -186,7 +186,7 @@ export function ImportSection() {
               </button>
             </div>
             {todoistError && (
-              <p className="mt-2 text-[12px] text-red-400">{todoistError}</p>
+              <p className="mt-2 text-[12px] text-danger">{todoistError}</p>
             )}
             {todoistSuccess && <SuccessNote>Imported successfully</SuccessNote>}
           </>

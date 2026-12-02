@@ -28,9 +28,11 @@ import {
   trashedTasksTable,
 } from "@will-be-done/slices/space";
 import {
+  appearanceTable,
   registeredUserSyncableTableNameMap,
   registeredUserSyncableTables,
   spacesTable,
+  themesTable,
 } from "@will-be-done/slices/user";
 import type { SyncConfig } from "./syncTypes";
 import { generateDemoBackup } from "@/lib/demoData";
@@ -150,7 +152,15 @@ export const userDBConfig = (dbId: string) => {
       yield* (yield* Database).preload([
         { table: changesTable, scanIndex: "byUpdatedAtId" },
         { table: spacesTable, scanIndex: "byIds" },
+        { table: themesTable, scanIndex: "byIds" },
+        { table: appearanceTable, scanIndex: "byIds" },
       ]);
     }),
   } satisfies SyncConfig;
 };
+
+// Demo mode has no account; appearance still works, kept on this device.
+export const demoUserDBConfig = () => ({
+  ...userDBConfig("demo"),
+  disableSync: true,
+});

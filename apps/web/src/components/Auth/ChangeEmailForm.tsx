@@ -49,7 +49,7 @@ export function ChangeEmailForm({
   );
   const unavailable = confirmed ? !emailEnabled : !hasPassword;
   const inputClass =
-    "mt-2 block min-h-11 w-full rounded-lg bg-white/[0.05] px-3 py-2 text-white ring-1 ring-white/10 outline-none focus:ring-2 focus:ring-blue-400";
+    "mt-2 block min-h-11 w-full rounded-lg bg-ink/[0.05] px-3 py-2 text-primary ring-1 ring-ink/10 outline-none focus:ring-2 focus:ring-accent";
   return (
     <div className="space-y-3">
       {open ? (
@@ -61,7 +61,7 @@ export function ChangeEmailForm({
             change.mutate({ email, ...(!confirmed ? { password } : {}) });
           }}
         >
-          <p className="text-slate-400">
+          <p className="text-content-secondary">
             {confirmed
               ? "Confirm the change through your current email address. You will then need to verify your new address."
               : "Enter your password to change your email address."}
@@ -137,19 +137,19 @@ export function ChangeEmailForm({
         </button>
       )}
       {unavailable && (
-        <p className="text-slate-400">
+        <p className="text-content-secondary">
           {confirmed
             ? "Email changes require email delivery to be configured on this server."
             : "Set a password before changing your email address."}
         </p>
       )}
       {message && (
-        <p role="status" className="text-blue-200">
+        <p role="status" className="text-accent">
           {message}
         </p>
       )}
       {change.error && (
-        <p role="alert" className="text-red-300">
+        <p role="alert" className="text-danger">
           {change.error.message}
         </p>
       )}

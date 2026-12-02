@@ -244,7 +244,7 @@ function TimePickerPanel({
 
   return (
     <div className="flex flex-col">
-      <div className="flex divide-x divide-white/10">
+      <div className="flex divide-x divide-ink/10">
         <PickerColumn
           label="Hour"
           values={hours}
@@ -266,7 +266,7 @@ function TimePickerPanel({
           }
         />
       </div>
-      <div className="flex items-center justify-between gap-1 border-t border-white/10 p-1.5">
+      <div className="flex items-center justify-between gap-1 border-t border-ink/10 p-1.5">
         <button
           type="button"
           className={footerButtonClassName}
@@ -395,7 +395,7 @@ export function DurationInput({
             </button>
           ))}
         </div>
-        <div className="flex items-center justify-between gap-1 border-t border-white/10 p-1.5">
+        <div className="flex items-center justify-between gap-1 border-t border-ink/10 p-1.5">
           <span className="px-1.5 text-xs text-content-secondary">
             Or type, e.g. 1h 20m
           </span>

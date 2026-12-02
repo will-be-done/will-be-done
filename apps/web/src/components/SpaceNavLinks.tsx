@@ -16,7 +16,7 @@ const linkClass = (isActive: boolean) =>
     "px-2 py-1 rounded text-[12px] font-medium transition-colors",
     isActive
       ? "text-accent bg-accent/10"
-      : "text-content-tinted/55 hover:text-content/80 hover:bg-white/[0.05]",
+      : "text-content-tinted/55 hover:text-content/80 hover:bg-ink/[0.05]",
   );
 
 const noIds: string[] = [];

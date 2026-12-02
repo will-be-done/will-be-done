@@ -10,9 +10,9 @@ import {
 import { BackgroundOrbs } from "@/components/Layout/BackgroundOrbs";
 
 const inputClass =
-  "mt-2 block w-full rounded-md bg-white/[0.05] px-4 py-3 text-sm text-white ring-1 ring-white/10 focus:outline-none focus:ring-blue-500";
+  "mt-2 block w-full rounded-md bg-ink/[0.05] px-4 py-3 text-sm text-primary ring-1 ring-ink/10 focus:outline-none focus:ring-accent";
 const buttonClass =
-  "w-full cursor-pointer rounded-lg bg-blue-500 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-400 disabled:cursor-not-allowed disabled:opacity-50";
+  "w-full cursor-pointer rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-accent-foreground transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50";
 
 export function AccountEmailPage({
   mode,
@@ -85,21 +85,18 @@ export function AccountEmailPage({
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-[#0a0a0f] px-6 py-12 text-slate-100">
-      <BackgroundOrbs
-        topOrbFill="rgb(37 99 235 / 0.08)"
-        bottomOrbFill="rgb(99 102 241 / 0.06)"
-      />
+    <div className="relative flex min-h-screen items-center justify-center bg-surface px-6 py-12 text-content">
+      <BackgroundOrbs />
       <main className="relative w-full max-w-md">
-        <p className="mb-3 text-center text-sm font-semibold text-blue-400">
+        <p className="mb-3 text-center text-sm font-semibold text-accent">
           Will Be Done
         </p>
         <h1 className="mb-8 text-center text-2xl font-bold">{title}</h1>
-        <div className="rounded-lg bg-white/[0.03] p-8 ring-1 ring-white/[0.06]">
+        <div className="rounded-lg bg-ink/[0.03] p-8 ring-1 ring-ink/[0.06]">
           {mutation.isSuccess ? (
             <div
               role="status"
-              className="space-y-4 text-sm leading-6 text-slate-300"
+              className="space-y-4 text-sm leading-6 text-content-tinted"
             >
               <p>
                 {mode === "verify"
@@ -109,11 +106,11 @@ export function AccountEmailPage({
                     : "Your password has been changed. All previous login and API tokens have been revoked. Sign in with your new password."}
               </p>
               {mode === "verify" && authUtils.isAuthenticated() ? (
-                <Link className="text-blue-400" to="/spaces">
+                <Link className="text-accent" to="/spaces">
                   Continue to the app
                 </Link>
               ) : (
-                <Link className="text-blue-400" to="/login">
+                <Link className="text-accent" to="/login">
                   Go to sign in
                 </Link>
               )}
@@ -127,26 +124,26 @@ export function AccountEmailPage({
           ) : !config.data.emailEnabled ? (
             <p role="alert">Email is not configured on this server.</p>
           ) : mode !== "forgot" && !token ? (
-            <div className="space-y-4 text-sm text-slate-300">
+            <div className="space-y-4 text-sm text-content-tinted">
               <p role="alert">
                 This link is missing or no longer available. Open the link from
                 your email again, or request a new one.
               </p>
               {mode === "reset" ? (
-                <Link className="text-blue-400" to="/forgot-password">
+                <Link className="text-accent" to="/forgot-password">
                   Request a new reset link
                 </Link>
               ) : (
-                <Link className="text-blue-400" to="/spaces">
+                <Link className="text-accent" to="/spaces">
                   Open the app to request a new confirmation email
                 </Link>
               )}
             </div>
           ) : mode === "verify" ? (
             verify.isError ? (
-              <div className="space-y-4 text-sm text-slate-300">
+              <div className="space-y-4 text-sm text-content-tinted">
                 <p role="alert">{verify.error.message}</p>
-                <Link className="text-blue-400" to="/spaces">
+                <Link className="text-accent" to="/spaces">
                   Open the app to request a new confirmation email
                 </Link>
               </div>
@@ -204,14 +201,14 @@ export function AccountEmailPage({
               {(error || mutation.error) && (
                 <div
                   role="alert"
-                  className="rounded-md bg-red-500/10 p-3 text-sm text-red-300"
+                  className="rounded-md bg-danger/10 p-3 text-sm text-danger"
                 >
                   {error || mutation.error?.message}
                 </div>
               )}
               {mutation.error && mode !== "forgot" && (
                 <p className="text-sm">
-                  <Link className="text-blue-400" to="/forgot-password">
+                  <Link className="text-accent" to="/forgot-password">
                     Request a new reset link
                   </Link>
                 </p>
@@ -232,7 +229,7 @@ export function AccountEmailPage({
         </div>
         {!mutation.isSuccess && (
           <p className="mt-6 text-center text-sm">
-            <Link className="text-blue-400" to="/login">
+            <Link className="text-accent" to="/login">
               Back to sign in
             </Link>
           </p>

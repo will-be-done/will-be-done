@@ -28,8 +28,8 @@ function ChangeEmailPage() {
   );
   return (
     <StandalonePage>
-      <div className="mx-auto max-w-md space-y-5 rounded-lg bg-white/[0.03] p-8 text-sm text-slate-300 ring-1 ring-white/[0.06]">
-        <h1 className="text-2xl font-bold text-white">
+      <div className="mx-auto max-w-md space-y-5 rounded-lg bg-ink/[0.03] p-8 text-sm text-content-tinted ring-1 ring-ink/[0.06]">
+        <h1 className="text-2xl font-bold text-primary">
           {confirm.isSuccess ? "Email address changed" : "Confirm email change"}
         </h1>
         {confirm.isSuccess ? (
@@ -49,7 +49,7 @@ function ChangeEmailPage() {
               will need to be verified.
             </p>
             <button
-              className="w-full cursor-pointer rounded-lg bg-blue-500 px-5 py-3 font-semibold text-white hover:bg-blue-400 disabled:opacity-50"
+              className="w-full cursor-pointer rounded-lg bg-accent px-5 py-3 font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
               disabled={confirm.isPending}
               onClick={() => confirm.mutate({ token })}
             >
@@ -58,7 +58,7 @@ function ChangeEmailPage() {
             {confirm.error && <p role="alert">{confirm.error.message}</p>}
           </>
         )}
-        <Link className="inline-block text-blue-400" to="/account">
+        <Link className="inline-block text-accent" to="/account">
           Open account settings
         </Link>
       </div>

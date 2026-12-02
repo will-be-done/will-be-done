@@ -2,7 +2,7 @@ import { AlertTriangle, CheckCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const settingsButtonClass =
-  "inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-white/[0.06] px-3 py-2 text-[13px] font-medium text-content ring-1 ring-white/10 transition-colors hover:bg-white/10 hover:ring-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-ink/[0.06] px-3 py-2 text-[13px] font-medium text-content ring-1 ring-ink/10 transition-colors hover:bg-ink/10 hover:ring-ink/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50";
 
 export function SettingsGroup({
   title,
@@ -16,7 +16,7 @@ export function SettingsGroup({
       <h2 className="px-1 text-[14px] font-medium text-content-tinted/80">
         {title}
       </h2>
-      <div className="divide-y divide-white/[0.06] overflow-hidden rounded-2xl bg-white/[0.025] ring-1 ring-white/[0.07]">
+      <div className="divide-y divide-ink/[0.06] overflow-hidden rounded-2xl bg-ink/[0.025] ring-1 ring-ink/[0.07]">
         {children}
       </div>
     </section>
@@ -67,14 +67,14 @@ export function SettingsSwitch({
         "inline-flex h-6 w-11 cursor-pointer items-center rounded-full px-0.5 outline-none ring-1 transition-colors focus-visible:ring-2 focus-visible:ring-accent/50",
         checked
           ? "bg-accent ring-accent/30"
-          : "bg-white/[0.07] ring-white/12 hover:bg-white/10 hover:ring-white/20",
+          : "bg-ink/[0.07] ring-ink/12 hover:bg-ink/10 hover:ring-ink/20",
       )}
     >
       <span
         className={cn(
           "h-4 w-4 rounded-full transition-transform",
           checked
-            ? "translate-x-6 bg-white"
+            ? "translate-x-6 bg-accent-foreground"
             : "translate-x-0 bg-content-tinted/70",
         )}
       />
@@ -84,7 +84,7 @@ export function SettingsSwitch({
 
 export function ReplaceWarning() {
   return (
-    <span className="mt-2 flex items-center gap-1.5 text-[12px] text-amber-400/80">
+    <span className="mt-2 flex items-center gap-1.5 text-[12px] text-warning/80">
       <AlertTriangle className="h-3 w-3 flex-shrink-0" />
       Replaces all existing data in this space
     </span>
@@ -93,7 +93,7 @@ export function ReplaceWarning() {
 
 export function SuccessNote({ children }: { children: React.ReactNode }) {
   return (
-    <span className="mt-2 flex items-center gap-1.5 text-[12px] text-green-400">
+    <span className="mt-2 flex items-center gap-1.5 text-[12px] text-success">
       <CheckCircle className="h-3 w-3 flex-shrink-0" />
       {children}
     </span>

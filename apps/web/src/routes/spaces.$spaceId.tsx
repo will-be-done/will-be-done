@@ -16,6 +16,7 @@ import { authUtils } from "@/lib/auth";
 import { isDemoMode } from "@/lib/demoMode";
 import {
   demoSpaceDBConfig,
+  demoUserDBConfig,
   spaceDBConfig,
   userDBConfig,
 } from "@/store/configs";
@@ -36,18 +37,24 @@ export const Route = createFileRoute("/spaces/$spaceId")({
   component: RouteComponent,
   validateSearch: zodValidator(searchParams),
   beforeLoad: ({ params }) => {
+    const userDbPromise = loadUserDb(params.spaceId);
     return {
-      spaceDbPromise: loadSpaceDb(params.spaceId),
+      userDbPromise,
+      spaceDbPromise: userDbPromise.then(() => loadSpaceDb(params.spaceId)),
     };
   },
-  loader: ({ context }) => {
-    return context.spaceDbPromise;
+  loader: async ({ context }) => {
+    const [spaceDb, userDb] = await Promise.all([
+      context.spaceDbPromise,
+      context.userDbPromise,
+    ]);
+    return { spaceDb, userDb };
   },
   pendingComponent: () => <LoadingScreen label="Loading space" />,
 });
 
-async function loadSpaceDb(spaceId: string) {
-  if (isDemoMode()) return initDbStore(demoSpaceDBConfig());
+function loadUserDb(spaceId: string) {
+  if (isDemoMode()) return initDbStore(demoUserDBConfig());
 
   const userId = authUtils.getUserId();
   if (!userId || !authUtils.getToken()) {
@@ -55,12 +62,17 @@ async function loadSpaceDb(spaceId: string) {
   }
 
   authUtils.setLastUsedSpaceId(spaceId);
-  await initDbStore(userDBConfig(userId));
-  return initDbStore(spaceDBConfig(spaceId));
+  return initDbStore(userDBConfig(userId));
+}
+
+function loadSpaceDb(spaceId: string) {
+  return initDbStore(
+    isDemoMode() ? demoSpaceDBConfig() : spaceDBConfig(spaceId),
+  );
 }
 
 function RouteComponent() {
-  const newStore = Route.useLoaderData();
+  const { spaceDb, userDb } = Route.useLoaderData();
   const { spaceId } = Route.useParams();
 
   useEffect(() => {
@@ -72,8 +84,8 @@ function RouteComponent() {
   }, [spaceId]);
 
   return (
-    <DBProvider value={newStore as SubscribableDB}>
-      <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
+    <DBProvider value={spaceDb as SubscribableDB}>
+      <ThemeProvider userDb={userDb as SubscribableDB}>
         <InitialSyncGate showProgress>
           <KeyPressedCtxProvider>
             <div className="relative h-full">

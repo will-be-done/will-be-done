@@ -104,7 +104,7 @@ const Details = ({ occurrence }: { occurrence: ExternalEventOccurrence }) => {
           href={details.meetingUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-accent px-3 font-medium text-white hover:bg-accent/90"
+          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-accent px-3 font-medium text-accent-foreground hover:bg-accent/90"
         >
           <Video className="size-4" />
           Join meeting
@@ -143,7 +143,7 @@ const Details = ({ occurrence }: { occurrence: ExternalEventOccurrence }) => {
       </div>
 
       {details?.description && (
-        <ScrollArea className="max-h-48 whitespace-pre-wrap break-words border-t border-white/10 pt-3 text-content-tinted">
+        <ScrollArea className="max-h-48 whitespace-pre-wrap break-words border-t border-ink/10 pt-3 text-content-tinted">
           {linkify(details.description)}
         </ScrollArea>
       )}

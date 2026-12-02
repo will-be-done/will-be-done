@@ -110,7 +110,7 @@ export function BackupSection() {
             Restore from a previously exported ZIP or JSON backup.
             <ReplaceWarning />
             {importError && (
-              <p className="mt-2 text-[12px] text-red-400">{importError}</p>
+              <p className="mt-2 text-[12px] text-danger">{importError}</p>
             )}
             {importSuccess && <SuccessNote>Restored successfully</SuccessNote>}
           </>

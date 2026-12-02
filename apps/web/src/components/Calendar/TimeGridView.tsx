@@ -92,7 +92,7 @@ export const TimeGridView = ({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div
-        className="grid border-b border-white/5"
+        className="grid border-b border-ink/5"
         style={{ gridTemplateColumns: columns }}
       >
         <div />
@@ -115,7 +115,7 @@ export const TimeGridView = ({
                   className={cn(
                     "rounded-full px-1.5 text-sm tabular-nums",
                     date === today
-                      ? "bg-accent font-semibold text-white"
+                      ? "bg-accent font-semibold text-accent-foreground"
                       : "text-content",
                   )}
                 >
@@ -211,7 +211,7 @@ const UntimedCell = ({
       }}
       rootClassName="min-w-0"
       className={cn(
-        "flex max-h-32 min-h-9 flex-col gap-1 border-l border-white/5 p-1",
+        "flex max-h-32 min-h-9 flex-col gap-1 border-l border-ink/5 p-1",
         isDropTarget && "bg-accent/10",
       )}
     >
@@ -290,11 +290,11 @@ const GridColumn = ({
       data-calendar-grid
       onClick={handleClick}
       className={cn(
-        "relative border-l border-white/5",
+        "relative border-l border-ink/5",
         isToday && "bg-accent/[0.03]",
       )}
       style={{
-        backgroundImage: `linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px)`,
+        backgroundImage: `linear-gradient(to bottom, color-mix(in oklab, var(--color-ink) 5%, transparent) 1px, transparent 1px)`,
         backgroundSize: `100% ${hourHeight}px`,
       }}
     >
@@ -495,10 +495,10 @@ const NowLine = () => {
   const minutes = now.getHours() * 60 + now.getMinutes();
   return (
     <div
-      className="pointer-events-none absolute inset-x-0 z-30 h-px bg-rose-500"
+      className="pointer-events-none absolute inset-x-0 z-30 h-px bg-danger"
       style={{ top: percent(minutes) }}
     >
-      <div className="absolute -left-1 -top-1 h-2 w-2 rounded-full bg-rose-500" />
+      <div className="absolute -left-1 -top-1 h-2 w-2 rounded-full bg-danger" />
     </div>
   );
 };

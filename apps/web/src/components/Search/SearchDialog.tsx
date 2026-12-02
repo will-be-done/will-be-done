@@ -245,7 +245,7 @@ function SearchPalette({ spaceId }: { spaceId: string }) {
             role="listbox"
             aria-label="Search results"
             aria-busy={!canSelect}
-            className="max-h-[min(60vh,480px)] scroll-py-1.5 overflow-y-auto overscroll-contain border-t border-white/10 p-1.5"
+            className="max-h-[min(60vh,480px)] scroll-py-1.5 overflow-y-auto overscroll-contain border-t border-ink/10 p-1.5"
           >
             {nothingFound && (
               <div className="px-3 py-8 text-center text-sm text-content-tinted">
@@ -280,7 +280,7 @@ function SearchPalette({ spaceId }: { spaceId: string }) {
             ))}
           </div>
         )}
-        <div className="hidden items-center gap-4 border-t border-white/10 px-4 py-2 text-[11px] text-content-tinted sm:flex">
+        <div className="hidden items-center gap-4 border-t border-ink/10 px-4 py-2 text-[11px] text-content-tinted sm:flex">
           <span className="flex items-center gap-1.5">
             <Keycap>↑</Keycap>
             <Keycap>↓</Keycap>
@@ -311,7 +311,7 @@ const hitSectionId = (hit: SearchHit) =>
 
 function Keycap({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="inline-flex h-4.5 min-w-4.5 items-center justify-center rounded border border-white/12 bg-white/[0.055] px-1 font-sans text-[10px] leading-none text-content-tinted">
+    <kbd className="inline-flex h-4.5 min-w-4.5 items-center justify-center rounded border border-ink/12 bg-ink/[0.055] px-1 font-sans text-[10px] leading-none text-content-tinted">
       {children}
     </kbd>
   );

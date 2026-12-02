@@ -31,7 +31,7 @@ const DayNumber = ({
     className={cn(
       "rounded-full px-1.5 text-sm tabular-nums",
       isToday
-        ? "bg-accent font-semibold text-white"
+        ? "bg-accent font-semibold text-accent-foreground"
         : isMuted
           ? "text-content-tinted/40"
           : "text-content-tinted",
@@ -64,7 +64,7 @@ const DayCell = ({
       }}
       rootClassName="min-h-0 min-w-0"
       className={cn(
-        "flex flex-col gap-1 border-b border-r border-white/5 p-1.5",
+        "flex flex-col gap-1 border-b border-r border-ink/5 p-1.5",
         isToday && "bg-accent/[0.04]",
         isDropTarget && "bg-accent/10",
         className,
@@ -123,7 +123,7 @@ export const MonthCell = ({
         <button
           type="button"
           onClick={() => actions.onOpenDay(day)}
-          className="self-start rounded px-1.5 text-xs text-content-tinted hover:bg-white/5 hover:text-content cursor-pointer"
+          className="self-start rounded px-1.5 text-xs text-content-tinted hover:bg-ink/5 hover:text-content cursor-pointer"
         >
           +{hidden} more
         </button>
@@ -172,7 +172,7 @@ export const PlanCell = ({
 };
 
 export const WeekdayHeader = ({ days }: { days: Date[] }) => (
-  <div className="grid grid-cols-7 border-b border-white/5">
+  <div className="grid grid-cols-7 border-b border-ink/5">
     {days.map((day) => (
       <div
         key={day.getTime()}

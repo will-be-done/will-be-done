@@ -52,10 +52,10 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { isEditingText } from "@/utils/isEditingText";
 
 const chipClass =
-  "flex h-7 min-w-0 cursor-pointer items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.03] px-2 text-xs text-content-tinted transition-colors hover:bg-white/[0.05] hover:text-content focus:outline-none focus-visible:border-accent/60";
+  "flex h-7 min-w-0 cursor-pointer items-center gap-1.5 rounded-md border border-ink/10 bg-ink/[0.03] px-2 text-xs text-content-tinted transition-colors hover:bg-ink/[0.05] hover:text-content focus:outline-none focus-visible:border-accent/60";
 
 const popoverClass =
-  "z-[10001] border border-white/10 bg-task-dropdown p-0 backdrop-blur-none";
+  "z-[10001] border border-ink/10 bg-task-dropdown p-0 backdrop-blur-none";
 
 // The project and date of the page the dialog opens from.
 function usePageDefaults() {
@@ -230,7 +230,7 @@ function QuickAddForm({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="What needs to be done?"
-          className="w-full rounded-md border border-white/10 bg-black/30 px-3 py-2 text-sm text-content outline-none transition-shadow placeholder:text-content-tinted/50 focus:border-accent/60 focus:ring-2 focus:ring-accent/40"
+          className="w-full rounded-md border border-ink/10 bg-input px-3 py-2 text-sm text-content outline-none transition-shadow placeholder:text-content-tinted/50 focus:border-accent/60 focus:ring-2 focus:ring-accent/40"
           autoComplete="off"
         />
 
@@ -304,7 +304,7 @@ function QuickAddForm({
                 setTime(null);
                 titleRef.current?.focus();
               }}
-              className="-ml-1.5 cursor-pointer rounded p-1 text-content-tinted transition-colors hover:bg-white/[0.05] hover:text-content"
+              className="-ml-1.5 cursor-pointer rounded p-1 text-content-tinted transition-colors hover:bg-ink/[0.05] hover:text-content"
             >
               <X className="h-3 w-3" />
             </button>
@@ -320,7 +320,7 @@ function QuickAddForm({
           <button
             type="submit"
             disabled={!title.trim()}
-            className="ml-auto cursor-pointer rounded-md bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-accent/85 disabled:cursor-default disabled:opacity-50"
+            className="ml-auto cursor-pointer rounded-md bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-accent-foreground shadow-sm transition-colors hover:bg-accent/85 disabled:cursor-default disabled:opacity-50"
           >
             Add
           </button>
@@ -368,7 +368,7 @@ function SelectChip({
         }}
       >
         <Command defaultValue={value} loop>
-          <div className="flex items-center gap-2 border-b border-white/10 px-2.5">
+          <div className="flex items-center gap-2 border-b border-ink/10 px-2.5">
             <Search className="h-3.5 w-3.5 shrink-0 text-content-tinted" />
             <Command.Input
               placeholder={`Search ${label.toLowerCase()}s...`}

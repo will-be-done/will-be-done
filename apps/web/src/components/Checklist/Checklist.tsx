@@ -66,12 +66,12 @@ export function CheckboxComp({
   return (
     <Checkbox.Root
       defaultChecked
-      className="flex size-4 items-center justify-center rounded-sm bg-input-bg ring-1 ring-ring mt-0.5 transition-all hover:ring-ring-hover data-[checked]:bg-input-checked data-[checked]:ring-input-checked flex-shrink-0 cursor-pointer"
+      className="flex size-4 items-center justify-center rounded-sm bg-input-bg ring-1 ring-ring mt-0.5 transition-all hover:ring-ring-hover not-dark:data-[unchecked]:ring-ink/25 not-dark:data-[unchecked]:hover:ring-ink/40 data-[checked]:bg-input-checked data-[checked]:ring-input-checked flex-shrink-0 cursor-pointer"
       tabIndex={-1}
       checked={checked}
       onCheckedChange={onChange}
     >
-      <Checkbox.Indicator className="flex text-white data-[unchecked]:hidden">
+      <Checkbox.Indicator className="flex text-accent-foreground data-[unchecked]:hidden">
         <CheckIcon className="size-2.5" />
       </Checkbox.Indicator>
     </Checkbox.Root>

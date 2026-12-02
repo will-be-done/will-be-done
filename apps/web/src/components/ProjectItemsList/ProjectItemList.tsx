@@ -94,7 +94,7 @@ const ProjectSectionMenu = ({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
-          className="invisible group-hover:visible pointer-coarse:visible data-[state=open]:visible cursor-pointer text-white mb-2"
+          className="invisible group-hover:visible pointer-coarse:visible data-[state=open]:visible cursor-pointer text-primary mb-2"
           type="button"
           aria-label="Column actions"
         >

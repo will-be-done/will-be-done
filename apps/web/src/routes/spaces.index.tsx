@@ -41,6 +41,7 @@ import {
   deleteSpace,
 } from "@will-be-done/slices/user";
 import { userDBConfig } from "@/store/configs";
+import { ThemeProvider } from "@/components/ui/theme-provider";
 import { captureWebAnalytics } from "@/lib/analytics";
 import {
   InitialSyncGate,
@@ -152,10 +153,10 @@ function SpacePageComponent() {
         <div className="flex min-w-0 items-center gap-3">
           <AppLogo size={36} />
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-white">
+            <h1 className="text-2xl font-bold tracking-tight text-primary">
               Your Spaces
             </h1>
-            <p className="text-[13px] text-slate-400">
+            <p className="text-[13px] text-content-secondary">
               Select a space to continue or create a new one
             </p>
           </div>
@@ -163,7 +164,7 @@ function SpacePageComponent() {
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <button
             onClick={() => void handleCreateSpace()}
-            className="group flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-blue-500 px-4 py-2.5 text-[13px] font-semibold text-white shadow-lg shadow-blue-500/25 transition-all hover:bg-blue-400 hover:shadow-blue-500/30 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-400 sm:flex-none"
+            className="group flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-accent px-4 py-2.5 text-[13px] font-semibold text-accent-foreground shadow-lg shadow-accent/25 transition-all hover:bg-accent-hover hover:shadow-accent/30 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent sm:flex-none"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             New Space
@@ -173,7 +174,7 @@ function SpacePageComponent() {
               <button
                 aria-label="Account menu"
                 title="Account menu"
-                className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white/[0.05] text-slate-300 ring-1 ring-white/[0.08] transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-400 data-[state=open]:bg-white/[0.08] data-[state=open]:text-white"
+                className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-ink/[0.05] text-content-tinted ring-1 ring-ink/[0.08] transition-colors hover:bg-ink/[0.08] hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent data-[state=open]:bg-ink/[0.08] data-[state=open]:text-primary"
               >
                 <CircleUserRound className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -181,7 +182,7 @@ function SpacePageComponent() {
             <DropdownMenuContent
               align="end"
               sideOffset={8}
-              className="min-w-52 rounded-xl bg-[#15151f] ring-white/10"
+              className="min-w-52 rounded-xl bg-task-dropdown ring-ink/10"
             >
               {showAccount && (
                 <>
@@ -192,19 +193,19 @@ function SpacePageComponent() {
                     <Link to="/account">
                       <Settings2
                         aria-hidden="true"
-                        className="text-slate-400"
+                        className="text-content-secondary"
                       />
                       Account settings
                     </Link>
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator className="bg-white/[0.08]" />
+                  <DropdownMenuSeparator className="bg-ink/[0.08]" />
                 </>
               )}
               <DropdownMenuItem
                 onSelect={handleSignOut}
                 className="min-h-11 gap-3 rounded-lg px-3"
               >
-                <LogOut aria-hidden="true" className="text-slate-400" />
+                <LogOut aria-hidden="true" className="text-content-secondary" />
                 Log out
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -223,11 +224,11 @@ function SpacePageComponent() {
               }}
               key={space.id}
               data-space-card
-              className="group relative overflow-hidden rounded-lg bg-white/[0.03] p-5 ring-1 ring-white/[0.06] transition-all hover:bg-white/[0.05] hover:ring-white/[0.1]"
+              className="group relative overflow-hidden rounded-lg bg-ink/[0.03] p-5 ring-1 ring-ink/[0.06] transition-all hover:bg-ink/[0.05] hover:ring-ink/[0.1]"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <span className="text-[15px] font-medium text-white">
+                  <span className="text-[15px] font-medium text-primary">
                     {space.name}
                   </span>
                 </div>
@@ -236,7 +237,7 @@ function SpacePageComponent() {
                     onClick={(e) =>
                       void handleUpdateSpace(space.id, space.name, e)
                     }
-                    className="cursor-pointer rounded-md p-1 text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-blue-400"
+                    className="cursor-pointer rounded-md p-1 text-content-secondary transition-colors hover:bg-ink/[0.08] hover:text-accent"
                     aria-label="Edit space"
                   >
                     <Pencil className="h-4 w-4" />
@@ -245,7 +246,7 @@ function SpacePageComponent() {
                     onClick={(e) =>
                       void handleDeleteSpace(space.id, space.name, e)
                     }
-                    className="cursor-pointer rounded-md p-1 mr-1.5 text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-red-400"
+                    className="cursor-pointer rounded-md p-1 mr-1.5 text-content-secondary transition-colors hover:bg-ink/[0.08] hover:text-danger"
                     aria-label="Delete space"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -253,7 +254,7 @@ function SpacePageComponent() {
                 </div>
               </div>
               {/* Subtle arrow indicator */}
-              <div className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-600 transition-all group-hover:translate-x-2 group-hover:text-slate-400">
+              <div className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-content-tinted-2 transition-all group-hover:translate-x-2 group-hover:text-content-secondary">
                 <svg
                   className="h-5 w-5"
                   fill="none"
@@ -272,10 +273,10 @@ function SpacePageComponent() {
           ))}
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center rounded-lg bg-white/[0.02] py-16 ring-1 ring-white/[0.04]">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-blue-500/10">
+        <div className="flex flex-col items-center justify-center rounded-lg bg-ink/[0.02] py-16 ring-1 ring-ink/[0.04]">
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-accent/10">
             <svg
-              className="h-7 w-7 text-blue-400"
+              className="h-7 w-7 text-accent"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -288,13 +289,15 @@ function SpacePageComponent() {
               />
             </svg>
           </div>
-          <h3 className="mb-2 text-lg font-medium text-white">No spaces yet</h3>
-          <p className="mb-6 text-[14px] text-slate-400">
+          <h3 className="mb-2 text-lg font-medium text-primary">
+            No spaces yet
+          </h3>
+          <p className="mb-6 text-[14px] text-content-secondary">
             Create your first space to start organizing your tasks
           </p>
           <button
             onClick={() => void handleCreateSpace()}
-            className="group flex cursor-pointer items-center gap-2 rounded-lg bg-blue-500 px-5 py-2.5 text-[14px] font-semibold text-white shadow-lg shadow-blue-500/25 transition-all hover:bg-blue-400 hover:shadow-blue-500/30"
+            className="group flex cursor-pointer items-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-[14px] font-semibold text-accent-foreground shadow-lg shadow-accent/25 transition-all hover:bg-accent-hover hover:shadow-accent/30"
           >
             <Plus className="h-4 w-4" />
             Create your first space
@@ -310,9 +313,11 @@ function SpacePage() {
 
   return (
     <DBProvider value={newStore as SubscribableDB}>
-      <InitialSyncGate>
-        <SpacePageComponent />
-      </InitialSyncGate>
+      <ThemeProvider userDb={newStore as SubscribableDB}>
+        <InitialSyncGate>
+          <SpacePageComponent />
+        </InitialSyncGate>
+      </ThemeProvider>
     </DBProvider>
   );
 }

@@ -73,7 +73,7 @@ async function copyLink(link: string) {
 // The panel tokens are tinted for the side panel's warm background; a full
 // page or popup sits on the neutral app surface.
 const neutralSurface =
-  "[--color-task-panel-divider:oklch(100%_0_none/0.08)] [--color-task-panel-hover:oklch(100%_0_none/0.06)] [--color-task-panel-ring:oklch(100%_0_none/0.14)]";
+  "[--color-task-panel-divider:color-mix(in_oklab,var(--color-ink)_8%,transparent)] [--color-task-panel-hover:color-mix(in_oklab,var(--color-ink)_6%,transparent)] [--color-task-panel-ring:color-mix(in_oklab,var(--color-ink)_14%,transparent)]";
 
 export function ItemView({
   itemId,

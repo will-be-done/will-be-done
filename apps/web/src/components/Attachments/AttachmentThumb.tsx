@@ -39,7 +39,7 @@ export function AttachmentThumb({
   ) : (
     <span
       className={cn(
-        "flex shrink-0 items-center justify-center rounded bg-white/10 text-[9px] font-semibold tracking-wide text-content-tinted uppercase",
+        "flex shrink-0 items-center justify-center rounded bg-ink/10 text-[9px] font-semibold tracking-wide text-content-tinted uppercase",
         className,
       )}
     >
