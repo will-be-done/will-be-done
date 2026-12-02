@@ -334,12 +334,14 @@ describe("section and task services", () => {
         id: "section-1",
         projectId: "project-1",
         title: "First",
+        createdBy: null,
         createdAt: 101,
       },
       {
         id: "section-2",
         projectId: "project-1",
         title: "Second",
+        createdBy: null,
         createdAt: 102,
       },
     ]);

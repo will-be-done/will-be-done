@@ -44,7 +44,7 @@ import {
   lastProjectSectionItem,
 } from "./projectSectionItems";
 import { registerModelSlice } from "./maps";
-import { genUUIDV5 } from "../traits";
+import { createdByField, genUUIDV5 } from "../traits";
 import { startOfDay } from "date-fns";
 import {
   projectType,
@@ -337,6 +337,7 @@ export const createProject = action({
       isInbox: false,
       createdAt: Date.now(),
       orderToken: orderToken,
+      ...(yield* createdByField()),
       ...project,
     };
 

@@ -35,6 +35,7 @@ import { updateNote } from "./notes";
 import { registerModelSlice } from "./maps";
 import { assertValidTaskDuration } from "./utils";
 import { syncItemRichText } from "./richTextItems";
+import { createdByField, keepCreatedBy } from "../traits";
 import {
   deleteItemAttachmentLinks,
   ensureInlineAttachmentLinks,
@@ -307,6 +308,7 @@ export const createTask = action({
       createdAt: Date.now(),
       templateId: null,
       templateDate: null,
+      ...(yield* createdByField()),
       ...task,
       nature: task.nature ?? "unknown",
     });
@@ -519,6 +521,7 @@ export const createTaskFromTemplate = action({
       lastToggledAt: Date.now(),
       nature: taskTemplate.nature ?? "unknown",
       createdAt: taskTemplate.createdAt,
+      ...keepCreatedBy(taskTemplate),
       ...(taskTemplate.content === undefined
         ? {}
         : { content: taskTemplate.content }),

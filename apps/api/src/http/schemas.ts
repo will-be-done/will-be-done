@@ -66,11 +66,17 @@ export const PlacementSchema = z
   ])
   .describe("Position within an ordered collection");
 
+const CreatedBySchema = z
+  .string()
+  .nullable()
+  .describe("ID of the user who created it; null when unknown");
+
 export const ProjectSchema = z.object({
   id: z.string().describe("Project identifier"),
   title: z.string(),
   icon: z.string(),
   isInbox: z.boolean(),
+  createdBy: CreatedBySchema,
   createdAt: z
     .number()
     .int()
@@ -168,6 +174,7 @@ export const ProjectSectionSchema = z.object({
   id: z.string().describe("Project section identifier"),
   projectId: z.string().describe("Parent project identifier"),
   title: z.string(),
+  createdBy: CreatedBySchema,
   createdAt: z
     .number()
     .int()
@@ -236,6 +243,7 @@ export const TaskSchema = z.object({
   state: TaskStateSchema,
   projectSectionId: z.string().describe("Parent project section identifier"),
   nature: TaskNatureSchema,
+  createdBy: CreatedBySchema,
   createdAt: z
     .number()
     .int()
@@ -273,6 +281,7 @@ export const TaskTemplateSchema = z.object({
     "Time given to generated tasks for daily or coarser rules",
   ),
   durationMinutes: DurationMinutesSchema.nullable(),
+  createdBy: CreatedBySchema,
   createdAt: z.number().int().nonnegative(),
   lastGeneratedAt: z.number().int().nonnegative(),
 });
@@ -339,6 +348,7 @@ export const NoteSchema = z.object({
   title: z.string(),
   content: z.string().optional(),
   projectSectionId: z.string().describe("Parent project section identifier"),
+  createdBy: CreatedBySchema,
   createdAt: z.number().int().nonnegative(),
 });
 
@@ -571,6 +581,7 @@ export const ChecklistItemSchema = z.object({
   parentType: ChecklistParentTypeSchema,
   state: TaskStateSchema,
   content: z.string(),
+  createdBy: CreatedBySchema,
   createdAt: z.number().int().nonnegative(),
   checkedAt: z.number().int().nonnegative().nullable(),
 });
@@ -638,6 +649,7 @@ export const MindmapSchema = z.object({
     .describe(
       "Name, plain text. Apps show the central topic's text while it is empty",
     ),
+  createdBy: CreatedBySchema,
   createdAt: z.number().int().nonnegative(),
 });
 
@@ -673,6 +685,7 @@ export const MindmapNodeSchema = z.object({
     "Set on floating topics only",
   ),
   collapsed: z.boolean(),
+  createdBy: CreatedBySchema,
   createdAt: z.number().int().nonnegative(),
 });
 
@@ -833,6 +846,7 @@ export const AttachmentSchema = z.object({
   mimeType: z.string(),
   size: z.number().int().nonnegative().describe("Size in bytes"),
   sha256: z.string().describe("Hex SHA-256 of the file content"),
+  createdBy: CreatedBySchema,
   createdAt: z
     .number()
     .int()

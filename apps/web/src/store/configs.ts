@@ -76,10 +76,11 @@ const spacePreloadedTables = [
   { table: checklistItemsTable, scanIndex: "byIds" },
 ] as const;
 
-export const spaceDBConfig = (dbId: string) => {
+export const spaceDBConfig = (dbId: string, currentUserId?: string) => {
   return {
     dbId,
     dbType: spaceDbType,
+    ...(currentUserId === undefined ? {} : { currentUserId }),
     persistDBTables: [
       ...registeredSpaceSyncableTables,
       projectSectionTaskStatsTable,

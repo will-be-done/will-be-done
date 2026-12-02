@@ -22,6 +22,7 @@ export interface PublicChecklistItem {
   parentType: ChecklistParentType;
   state: "todo" | "done";
   content: string;
+  createdBy: string | null;
   createdAt: number;
   checkedAt: number | null;
 }
@@ -34,6 +35,7 @@ function toPublicChecklistItem(item: ChecklistItem): PublicChecklistItem {
     parentType: item.parentType,
     state: item.state,
     content: item.content,
+    createdBy: item.createdBy ?? null,
     createdAt: item.createdAt,
     checkedAt: item.checkedAt,
   };

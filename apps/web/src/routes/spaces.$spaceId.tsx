@@ -56,7 +56,7 @@ async function loadSpaceDb(spaceId: string) {
 
   authUtils.setLastUsedSpaceId(spaceId);
   await initDbStore(userDBConfig(userId));
-  return initDbStore(spaceDBConfig(spaceId));
+  return initDbStore(spaceDBConfig(spaceId, userId));
 }
 
 function RouteComponent() {
