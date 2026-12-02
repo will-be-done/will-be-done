@@ -12,6 +12,7 @@ import { getEnvConfig } from "../env";
 import { googleFlowsTable } from "../google/tables";
 import { calendarSourcesTable } from "../calendars/tables";
 import { backfillUserEmails } from "../slices/authSlice";
+import { sharingTables } from "../sharing/tables";
 import { accountEmailTables } from "../email/tables";
 import {
   insertChangeFromInsert,
@@ -172,6 +173,7 @@ export const getMainHyperDB = async () => {
         usersTable,
         tokensTable,
         dbsTable,
+        ...sharingTables,
         backupStateTable,
         backupTierStateTable,
         backupFileTable,

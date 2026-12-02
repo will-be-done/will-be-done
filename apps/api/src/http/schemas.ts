@@ -122,6 +122,11 @@ export const MoveProjectBodySchema = z
 export const SpaceSchema = z.object({
   id: z.string().describe("Space identifier"),
   name: z.string(),
+  role: z
+    .enum(["owner", "admin", "editor", "viewer"])
+    .describe(
+      "Your role in the space. Viewers can read but not change its content.",
+    ),
   createdAt: z.string().datetime().describe("Creation time in ISO 8601 format"),
   updatedAt: z.string().datetime().describe("Update time in ISO 8601 format"),
 });
@@ -130,7 +135,7 @@ export const ListSpacesResponseSchema = z
   .object({
     spaces: z.array(SpaceSchema),
   })
-  .describe("Spaces belonging to the authenticated user");
+  .describe("Spaces the authenticated user owns or was invited to");
 
 export const CreateSpaceBodySchema = z.object({
   name: z.string().trim().min(1).describe("Space name"),

@@ -4,7 +4,10 @@ import { ZodError } from "zod";
 import { dbConfigByType } from "../db/configs";
 import { getHyperDB } from "../db/db";
 import { authenticateRequest } from "../services/authentication";
-import { ensureDatabaseAccessOrCreate } from "../services/databaseAccess";
+import {
+  ensureDatabaseAccessOrCreate,
+  SpaceReadOnlyError,
+} from "../services/databaseAccess";
 import {
   SyncClockSkewError,
   SyncClientCursorAdvancedError,
@@ -33,13 +36,17 @@ const prepare = async (
   request: Parameters<typeof authenticateRequest>[0],
   params: DatabaseParams,
   mainDB?: DB,
+  write = false,
 ) => {
   if (params.dbType !== "user" && params.dbType !== "space") {
     throw new SyncInvalidRequestError("Invalid database type");
   }
   const user = await authenticateRequest(request, undefined, mainDB);
   if (!user) return null;
-  await ensureDatabaseAccessOrCreate({ ...params, userId: user.id }, mainDB);
+  await ensureDatabaseAccessOrCreate(
+    { ...params, userId: user.id, write },
+    mainDB,
+  );
   const config = dbConfigByType(params.dbType, params.dbId);
   const hyper = await getHyperDB(config);
   return createServerSyncV4({
@@ -92,6 +99,11 @@ export const syncV4Routes: FastifyPluginAsync<{ mainDB?: DB }> = async (
     }
     const knownError =
       error instanceof Error ? error : new Error(String(error));
+    if (knownError instanceof SpaceReadOnlyError) {
+      return reply
+        .code(403)
+        .send({ error: knownError.message, code: knownError.code });
+    }
     if (knownError.name === "DatabaseAccessDeniedError") {
       return reply.code(403).send({ error: "Forbidden" });
     }
@@ -136,7 +148,8 @@ export const syncV4Routes: FastifyPluginAsync<{ mainDB?: DB }> = async (
     "/:dbType/:dbId/sessions/:uploadId/chunks/:sequence",
     { bodyLimit: SYNC_V4_CHUNK_BODY_LIMIT },
     async (request, reply) => {
-      const sync = await prepare(request, request.params, options.mainDB);
+      // Viewers sync with empty uploads; any staged change is a write.
+      const sync = await prepare(request, request.params, options.mainDB, true);
       if (!sync) return reply.code(401).send({ error: "Unauthorized" });
       return await sync.putChunk(
         request.params.uploadId,

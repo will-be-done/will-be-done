@@ -21,6 +21,7 @@ import * as databases from "../db/db";
 import { createServer } from "../server";
 import { register, tokensTable, usersTable } from "../slices/authSlice";
 import { dbsTable } from "../slices/dbSlice";
+import { sharingTables } from "../sharing/tables";
 import { syncUploadSessionsTable } from "./tables";
 
 const sha256 = (value: string) =>
@@ -47,7 +48,9 @@ describe("sync v4 routes", () => {
 
   test("checksums the exact frozen upload payload before parsing it", async () => {
     const mainDB = new DB(new BptreeInmemDriver());
-    execSync(mainDB.loadTables([usersTable, tokensTable, dbsTable]));
+    execSync(
+      mainDB.loadTables([usersTable, tokensTable, dbsTable, ...sharingTables]),
+    );
     const auth = syncDispatch(
       mainDB,
       register({ email: "user@example.com", hashedPassword: "hash" }),

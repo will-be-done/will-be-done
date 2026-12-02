@@ -14,7 +14,12 @@ import { searchRoutes } from "./v1/search";
 import type { AttachmentStore } from "../attachments/storage";
 import { attachmentRoutes } from "./v1/attachments";
 import { authenticateBearerToken } from "../services/authentication";
-import { getSpaceDatabase } from "../services/databaseAccess";
+import {
+  getSpaceDatabase,
+  getSpaceRole,
+  SpaceReadOnlyError,
+} from "../services/databaseAccess";
+import { canWrite } from "../sharing/actions";
 import { sendError } from "./errors";
 import { asyncDispatch } from "@will-be-done/hyperdb";
 import { generateTasksFromTemplates } from "@will-be-done/slices/space";
@@ -88,12 +93,22 @@ export const v1Routes: FastifyPluginAsyncZod<V1RoutesOptions> = async (
       return;
     }
 
+    // Renaming or removing a space changes only the caller's own list.
+    const write =
+      request.method !== "GET" &&
+      request.method !== "HEAD" &&
+      request.routeOptions.url?.endsWith("/spaces/:spaceId") !== true;
     let db;
+    let role;
     try {
+      role = await getSpaceRole(spaceId, user.id);
+      if (write && !canWrite(role)) throw new SpaceReadOnlyError();
       db = await getSpaceDatabase(spaceId, user.id);
     } catch (error) {
       return sendError(request, reply, error, "Failed to prepare space data");
     }
+    // A viewer can't write the tasks a recurrence check would generate.
+    if (!canWrite(role)) return;
 
     const now = Date.now();
     const lastCheckAt = lastRecurrenceCheckAt.get(db);

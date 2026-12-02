@@ -1,5 +1,8 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { DatabaseAccessDeniedError } from "../services/databaseAccess";
+import {
+  DatabaseAccessDeniedError,
+  SpaceReadOnlyError,
+} from "../services/databaseAccess";
 import {
   BadRequestError,
   ConflictError,
@@ -19,6 +22,9 @@ export function sendError(
   error: unknown,
   fallbackMessage: string,
 ) {
+  if (error instanceof SpaceReadOnlyError) {
+    return reply.code(403).send({ code: "FORBIDDEN", message: error.message });
+  }
   if (error instanceof DatabaseAccessDeniedError) {
     return reply.code(403).send({
       code: "FORBIDDEN",

@@ -44,6 +44,7 @@ import {
 } from "@will-be-done/slices/space";
 import * as databases from "../db/db";
 import { dbsTable, getDbByIdOrCreate } from "../slices/dbSlice";
+import { sharingTables } from "../sharing/tables";
 import {
   createProjectSection,
   deleteProjectSection,
@@ -277,7 +278,7 @@ function setUpDatabases() {
   const spaceDB = new DB(new BptreeInmemDriver(), {
     traits: [dbIdTrait("space", "a0000000-0000-4000-8000-000000000001")],
   });
-  execSync(mainDB.loadTables([dbsTable]));
+  execSync(mainDB.loadTables([dbsTable, ...sharingTables]));
   syncDispatch(
     mainDB,
     getDbByIdOrCreate({

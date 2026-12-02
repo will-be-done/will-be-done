@@ -24,6 +24,26 @@ function escapeHtml(value: string): string {
   );
 }
 
+export function renderSpaceInviteEmail(
+  config: EmailTemplateConfig,
+  to: string,
+  {
+    inviterEmail,
+    spaceName,
+    role,
+    token,
+  }: { inviterEmail: string; spaceName: string; role: string; token: string },
+): EmailPayload {
+  return renderEmail(
+    config,
+    to,
+    `${inviterEmail} invited you to "${spaceName}"`,
+    `${inviterEmail} invited you to join the space "${spaceName}" on Will Be Done as ${role === "admin" ? "an" : "a"} ${role}. If you don't have an account yet, you can create one from the link. This link expires in 7 days.`,
+    "Join space",
+    `${config.appUrl}/invite#token=${encodeURIComponent(token)}`,
+  );
+}
+
 export function renderAccountEmail(
   config: EmailTemplateConfig,
   to: string,
@@ -65,6 +85,17 @@ export function renderAccountEmail(
   }[kind];
   const [subject, message, label, path] = content;
   const link = `${config.appUrl}${path}${token ? `#token=${encodeURIComponent(token)}` : ""}`;
+  return renderEmail(config, to, subject, message, label, link);
+}
+
+function renderEmail(
+  config: EmailTemplateConfig,
+  to: string,
+  subject: string,
+  message: string,
+  label: string,
+  link: string,
+): EmailPayload {
   const textStyle =
     "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Oxygen,Ubuntu,Cantarell,'Fira Sans','Droid Sans','Helvetica Neue',sans-serif;font-size:14px;line-height:24px;color:#222222";
   const paragraphStyle = `${textStyle};margin:0;padding:7px 0`;

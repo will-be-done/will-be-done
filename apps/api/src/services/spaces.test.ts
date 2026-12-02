@@ -9,6 +9,7 @@ import {
 import { calendarSourcesTable } from "../calendars/tables";
 import * as databases from "../db/db";
 import { dbsTable, getDbById } from "../slices/dbSlice";
+import { sharingTables } from "../sharing/tables";
 import {
   createUserSpace,
   deleteUserSpace,
@@ -26,7 +27,9 @@ describe("space service", () => {
     const userDB = new DB(new BptreeInmemDriver());
     const mainDB = new DB(new BptreeInmemDriver());
     execSync(userDB.loadTables([spacesTable]));
-    execSync(mainDB.loadTables([dbsTable, calendarSourcesTable]));
+    execSync(
+      mainDB.loadTables([dbsTable, ...sharingTables, calendarSourcesTable]),
+    );
     spyOn(databases, "getHyperDB").mockImplementation(
       () =>
         ({ db: userDB }) as unknown as ReturnType<typeof databases.getHyperDB>,

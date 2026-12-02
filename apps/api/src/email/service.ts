@@ -72,6 +72,7 @@ export function createResendSender(
 
 export interface AccountEmailService {
   readonly enabled: boolean;
+  readonly templateConfig?: EmailTemplateConfig;
   register(
     email: string,
     hashedPassword: string,
@@ -132,6 +133,7 @@ export function createAccountEmailService(
   const config = { from: settings.from, appUrl: settings.appUrl };
   return {
     enabled: true,
+    templateConfig: config,
     changeEmail: (actor, email, password) =>
       changeAccountEmail(db, actor, email, password, config),
     confirmEmailChange: (token) =>

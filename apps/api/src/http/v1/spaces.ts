@@ -148,7 +148,9 @@ export const spaceRoutes: FastifyPluginAsyncZod = async (server) => {
     {
       schema: {
         operationId: "deleteSpace",
-        summary: "Delete a space",
+        summary: "Delete or leave a space",
+        description:
+          "The owner deletes the space for every member. Anyone else leaves it.",
         tags: ["Spaces"],
         security: [{ bearerAuth: [] }],
         params: DeleteSpaceParamsSchema,
