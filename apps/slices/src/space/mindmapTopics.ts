@@ -11,7 +11,7 @@ import {
 
 // Written with the map, but stood in for while its row has not synced yet.
 export const mindmapRootNode = (
-  mindmap: Pick<Mindmap, "id" | "createdAt" | "createdBy">,
+  mindmap: Pick<Mindmap, "id" | "createdAt" | "createdBy" | "createdByAgent">,
 ): MindmapNode => ({
   type: mindmapNodeType,
   id: mindmap.id,

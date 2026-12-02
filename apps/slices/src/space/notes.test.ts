@@ -64,11 +64,14 @@ describe("notes", () => {
   it("records who created a task and keeps it across conversions", () => {
     const { db, sectionId } = createDB();
     const task = addTask(
-      db.withTraits(currentUserTrait("creator")),
+      db.withTraits(currentUserTrait("creator", "assistant")),
       sectionId,
       "task-1",
     );
-    expect(task.createdBy).toBe("creator");
+    expect(task).toMatchObject({
+      createdBy: "creator",
+      createdByAgent: "assistant",
+    });
     expect(addTask(db, sectionId, "task-2")).not.toHaveProperty("createdBy");
 
     const converter = db.withTraits(currentUserTrait("converter"));
@@ -81,13 +84,16 @@ describe("notes", () => {
       converter,
       convertNoteToTask({ noteId: note.id }),
     );
-    expect(back.createdBy).toBe("creator");
+    expect(back).toMatchObject({
+      createdBy: "creator",
+      createdByAgent: "assistant",
+    });
     expect(
       syncDispatch(
         converter,
         createNoteNextToSectionItem({ itemId: back.id, position: "after" }),
-      ).createdBy,
-    ).toBe("converter");
+      ),
+    ).toMatchObject({ createdBy: "converter" });
   });
 
   it("converts a task to a note in place, dropping schedule, stash and checklist", () => {

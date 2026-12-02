@@ -41,6 +41,7 @@ export const tasksTable = defineTable("tasks", {
     .optional(v.union(v.string(), v.null()))
     .with(undoIgnore()),
   createdBy: v.optional(v.string()),
+  createdByAgent: v.optional(v.string()),
 })
   .index("byIds", ["id"])
   .index("byProjectSectionIdOrderStates", [
@@ -86,6 +87,7 @@ export const taskTemplatesTable = defineTable("task_templates", {
     .optional(v.union(v.string(), v.null()))
     .with(undoIgnore()),
   createdBy: v.optional(v.string()),
+  createdByAgent: v.optional(v.string()),
 })
   .index("byIds", ["id"])
   .index("byProjectSectionIdOrderStates", ["projectSectionId", "orderToken"]);
@@ -109,6 +111,7 @@ export const notesTable = defineTable("notes", {
     .optional(v.union(v.string(), v.null()))
     .with(undoIgnore()),
   createdBy: v.optional(v.string()),
+  createdByAgent: v.optional(v.string()),
 })
   .index("byIds", ["id"])
   .index("byProjectSectionIdOrder", ["projectSectionId", "orderToken"]);
@@ -127,6 +130,7 @@ export const projectsTable = defineTable("projects", {
   orderToken: v.string(),
   createdAt: v.number(),
   createdBy: v.optional(v.string()),
+  createdByAgent: v.optional(v.string()),
 })
   .index("byIds", ["id"])
   .index("byOrderToken", ["orderToken"]);
@@ -177,6 +181,7 @@ export const projectSectionsTable = defineTable("project_sections", {
   projectId: v.string(),
   createdAt: v.number(),
   createdBy: v.optional(v.string()),
+  createdByAgent: v.optional(v.string()),
 })
   .index("byIds", ["id"])
   .index("byProjectIdOrderToken", ["projectId", "orderToken"]);
@@ -248,6 +253,7 @@ export const checklistItemsTable = defineTable("checklist_items", {
   createdAt: v.number(),
   checkedAt: v.union(v.number(), v.null()),
   createdBy: v.optional(v.string()),
+  createdByAgent: v.optional(v.string()),
 })
   .index("byIds", ["id"])
   .index("byParentOrder", ["parentType", "parentId", "orderToken"]);
@@ -274,6 +280,7 @@ export const mindmapsTable = defineTable("mindmaps", {
   orderToken: v.string(),
   createdAt: v.number(),
   createdBy: v.optional(v.string()),
+  createdByAgent: v.optional(v.string()),
 })
   .index("byIds", ["id"])
   .index("byOrderToken", ["orderToken"]);
@@ -315,6 +322,7 @@ export const mindmapNodesTable = defineTable("mindmap_nodes", {
   collapsed: v.boolean(),
   createdAt: v.number(),
   createdBy: v.optional(v.string()),
+  createdByAgent: v.optional(v.string()),
 })
   .index("byIds", ["id"])
   .index("byMindmapParentOrder", ["mindmapId", "parentId", "orderToken"])
@@ -388,6 +396,7 @@ export const attachmentsTable = defineTable("attachments", {
   width: v.optional(v.number()),
   height: v.optional(v.number()),
   createdBy: v.optional(v.string()),
+  createdByAgent: v.optional(v.string()),
 })
   .index("byIds", ["id"])
   .index("byCreatedAtId", ["createdAt", "id"]);

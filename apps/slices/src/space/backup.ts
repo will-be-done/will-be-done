@@ -62,7 +62,7 @@ import {
   type TrashSnapshot,
 } from "./tables";
 import { uuidv7 } from "uuidv7";
-import { createdByField, keepCreatedBy } from "../traits";
+import { createdByField, keepCreatedBy, type Creator } from "../traits";
 import { attachmentRowProblem, imageSizeProblem } from "./attachments";
 
 // TODO: use type from  vackupValidator
@@ -72,6 +72,7 @@ interface ProjectSectionBackup {
   projectId: string;
   createdAt: number;
   createdBy?: string;
+  createdByAgent?: string;
   orderToken: string;
 }
 
@@ -86,6 +87,7 @@ interface TaskBackup {
   lastToggledAt: number;
   createdAt: number;
   createdBy?: string;
+  createdByAgent?: string;
   nature?: "red" | "green" | "unknown";
   templateId: string | null;
   templateDate: number | null;
@@ -103,6 +105,7 @@ interface ProjectBackup {
   orderToken: string;
   createdAt: number;
   createdBy?: string;
+  createdByAgent?: string;
 }
 
 interface DailyListBackup {
@@ -129,6 +132,7 @@ interface TaskTemplateBackup {
   repeatRuleDtStart?: number;
   createdAt: number;
   createdBy?: string;
+  createdByAgent?: string;
   lastGeneratedAt: number;
   projectSectionId: string;
   time?: string;
@@ -143,6 +147,7 @@ interface NoteBackup {
   orderToken: string;
   createdAt: number;
   createdBy?: string;
+  createdByAgent?: string;
   projectSectionId: string;
 }
 
@@ -155,6 +160,7 @@ interface ChecklistItemBackup {
   content: string;
   createdAt: number;
   createdBy?: string;
+  createdByAgent?: string;
   checkedAt: number | null;
 }
 
@@ -164,6 +170,7 @@ interface MindmapBackup {
   orderToken: string;
   createdAt: number;
   createdBy?: string;
+  createdByAgent?: string;
 }
 
 interface MindmapNodeBackup {
@@ -182,6 +189,7 @@ interface MindmapNodeBackup {
   collapsed: boolean;
   createdAt: number;
   createdBy?: string;
+  createdByAgent?: string;
 }
 
 interface AttachmentBackup {
@@ -192,6 +200,7 @@ interface AttachmentBackup {
   sha256: string;
   createdAt: number;
   createdBy?: string;
+  createdByAgent?: string;
   width?: number;
   height?: number;
 }
@@ -266,6 +275,7 @@ const backupSchema = v.object({
       lastToggledAt: v.number(),
       createdAt: v.number(),
       createdBy: v.optional(v.string()),
+      createdByAgent: v.optional(v.string()),
       nature: v.optional(
         v.union(v.literal("red"), v.literal("green"), v.literal("unknown")),
       ),
@@ -286,6 +296,7 @@ const backupSchema = v.object({
       orderToken: v.string(),
       createdAt: v.number(),
       createdBy: v.optional(v.string()),
+      createdByAgent: v.optional(v.string()),
     }),
   ),
   dailyLists: v.array(
@@ -305,6 +316,7 @@ const backupSchema = v.object({
       coverAttachmentId: v.optional(v.union(v.string(), v.null())),
       createdAt: v.number(),
       createdBy: v.optional(v.string()),
+      createdByAgent: v.optional(v.string()),
       lastGeneratedAt: v.number(),
       projectSectionId: v.string(),
       time: v.optional(v.string()),
@@ -318,6 +330,7 @@ const backupSchema = v.object({
       projectId: v.string(),
       createdAt: v.number(),
       createdBy: v.optional(v.string()),
+      createdByAgent: v.optional(v.string()),
       orderToken: v.string(),
     }),
   ),
@@ -355,6 +368,7 @@ const backupSchema = v.object({
         content: v.string(),
         createdAt: v.number(),
         createdBy: v.optional(v.string()),
+        createdByAgent: v.optional(v.string()),
         checkedAt: v.union(v.number(), v.null()),
       }),
     ),
@@ -376,6 +390,7 @@ const backupSchema = v.object({
         orderToken: v.string(),
         createdAt: v.number(),
         createdBy: v.optional(v.string()),
+        createdByAgent: v.optional(v.string()),
       }),
     ),
   ),
@@ -397,6 +412,7 @@ const backupSchema = v.object({
         collapsed: v.boolean(),
         createdAt: v.number(),
         createdBy: v.optional(v.string()),
+        createdByAgent: v.optional(v.string()),
       }),
     ),
   ),
@@ -409,6 +425,7 @@ const backupSchema = v.object({
         orderToken: v.string(),
         createdAt: v.number(),
         createdBy: v.optional(v.string()),
+        createdByAgent: v.optional(v.string()),
         projectSectionId: v.string(),
         coverAttachmentId: v.optional(v.union(v.string(), v.null())),
       }),
@@ -424,6 +441,7 @@ const backupSchema = v.object({
         sha256: v.string(),
         createdAt: v.number(),
         createdBy: v.optional(v.string()),
+        createdByAgent: v.optional(v.string()),
         width: v.optional(v.number()),
         height: v.optional(v.number()),
       }),
@@ -634,8 +652,8 @@ const getNewModels = action({
     const models: AnyModel[] = [];
     // Imports carry no creator, so their rows are the importing user's.
     const importedBy = yield* createdByField();
-    const creatorOf = (row: { createdBy?: string }) =>
-      row.createdBy === undefined ? importedBy : { createdBy: row.createdBy };
+    const creatorOf = (row: Creator) =>
+      row.createdBy === undefined ? importedBy : keepCreatedBy(row);
 
     const inboxProjectIdInBackup = backup.projects.find((p) => p.isInbox)?.id;
     const inboxProjectId = yield* getInboxProjectId({});
@@ -1205,12 +1223,12 @@ export const getSpaceBackup = selector({
         snapshot,
       })),
       mindmaps: mindmaps.map(
-        ({ id, title, orderToken, createdAt, createdBy }) => ({
+        ({ id, title, orderToken, createdAt, ...creator }) => ({
           id,
           title,
           orderToken,
           createdAt,
-          ...keepCreatedBy({ createdBy }),
+          ...keepCreatedBy(creator),
         }),
       ),
       mindmapNodes: mindmapNodes.map(

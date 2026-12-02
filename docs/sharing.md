@@ -58,9 +58,21 @@ devices stays there; local-first sync cannot take it back.
 
 ## Creators
 
-Content rows carry an optional `createdBy`, set from the `currentUser` trait
-when the row is created (see
+Content rows carry an optional `createdBy` (the accountable user) and
+`createdByAgent` (the AI assistant that wrote it for them), set from the
+`currentUser` trait when the row is created (see
 [traits/currentUser.ts](../apps/slices/src/traits/currentUser.ts)). Rows that
 replace another row, such as task-note conversions and template-generated
 tasks, keep the original creator. The server does not verify it; members of a
 space are trusted collaborators.
+
+Agents are not members: an agent acts with its user's role. Nothing sets
+`createdByAgent` yet. The field shipped with `createdBy` so that agent tokens
+can be added without another sync version bump.
+
+Rows from before sharing belong to the space owner. The server fills in
+`createdBy` once per space when it first opens it
+([creatorBackfill.ts](../apps/slices/src/space/creatorBackfill.ts)), so one
+writer makes the change and it syncs like any edit. Clients don't backfill:
+the first member to open an old shared space would claim all of it, and every
+device would upload the same edits.
