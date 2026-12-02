@@ -37,6 +37,7 @@ import { ChecklistItems } from "@/components/Checklist/Checklist";
 import { useOpenProject } from "@/hooks/useOpenProject.ts";
 import { DetailsAction, ItemDetailsLayout } from "./layout.tsx";
 import { ItemAttachments } from "@/components/Attachments/ItemAttachments.tsx";
+import { ItemComments } from "@/components/Comments/ItemComments.tsx";
 
 export function TemplateBody({
   template,
@@ -229,6 +230,7 @@ export function TemplateBody({
           coverAttachmentId={template.coverAttachmentId}
         />
       }
+      comments={<ItemComments parentType="template" parentId={templateId} />}
       actions={
         <>
           <DetailsAction

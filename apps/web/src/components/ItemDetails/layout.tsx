@@ -6,6 +6,7 @@ export function ItemDetailsLayout({
   checklist,
   description,
   attachments,
+  comments,
   actions,
   children,
 }: {
@@ -14,6 +15,7 @@ export function ItemDetailsLayout({
   checklist?: React.ReactNode;
   description: React.ReactNode;
   attachments?: React.ReactNode;
+  comments?: React.ReactNode;
   actions: React.ReactNode;
   children?: React.ReactNode;
 }) {
@@ -28,6 +30,7 @@ export function ItemDetailsLayout({
           {checklist}
           <div className="pt-1">{description}</div>
           {attachments}
+          {comments && <div className="pt-1">{comments}</div>}
         </div>
         {actions}
         {children}
@@ -58,6 +61,14 @@ export function ItemDetailsLayout({
             </section>
           )}
           {attachments && <div className="text-[13px]">{attachments}</div>}
+          {comments && (
+            <section>
+              <h2 className="mb-1.5 text-xs font-medium text-content-tinted">
+                Comments
+              </h2>
+              {comments}
+            </section>
+          )}
         </div>
       </div>
       {children}

@@ -41,6 +41,7 @@ import {
   moveItemAttachments,
   withAutoCoverAttachment,
 } from "./attachments";
+import { deleteItemComments, moveItemComments } from "./comments";
 import {
   taskType,
   checklistItemsTable,
@@ -504,6 +505,10 @@ export const createTaskFromTemplate = action({
       { parentType: "template", parentId: taskTemplate.id },
       { parentType: taskType, parentId: newId },
     );
+    yield* moveItemComments(
+      { parentType: "template", parentId: taskTemplate.id },
+      { parentType: taskType, parentId: newId },
+    );
     yield* appDeleteModel({
       id: taskTemplate.id,
       modelType: taskTemplate.type,
@@ -543,6 +548,7 @@ export const deleteTasksByIds = action({
   handler: function* deleteTasksByIds({ ids }) {
     // Nothing goes to the trash here, so their links go too.
     yield* deleteItemAttachmentLinks(taskType, ids);
+    yield* deleteItemComments(taskType, ids);
     yield* deleteTasks({ ids });
   },
 });

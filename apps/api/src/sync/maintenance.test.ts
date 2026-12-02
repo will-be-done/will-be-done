@@ -14,6 +14,7 @@ import {
   TRASH_RETENTION_MS,
   trashedTasksTable,
   itemAttachmentsTable,
+  commentsTable,
   attachmentsTable,
   trashedTaskType,
 } from "@will-be-done/slices/space";
@@ -122,6 +123,7 @@ describe("sync v4 maintenance", () => {
         ...serverSyncTables,
         trashedTasksTable,
         itemAttachmentsTable,
+        commentsTable,
         attachmentsTable,
       ]),
     );

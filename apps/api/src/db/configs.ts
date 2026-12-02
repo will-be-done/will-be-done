@@ -58,6 +58,7 @@ export const spaceDBConfig = (dbId: string) => {
       "attachments",
       "item_attachments",
       "checklist_items",
+      "comments",
       "daily_entries",
       "stash_entries",
       "mindmap_nodes",

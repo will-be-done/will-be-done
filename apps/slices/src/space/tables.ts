@@ -427,6 +427,31 @@ export const isAttachmentParentType = (
 ): parentType is AttachmentParentType =>
   parentType !== attachmentBackgroundType;
 
+export const commentType = "comment";
+// Comments go wherever files do; a mindmapNode must be a topic.
+export const commentParentType = attachmentParentType;
+// A dated remark left on an item, oldest first. Comments are rows of their
+// own, so they stay with an item across conversions that replace its ID.
+export const commentsTable = defineTable("comments", {
+  type: v.literal(commentType),
+  id: v.string(),
+  parentType: commentParentType,
+  parentId: v.string(),
+  content: v.string().with(undoIgnore()),
+  contentDoc: v.optional(v.string()).with(undoIgnore()),
+  createdAt: v.number(),
+})
+  .index("byIds", ["id"])
+  .index("byParentCreatedAt", ["parentType", "parentId", "createdAt", "id"]);
+registerSpaceSyncableTable(commentsTable, commentType);
+registerRichTextFields(commentsTable.tableName, [
+  { docField: "contentDoc", textField: "content", kind: "content" },
+]);
+
+export type Comment = ExtractSchema<typeof commentsTable>;
+export type CommentParentType = Infer<typeof commentParentType>;
+export const isComment = isObjectType<Comment>(commentType);
+
 export const trashedTaskType = "trashedTask";
 // A deleted Task's or Note's snapshot, keyed by its ID. Restoring re-inserts
 // the snapshot rows, which revives their tombstoned IDs.
@@ -580,7 +605,8 @@ export type AnyTable =
   | typeof mindmapsTable
   | typeof mindmapNodesTable
   | typeof attachmentsTable
-  | typeof itemAttachmentsTable;
+  | typeof itemAttachmentsTable
+  | typeof commentsTable;
 
 export const possibleModelType = v.union(
   v.literal(taskType),

@@ -4,6 +4,7 @@ import { inboxProjectSectionId, projectSectionById } from "./projectSections";
 import { taskTemplateById } from "./taskTemplates";
 import { mindmapById } from "./mindmaps";
 import { deleteItemAttachmentLinks } from "./attachments";
+import { deleteItemComments } from "./comments";
 import {
   checklistItemsTable,
   dailyEntriesTable,
@@ -108,7 +109,7 @@ export const restoreTrashedTasks = action({
   },
 });
 
-// Trashed items keep their file links until they are purged.
+// Trashed items keep their file links and comments until they are purged.
 function* purgeTrashRows(rows: TrashedTaskRow[]) {
   if (rows.length === 0) return;
   yield* deleteRows(
@@ -116,14 +117,12 @@ function* purgeTrashRows(rows: TrashedTaskRow[]) {
     rows.map((row) => row.id),
   );
   const items = rows.map(decodeTrashedTask);
-  yield* deleteItemAttachmentLinks(
-    taskType,
-    items.filter((item) => "task" in item).map((item) => item.id),
-  );
-  yield* deleteItemAttachmentLinks(
-    noteType,
-    items.filter((item) => "note" in item).map((item) => item.id),
-  );
+  const taskIds = items.filter((item) => "task" in item).map((i) => i.id);
+  const noteIds = items.filter((item) => "note" in item).map((i) => i.id);
+  yield* deleteItemAttachmentLinks(taskType, taskIds);
+  yield* deleteItemAttachmentLinks(noteType, noteIds);
+  yield* deleteItemComments(taskType, taskIds);
+  yield* deleteItemComments(noteType, noteIds);
 }
 
 export const deleteTrashedTasks = action({
