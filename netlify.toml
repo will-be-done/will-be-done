@@ -1,0 +1,13 @@
+# Deploys the demo app (no backend) for main and every PR's deploy preview.
+[build]
+  command = "pnpm -C apps/web exec vite build"
+  publish = "apps/web/dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+  VITE_DEMO_MODE = "true"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
