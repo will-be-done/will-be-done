@@ -20,6 +20,7 @@ import { mindmapNodeOrRootById } from "./mindmapTopics";
 import { syncItemRichText } from "./richTextItems";
 import {
   type Attachment,
+  attachmentBackgroundType,
   attachmentParentType,
   type AttachmentParentType,
   isAttachmentParentType,
@@ -33,6 +34,7 @@ import {
   mindmapNodeType,
   notesTable,
   noteType,
+  projectsTable,
   tasksTable,
   taskTemplatesTable,
   taskTemplateType,
@@ -329,6 +331,27 @@ export const attachmentUsages = selector({
       }
     }
 
+    const backgroundProjectIds = [
+      ...new Set(
+        links.flatMap((link) =>
+          link.parentType === attachmentBackgroundType &&
+          link.parentId.startsWith("project:")
+            ? [link.parentId.slice("project:".length)]
+            : [],
+        ),
+      ),
+    ];
+    if (backgroundProjectIds.length > 0) {
+      for (const project of yield* selectFrom(projectsTable, "byId").where(
+        (q) => backgroundProjectIds.map((id) => q.eq("id", id)),
+      )) {
+        titles.set(
+          `${attachmentBackgroundType}:${projectBackgroundParentId(project.id)}`,
+          project.title,
+        );
+      }
+    }
+
     const result: Record<string, AttachmentUsage[]> = {};
     for (const id of attachmentIds) result[id] = [];
     for (const link of links) {
@@ -336,7 +359,7 @@ export const attachmentUsages = selector({
         result[link.attachmentId]?.push({
           parentType: link.parentType,
           parentId: link.parentId,
-          title: "",
+          title: titles.get(`${link.parentType}:${link.parentId}`) ?? "",
           trashed: false,
         });
         continue;
@@ -934,6 +957,109 @@ export function* deleteItemAttachmentLinks(
   parentIds: readonly string[],
 ) {
   const links = yield* itemAttachmentLinksOfParents(parentType, parentIds);
+  if (links.length === 0) return;
+  yield* deleteRows(
+    itemAttachmentsTable,
+    links.map((link) => link.id),
+  );
+}
+
+export const projectBackgroundParentId = (projectId: string) =>
+  `project:${projectId}`;
+
+function* projectBackgroundLinks(projectIds: readonly string[]) {
+  if (projectIds.length === 0) return [];
+  return yield* selectFrom(itemAttachmentsTable, "byParentOrder").where((q) =>
+    projectIds.map((id) =>
+      q
+        .eq("parentType", attachmentBackgroundType)
+        .eq("parentId", projectBackgroundParentId(id)),
+    ),
+  );
+}
+
+// A project's background is its last background link. Replicas that set one
+// concurrently each keep their link, and every replica shows the same one.
+export const projectBackground = selector({
+  name: "projectBackground",
+  args: { projectId: v.string() },
+  handler: function* projectBackground({ projectId }) {
+    const link = (yield* projectBackgroundLinks([projectId])).at(-1);
+    if (!link) return undefined;
+    const attachment = yield* attachmentById({ id: link.attachmentId });
+    return attachment && isImageAttachmentType(attachment.mimeType)
+      ? attachment
+      : undefined;
+  },
+});
+
+export const projectBackgroundAttachmentIds = selector({
+  name: "projectBackgroundAttachmentIds",
+  args: { projectIds: v.array(v.string()) },
+  handler: function* projectBackgroundAttachmentIds({ projectIds }) {
+    const byParentId = new Map(
+      (yield* projectBackgroundLinks(projectIds)).map((link) => [
+        link.parentId,
+        link.attachmentId,
+      ]),
+    );
+    return Object.fromEntries(
+      projectIds.map((id) => [
+        id,
+        byParentId.get(projectBackgroundParentId(id)) ?? null,
+      ]),
+    );
+  },
+});
+
+// Like listing a file under an item, this is not an undo step.
+export const setProjectBackground = action({
+  name: "setProjectBackground",
+  args: { projectId: v.string(), attachmentId: v.union(v.string(), v.null()) },
+  handler: function* setProjectBackground({ projectId, attachmentId }) {
+    const project = yield* selectFrom(projectsTable, "byId")
+      .where((q) => q.eq("id", projectId))
+      .first();
+    if (!project) throw new Error("Project not found");
+    if (attachmentId !== null) {
+      const attachment = yield* attachmentById({ id: attachmentId });
+      if (!attachment || !isImageAttachmentType(attachment.mimeType)) {
+        throw new Error("Background must be an image attachment");
+      }
+    }
+    const links = yield* projectBackgroundLinks([projectId]);
+    if (links.length === 1 && links[0]!.attachmentId === attachmentId) return;
+    yield* withoutUndo(function* () {
+      if (links.length > 0) {
+        yield* deleteRows(
+          itemAttachmentsTable,
+          links.map((link) => link.id),
+        );
+      }
+      if (attachmentId === null) return;
+      yield* upsert(
+        itemAttachmentsTable,
+        yield* withLinkIds([
+          {
+            type: itemAttachmentType,
+            attachmentId,
+            parentType: attachmentBackgroundType,
+            parentId: projectBackgroundParentId(projectId),
+            orderToken: generateJitteredKeyBetween(
+              links.at(-1)?.orderToken ?? null,
+              null,
+            ),
+            createdAt: Date.now(),
+          },
+        ]),
+      );
+    });
+  },
+});
+
+// Goes with the project in its undo step, so undoing restores the background.
+export function* deleteProjectBackgroundLinks(projectIds: readonly string[]) {
+  const links = yield* projectBackgroundLinks(projectIds);
   if (links.length === 0) return;
   yield* deleteRows(
     itemAttachmentsTable,

@@ -44,6 +44,7 @@ import {
   lastProjectSectionItem,
 } from "./projectSectionItems";
 import { registerModelSlice } from "./maps";
+import { deleteProjectBackgroundLinks } from "./attachments";
 import { genUUIDV5 } from "../traits";
 import { startOfDay } from "date-fns";
 import {
@@ -417,6 +418,7 @@ export const deleteProjects = action({
     });
 
     yield* deleteProjectSections({ ids: projectSections.map((c) => c.id) });
+    yield* deleteProjectBackgroundLinks(ids);
     yield* deleteRows(projectsTable, ids);
   },
 });

@@ -119,6 +119,7 @@ import {
 import { useClipboardStore } from "@/components/Selection/clipboard";
 import { useAttachFiles } from "@/components/Attachments/attachmentFiles";
 import { ItemCover } from "@/components/Attachments/ItemCover";
+import { projectTintStyle } from "@/components/ProjectView/projectColor.ts";
 import { SelectionDatePicker } from "@/components/Selection/SelectionDatePicker";
 
 export const DropTaskIndicator = ({
@@ -1487,6 +1488,8 @@ export const PreloadedTaskComp = ({
     />
   );
 
+  const isDone = isTask(item) && item.state === "done";
+  const tintStyle = isDone ? undefined : projectTintStyle(project.color);
   const projectNode = (alwaysShowProject ||
     displayedUnderProjectId !== project.id) && (
     <button
@@ -1561,14 +1564,17 @@ export const PreloadedTaskComp = ({
 
               isSelected
                 ? "bg-accent/20"
-                : isFocused
-                  ? isTask(item) && item.state === "done"
-                    ? "bg-done-panel"
-                    : "bg-panel-hover"
-                  : isTask(item) && item.state === "done"
-                    ? "bg-done-panel"
-                    : "bg-panel hover:bg-panel-hover",
+                : isDone
+                  ? "bg-done-panel"
+                  : tintStyle
+                    ? isFocused
+                      ? "bg-project-tint-hover"
+                      : "bg-project-tint hover:bg-project-tint-hover"
+                    : isFocused
+                      ? "bg-panel-hover"
+                      : "bg-panel hover:bg-panel-hover",
             )}
+            style={tintStyle}
           >
             <ItemCover
               attachmentId={item.coverAttachmentId}

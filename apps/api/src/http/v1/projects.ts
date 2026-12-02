@@ -3,7 +3,11 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { authenticateRequest } from "../../services/authentication";
 import { DatabaseAccessDeniedError } from "../../services/databaseAccess";
-import { ConflictError, ResourceNotFoundError } from "../../services/errors";
+import {
+  BadRequestError,
+  ConflictError,
+  ResourceNotFoundError,
+} from "../../services/errors";
 import {
   createSpaceProject,
   deleteSpaceProject,
@@ -314,6 +318,11 @@ function sendProjectError(
   }
   if (error instanceof ConflictError) {
     return reply.code(409).send({ code: "CONFLICT", message: error.message });
+  }
+  if (error instanceof BadRequestError) {
+    return reply
+      .code(400)
+      .send({ code: "BAD_REQUEST", message: error.message });
   }
   request.log.error(error, fallbackMessage);
   return reply.code(500).send({

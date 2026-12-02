@@ -798,6 +798,29 @@
                           },
                           "title": { "type": "string" },
                           "icon": { "type": "string" },
+                          "color": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "red",
+                                  "orange",
+                                  "yellow",
+                                  "green",
+                                  "teal",
+                                  "blue",
+                                  "purple",
+                                  "pink"
+                                ],
+                                "description": "Tints the project's task cards in timeline, calendar, and mindmap views"
+                              },
+                              { "type": "null" }
+                            ]
+                          },
+                          "backgroundAttachmentId": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "Image attachment shown behind the project's board"
+                          },
                           "isInbox": { "type": "boolean" },
                           "createdAt": {
                             "type": "integer",
@@ -810,6 +833,8 @@
                           "id",
                           "title",
                           "icon",
+                          "color",
+                          "backgroundAttachmentId",
                           "isInbox",
                           "createdAt"
                         ],
@@ -974,6 +999,25 @@
                 "properties": {
                   "title": { "type": "string", "minLength": 1 },
                   "icon": { "type": "string" },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "red",
+                          "orange",
+                          "yellow",
+                          "green",
+                          "teal",
+                          "blue",
+                          "purple",
+                          "pink"
+                        ],
+                        "description": "Tints the project's task cards in timeline, calendar, and mindmap views"
+                      },
+                      { "type": "null" }
+                    ]
+                  },
                   "placement": {
                     "oneOf": [
                       {
@@ -1055,6 +1099,29 @@
                         },
                         "title": { "type": "string" },
                         "icon": { "type": "string" },
+                        "color": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "red",
+                                "orange",
+                                "yellow",
+                                "green",
+                                "teal",
+                                "blue",
+                                "purple",
+                                "pink"
+                              ],
+                              "description": "Tints the project's task cards in timeline, calendar, and mindmap views"
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "backgroundAttachmentId": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "Image attachment shown behind the project's board"
+                        },
                         "isInbox": { "type": "boolean" },
                         "createdAt": {
                           "type": "integer",
@@ -1067,6 +1134,8 @@
                         "id",
                         "title",
                         "icon",
+                        "color",
+                        "backgroundAttachmentId",
                         "isInbox",
                         "createdAt"
                       ],
@@ -1257,6 +1326,29 @@
                         },
                         "title": { "type": "string" },
                         "icon": { "type": "string" },
+                        "color": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "red",
+                                "orange",
+                                "yellow",
+                                "green",
+                                "teal",
+                                "blue",
+                                "purple",
+                                "pink"
+                              ],
+                              "description": "Tints the project's task cards in timeline, calendar, and mindmap views"
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "backgroundAttachmentId": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "Image attachment shown behind the project's board"
+                        },
                         "isInbox": { "type": "boolean" },
                         "createdAt": {
                           "type": "integer",
@@ -1269,6 +1361,8 @@
                         "id",
                         "title",
                         "icon",
+                        "color",
+                        "backgroundAttachmentId",
                         "isInbox",
                         "createdAt"
                       ],
@@ -1431,7 +1525,33 @@
                 "type": "object",
                 "properties": {
                   "title": { "type": "string", "minLength": 1 },
-                  "icon": { "type": "string" }
+                  "icon": { "type": "string" },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "red",
+                          "orange",
+                          "yellow",
+                          "green",
+                          "teal",
+                          "blue",
+                          "purple",
+                          "pink"
+                        ],
+                        "description": "Tints the project's task cards in timeline, calendar, and mindmap views"
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "backgroundAttachmentId": {
+                    "description": "An image attachment's ID, or null to remove the background",
+                    "anyOf": [
+                      { "type": "string", "minLength": 1 },
+                      { "type": "null" }
+                    ]
+                  }
                 },
                 "additionalProperties": false
               }
@@ -1472,6 +1592,29 @@
                         },
                         "title": { "type": "string" },
                         "icon": { "type": "string" },
+                        "color": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "red",
+                                "orange",
+                                "yellow",
+                                "green",
+                                "teal",
+                                "blue",
+                                "purple",
+                                "pink"
+                              ],
+                              "description": "Tints the project's task cards in timeline, calendar, and mindmap views"
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "backgroundAttachmentId": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "Image attachment shown behind the project's board"
+                        },
                         "isInbox": { "type": "boolean" },
                         "createdAt": {
                           "type": "integer",
@@ -1484,6 +1627,8 @@
                         "id",
                         "title",
                         "icon",
+                        "color",
+                        "backgroundAttachmentId",
                         "isInbox",
                         "createdAt"
                       ],
@@ -1949,6 +2094,29 @@
                         },
                         "title": { "type": "string" },
                         "icon": { "type": "string" },
+                        "color": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "red",
+                                "orange",
+                                "yellow",
+                                "green",
+                                "teal",
+                                "blue",
+                                "purple",
+                                "pink"
+                              ],
+                              "description": "Tints the project's task cards in timeline, calendar, and mindmap views"
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "backgroundAttachmentId": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "Image attachment shown behind the project's board"
+                        },
                         "isInbox": { "type": "boolean" },
                         "createdAt": {
                           "type": "integer",
@@ -1961,6 +2129,8 @@
                         "id",
                         "title",
                         "icon",
+                        "color",
+                        "backgroundAttachmentId",
                         "isInbox",
                         "createdAt"
                       ],

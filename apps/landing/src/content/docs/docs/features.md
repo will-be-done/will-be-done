@@ -14,6 +14,12 @@ Project sections appear as columns on a project's board. Drag tasks between
 sections to organize them, or move a task to another project through its action
 menu. The inbox is a project for tasks you have not organized yet.
 
+Click the palette button in a project's header to customize it. A task color
+tints the project's tasks and notes everywhere they appear: its board, the
+timeline, Today, Stash, the calendar, and mindmaps. Choose the crossed-out
+swatch to remove it. You can also upload a background image for the project's
+board, or remove it from the same menu.
+
 Spaces separate your projects and schedules. For example, work and personal
 tasks can live in different spaces.
 

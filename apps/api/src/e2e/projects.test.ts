@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  createAttachment,
   createProject,
   deleteProject,
   getProject,
@@ -30,16 +31,23 @@ test("covers every project operation", async () => {
     "createProject",
     createProject(
       space.id,
-      { title: "Project A", icon: "circle", placement: { kind: "last" } },
+      {
+        title: "Project A",
+        icon: "circle",
+        color: "teal",
+        placement: { kind: "last" },
+      },
       options,
     ),
     201,
   );
   const projectA = created.data.project;
+  expect(projectA.color).toBe("teal");
   const projectB = expectResponseStatus(
     await createProject(space.id, { title: "Project B" }, options),
     201,
   ).data.project;
+  expect(projectB.color).toBeNull();
 
   const fetched = await coverOperation(
     "getProject",
@@ -53,7 +61,7 @@ test("covers every project operation", async () => {
     updateProject(
       space.id,
       projectA.id,
-      { title: "Updated project", icon: "star" },
+      { title: "Updated project", icon: "star", color: "pink" },
       options,
     ),
     200,
@@ -61,7 +69,67 @@ test("covers every project operation", async () => {
   expect(updated.data.project).toMatchObject({
     title: "Updated project",
     icon: "star",
+    color: "pink",
   });
+  const uncolored = expectResponseStatus(
+    await updateProject(space.id, projectA.id, { color: null }, options),
+    200,
+  ).data.project;
+  expect(uncolored).toMatchObject({ title: "Updated project", color: null });
+
+  const image = (name: string, mimeType: string) =>
+    createAttachment(
+      space.id,
+      new Blob([new TextEncoder().encode(name)]),
+      { name, mimeType },
+      options,
+    );
+  const background = expectResponseStatus(
+    await image("bg.png", "image/png"),
+    201,
+  ).data.attachment;
+  const text = expectResponseStatus(await image("notes.txt", "text/plain"), 201)
+    .data.attachment;
+  expect(projectA.backgroundAttachmentId).toBeNull();
+  expect(
+    expectResponseStatus(
+      await updateProject(
+        space.id,
+        projectA.id,
+        { backgroundAttachmentId: background.id },
+        options,
+      ),
+      200,
+    ).data.project.backgroundAttachmentId,
+  ).toBe(background.id);
+  expect(
+    expectResponseStatus(
+      await listProjects(space.id, options),
+      200,
+    ).data.projects.find(({ id }) => id === projectA.id)
+      ?.backgroundAttachmentId,
+  ).toBe(background.id);
+  expect(
+    (
+      await updateProject(
+        space.id,
+        projectA.id,
+        { backgroundAttachmentId: text.id },
+        options,
+      )
+    ).status,
+  ).toBe(400);
+  expect(
+    expectResponseStatus(
+      await updateProject(
+        space.id,
+        projectA.id,
+        { backgroundAttachmentId: null },
+        options,
+      ),
+      200,
+    ).data.project.backgroundAttachmentId,
+  ).toBeNull();
 
   await coverOperation(
     "moveProject",

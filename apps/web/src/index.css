@@ -270,6 +270,21 @@
   --sidebar-ring: hsl(217 91% 60%);
 }
 
+/* Project colors tint cards through --project-tint, set per card from
+   projectTintStyle(); inline so the mix resolves on the card, not :root. */
+@theme inline {
+  --color-project-tint: color-mix(
+    in oklab,
+    var(--project-tint) 22%,
+    var(--color-panel)
+  );
+  --color-project-tint-hover: color-mix(
+    in oklab,
+    var(--project-tint) 30%,
+    var(--color-panel)
+  );
+}
+
 @theme inline {
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);

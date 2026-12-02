@@ -1,13 +1,24 @@
-import { asyncDispatch, selectAsync } from "@will-be-done/hyperdb";
+import { asyncDispatch, selectAsync, v } from "@will-be-done/hyperdb";
 import {
   allProjects,
   createProject as createProjectAction,
   deleteProjects,
+  isProjectColor,
+  projectBackgroundAttachmentIds,
   projectById,
+  projectsTable,
+  setProjectBackground,
   updateProject as updateProjectAction,
+  type Project,
+  type ProjectColor,
 } from "@will-be-done/slices/space";
+import { action } from "../builders";
 import { getSpaceDatabase } from "./databaseAccess";
-import { ConflictError, ResourceNotFoundError } from "./errors";
+import {
+  BadRequestError,
+  ConflictError,
+  ResourceNotFoundError,
+} from "./errors";
 import {
   resolveCreatePosition,
   resolveOrderToken,
@@ -18,19 +29,53 @@ export interface PublicProject {
   id: string;
   title: string;
   icon: string;
+  color: ProjectColor | null;
+  backgroundAttachmentId: string | null;
   isInbox: boolean;
   createdAt: number;
 }
 
-function toPublicProject({
-  id,
-  title,
-  icon,
-  isInbox,
-  createdAt,
-}: PublicProject): PublicProject {
-  return { id, title, icon, isInbox, createdAt };
+type SpaceDatabase = Awaited<ReturnType<typeof getSpaceDatabase>>;
+
+async function toPublicProjects(
+  db: SpaceDatabase,
+  projects: Project[],
+): Promise<PublicProject[]> {
+  const backgrounds = await selectAsync(db, {
+    selector: projectBackgroundAttachmentIds,
+    args: { projectIds: projects.map((project) => project.id) },
+  });
+  return projects.map(({ id, title, icon, color, isInbox, createdAt }) => ({
+    id,
+    title,
+    icon,
+    color: isProjectColor(color) ? color : null,
+    backgroundAttachmentId: backgrounds[id] ?? null,
+    isInbox,
+    createdAt,
+  }));
 }
+
+const toPublicProject = async (db: SpaceDatabase, project: Project) =>
+  (await toPublicProjects(db, [project]))[0]!;
+
+const updateApiProject = action({
+  name: "updateApiProject",
+  args: {
+    id: v.string(),
+    project: v.partial(projectsTable.v()),
+    backgroundAttachmentId: v.optional(v.union(v.string(), v.null())),
+  },
+  handler: function* ({ id, project, backgroundAttachmentId }) {
+    yield* updateProjectAction({ id, project });
+    if (backgroundAttachmentId !== undefined) {
+      yield* setProjectBackground({
+        projectId: id,
+        attachmentId: backgroundAttachmentId,
+      });
+    }
+  },
+});
 
 export async function listSpaceProjects({
   spaceId,
@@ -42,7 +87,7 @@ export async function listSpaceProjects({
   const db = await getSpaceDatabase(spaceId, userId);
   const projects = await selectAsync(db, { selector: allProjects, args: {} });
 
-  return projects.map(toPublicProject);
+  return toPublicProjects(db, projects);
 }
 
 export async function getSpaceProject({
@@ -60,7 +105,7 @@ export async function getSpaceProject({
     args: { id: projectId },
   });
   if (!project) throw new ResourceNotFoundError("Project");
-  return toPublicProject(project);
+  return toPublicProject(db, project);
 }
 
 export async function createSpaceProject({
@@ -68,12 +113,14 @@ export async function createSpaceProject({
   userId,
   title,
   icon = "",
+  color,
   placement = { kind: "last" },
 }: {
   spaceId: string;
   userId: string;
   title: string;
   icon?: string;
+  color?: ProjectColor | null;
   placement?: Placement;
 }): Promise<PublicProject> {
   const db = await getSpaceDatabase(spaceId, userId);
@@ -84,11 +131,11 @@ export async function createSpaceProject({
   const project = await asyncDispatch(
     db,
     createProjectAction({
-      project: { title, icon },
+      project: { title, icon, ...(color ? { color } : {}) },
       position: resolveCreatePosition({ entities: projects, placement }),
     }),
   );
-  return toPublicProject(project);
+  return toPublicProject(db, project);
 }
 
 export async function updateSpaceProject({
@@ -100,7 +147,12 @@ export async function updateSpaceProject({
   spaceId: string;
   projectId: string;
   userId: string;
-  updates: { title?: string; icon?: string };
+  updates: {
+    title?: string;
+    icon?: string;
+    color?: ProjectColor | null;
+    backgroundAttachmentId?: string | null;
+  };
 }): Promise<PublicProject> {
   const db = await getSpaceDatabase(spaceId, userId);
   const current = await selectAsync(db, {
@@ -109,23 +161,35 @@ export async function updateSpaceProject({
   });
   if (!current) throw new ResourceNotFoundError("Project");
 
-  await asyncDispatch(
-    db,
-    updateProjectAction({
-      id: projectId,
-      project: {
-        ...(updates.title === undefined ? {} : { title: updates.title }),
-        ...(updates.icon === undefined ? {} : { icon: updates.icon }),
-      },
-    }),
-  );
+  try {
+    await asyncDispatch(
+      db,
+      updateApiProject({
+        id: projectId,
+        project: {
+          ...(updates.title === undefined ? {} : { title: updates.title }),
+          ...(updates.icon === undefined ? {} : { icon: updates.icon }),
+          ...(updates.color === undefined ? {} : { color: updates.color }),
+        },
+        backgroundAttachmentId: updates.backgroundAttachmentId,
+      }),
+    );
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "Background must be an image attachment"
+    ) {
+      throw new BadRequestError(error.message);
+    }
+    throw error;
+  }
 
   const updated = await selectAsync(db, {
     selector: projectById,
     args: { id: projectId },
   });
   if (!updated) throw new ResourceNotFoundError("Project");
-  return toPublicProject(updated);
+  return toPublicProject(db, updated);
 }
 
 export async function moveSpaceProject({
@@ -162,7 +226,7 @@ export async function moveSpaceProject({
     args: { id: projectId },
   });
   if (!updated) throw new ResourceNotFoundError("Project");
-  return toPublicProject(updated);
+  return toPublicProject(db, updated);
 }
 
 export async function deleteSpaceProject({

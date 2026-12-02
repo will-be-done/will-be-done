@@ -1,12 +1,27 @@
 import { cn } from "@/lib/utils.ts";
+import { isProjectColor } from "@will-be-done/slices/space";
+import { projectTintStyle } from "@/components/ProjectView/projectColor.ts";
 import { type CalendarEvent } from "./calendarModel";
 
+// The stripe shows the nature; a project color, when set, takes the fill.
 const natureClass = (event: CalendarEvent) =>
-  event.nature === "red"
-    ? "border-l-rose-400 bg-nature-red"
-    : event.nature === "green"
-      ? "border-l-emerald-400 bg-nature-green"
-      : "border-l-slate-500 bg-panel-tinted";
+  cn(
+    event.nature === "red"
+      ? "border-l-rose-400"
+      : event.nature === "green"
+        ? "border-l-emerald-400"
+        : "border-l-slate-500",
+    isProjectColor(event.projectColor)
+      ? "bg-project-tint"
+      : event.nature === "red"
+        ? "bg-nature-red"
+        : event.nature === "green"
+          ? "bg-nature-green"
+          : "bg-panel-tinted",
+  );
+
+export const cardStyle = (event: CalendarEvent) =>
+  event.isProjected ? undefined : projectTintStyle(event.projectColor);
 
 export const cardClass = (
   event: CalendarEvent,

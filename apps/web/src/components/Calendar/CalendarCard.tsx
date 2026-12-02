@@ -4,7 +4,7 @@ import { formatDuration, formatTaskTime } from "@/lib/taskTime.ts";
 import { useFocusStore } from "@/store/focusSlice.ts";
 import { useItemDetailsOpen } from "@/components/ItemDetails/ItemDetailsStore.ts";
 import { type CalendarEvent, isDraggable } from "./calendarModel";
-import { cardClass } from "./styles";
+import { cardClass, cardStyle } from "./styles";
 import {
   type DragCommit,
   holdTouchScroll,
@@ -43,6 +43,7 @@ export const CalendarCard = ({
         if (canDrag) startCalendarDrag(e, event, "move", onCommit);
       }}
       title={event.title}
+      style={cardStyle(event)}
       className={cn(
         cardClass(event, isFocused, canDrag),
         "w-full min-w-0 shrink-0",

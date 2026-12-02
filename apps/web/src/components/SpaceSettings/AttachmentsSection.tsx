@@ -124,7 +124,9 @@ export function AttachmentsSection() {
                           key={`background:${usage.parentId}`}
                           className="text-content-tinted"
                         >
-                          Background
+                          {usage.title
+                            ? `${usage.title} background`
+                            : "Background"}
                         </span>
                       ) : usage.mindmapId ? (
                         <Link

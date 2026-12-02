@@ -14,12 +14,15 @@ import {
 } from "@will-be-done/slices/common";
 import {
   allAttachments,
+  attachmentBackgroundType,
   attachmentRowStates,
   deleteAttachments,
   itemAttachmentsTable,
   mindmapNodesTable,
   mindmapNodeType,
   mindmapsTable,
+  projectBackgroundParentId,
+  projectsTable,
   unlinkedAttachmentIds,
 } from "@will-be-done/slices/space";
 import { Clock, Effect, Schedule } from "effect";
@@ -115,6 +118,43 @@ export const deleteRemovedTopicLinks = action({
   },
 });
 
+// Deleting a project deletes its background links, but one set meanwhile on
+// another device survives the merge, as with topics above.
+export const deleteRemovedProjectBackgroundLinks = action({
+  name: "deleteRemovedProjectBackgroundLinks",
+  args: {},
+  handler: function* deleteRemovedProjectBackgroundLinks() {
+    const links = yield* selectFrom(
+      itemAttachmentsTable,
+      "byParentOrder",
+    ).where((q) => q.eq("parentType", attachmentBackgroundType));
+    const projectIdOf = new Map(
+      links.flatMap((link) => {
+        const id = link.parentId.slice("project:".length);
+        return link.parentId === projectBackgroundParentId(id)
+          ? [[link.id, id] as const]
+          : [];
+      }),
+    );
+    const projectIds = [...new Set(projectIdOf.values())];
+    if (projectIds.length === 0) return [];
+    const removed = new Set(
+      (yield* selectFrom(changesTable, "byId").where((q) =>
+        projectIds.map((id) =>
+          q.eq("id", changeId(projectsTable.tableName, id)),
+        ),
+      ))
+        .filter(isDeletedChange)
+        .map((change) => change.entityId),
+    );
+    const orphans = links
+      .filter((link) => removed.has(projectIdOf.get(link.id) ?? ""))
+      .map((link) => link.id);
+    if (orphans.length > 0) yield* deleteRows(itemAttachmentsTable, orphans);
+    return orphans;
+  },
+});
+
 const saveSweepMarks = action({
   name: "saveAttachmentSweepMarks",
   args: {
@@ -152,6 +192,9 @@ export const sweepSpaceAttachments = (
     };
 
     yield* Effect.promise(() => asyncDispatch(db, deleteRemovedTopicLinks({})));
+    yield* Effect.promise(() =>
+      asyncDispatch(db, deleteRemovedProjectBackgroundLinks({})),
+    );
     const rows = yield* Effect.promise(() =>
       selectAsync(db, { selector: allAttachments, args: {} }),
     );

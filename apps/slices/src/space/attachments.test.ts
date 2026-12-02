@@ -42,7 +42,9 @@ import {
   createAttachment,
   deleteAttachments,
   itemAttachments,
+  projectBackground,
   removeItemAttachment,
+  setProjectBackground,
   setItemCoverAttachment,
   setAttachmentImageSize,
 } from "./attachments";
@@ -57,6 +59,11 @@ import {
 import { getSpaceBackup, loadSpaceBackup } from "./backup";
 import { insertItemCopies } from "./selection";
 import { deleteItemsByIds } from "./items";
+import {
+  createInboxIfNotExists,
+  createProject,
+  deleteProjects,
+} from "./projects";
 import {
   convertMindmapNodeToNote,
   convertMindmapNodeToTopic,
@@ -1099,6 +1106,95 @@ describe("attachments", () => {
 
     syncDispatch(db, deleteAttachments({ ids: ["f1"] }));
     expect(read(db).links).toEqual([]);
+  });
+
+  test("a project's background is its last background link", () => {
+    const db = createDB();
+    const project = syncDispatch(
+      db,
+      createProject({ project: { title: "P" }, position: "append" }),
+    );
+    const backgroundOf = (target: HyperDB, projectId: string) =>
+      selectSync(target, {
+        selector: projectBackground,
+        args: { projectId },
+      })?.id;
+    addFile(db, "f1");
+    addFile(db, "f2");
+
+    syncDispatch(
+      db,
+      setProjectBackground({ projectId: project.id, attachmentId: "f1" }),
+    );
+    expect(backgroundOf(db, project.id)).toBe("f1");
+    expect(
+      selectSync(db, {
+        selector: attachmentUsages,
+        args: { attachmentIds: ["f1"] },
+      }).f1,
+    ).toEqual([
+      {
+        parentType: attachmentBackgroundType,
+        parentId: `project:${project.id}`,
+        title: "P",
+        trashed: false,
+      },
+    ]);
+    syncDispatch(
+      db,
+      setProjectBackground({ projectId: project.id, attachmentId: "f2" }),
+    );
+    expect(backgroundOf(db, project.id)).toBe("f2");
+    expect(read(db).links.map((link) => link.attachmentId)).toEqual(["f2"]);
+
+    // Deleting the file removes the background with it.
+    syncDispatch(db, deleteAttachments({ ids: ["f2"] }));
+    expect(backgroundOf(db, project.id)).toBeUndefined();
+
+    syncDispatch(
+      db,
+      setProjectBackground({ projectId: project.id, attachmentId: "f1" }),
+    );
+    syncDispatch(
+      db,
+      setProjectBackground({ projectId: project.id, attachmentId: null }),
+    );
+    expect(backgroundOf(db, project.id)).toBeUndefined();
+    expect(read(db).links).toEqual([]);
+
+    syncDispatch(
+      db,
+      setProjectBackground({ projectId: project.id, attachmentId: "f1" }),
+    );
+    syncDispatch(db, deleteProjects({ ids: [project.id] }));
+    expect(read(db).links).toEqual([]);
+  });
+
+  test("backups restore project backgrounds, the inbox's included", () => {
+    const db = createDB();
+    const inbox = syncDispatch(db, createInboxIfNotExists({}));
+    addFile(db, "f1");
+    syncDispatch(
+      db,
+      setProjectBackground({ projectId: inbox.id, attachmentId: "f1" }),
+    );
+    const backup = selectSync(db, { selector: getSpaceBackup, args: {} });
+
+    // Another space derives another inbox ID.
+    const restored = new DB(new BptreeInmemDriver(), {
+      traits: [dbIdTrait("space", "b0000000-0000-4000-8000-000000000002")],
+    });
+    execSync(restored.loadTables(registeredSpaceSyncableTables));
+    syncDispatch(restored, loadSpaceBackup({ backup }));
+    const restoredInbox = syncDispatch(restored, createInboxIfNotExists({}));
+
+    expect(restoredInbox.id).not.toBe(inbox.id);
+    expect(
+      selectSync(restored, {
+        selector: projectBackground,
+        args: { projectId: restoredInbox.id },
+      })?.id,
+    ).toBe("f1");
   });
 
   // Text edits are not undo steps, so undoing file changes would leave

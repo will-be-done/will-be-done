@@ -27,6 +27,12 @@ import { useStashDesktopOffset } from "@/components/Stash/useStashDesktopOffset.
 import { ProjectIcon } from "@/components/ui/emoji";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useUndoToast } from "@/store/undo";
+import { Palette } from "lucide-react";
+import {
+  ProjectAppearance,
+  ProjectBackground,
+} from "@/components/ProjectView/ProjectAppearance.tsx";
+import { projectColorSwatch } from "@/components/ProjectView/projectColor.ts";
 
 const DeleteIcon = () => (
   <svg
@@ -143,7 +149,26 @@ const ProjectDetailContent = ({ projectId }: { projectId: string }) => {
               </h1>
             </button>
 
-            <div className="flex self-center flex-shrink-0">
+            <div className="flex self-center flex-shrink-0 items-center gap-3">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    title="Customize project"
+                    aria-label="Customize project"
+                    className="cursor-pointer text-content-tinted hover:text-content transition-colors flex justify-center items-center"
+                    style={{ color: projectColorSwatch(project.color) }}
+                  >
+                    <Palette className="size-4" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="end"
+                  className="z-50 w-fit bg-task-dropdown p-3 backdrop-blur-none"
+                >
+                  <ProjectAppearance project={project} />
+                </PopoverContent>
+              </Popover>
               <button
                 onClick={handleDeleteClick}
                 type="button"
@@ -186,8 +211,9 @@ export const ProjectDetailView = ({ projectId }: { projectId: string }) => {
   return (
     <div
       data-focus-region-direction="row"
-      className="relative h-full min-w-0 overflow-hidden"
+      className="relative isolate h-full min-w-0 overflow-hidden"
     >
+      <ProjectBackground projectId={realProjectId} />
       <Stash />
       <div
         className="h-full min-w-0"

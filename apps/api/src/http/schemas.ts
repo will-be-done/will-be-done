@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   isValidTaskTemplateRule,
   maxTaskDurationMinutes,
+  projectColors,
   taskTimePattern,
 } from "@will-be-done/slices/space";
 
@@ -66,10 +67,21 @@ export const PlacementSchema = z
   ])
   .describe("Position within an ordered collection");
 
+export const ProjectColorSchema = z
+  .enum(projectColors)
+  .describe(
+    "Tints the project's task cards in timeline, calendar, and mindmap views",
+  );
+
 export const ProjectSchema = z.object({
   id: z.string().describe("Project identifier"),
   title: z.string(),
   icon: z.string(),
+  color: ProjectColorSchema.nullable(),
+  backgroundAttachmentId: z
+    .string()
+    .nullable()
+    .describe("Image attachment shown behind the project's board"),
   isInbox: z.boolean(),
   createdAt: z
     .number()
@@ -97,6 +109,7 @@ export const CreateProjectBodySchema = z
   .object({
     title: z.string().trim().min(1),
     icon: z.string().optional(),
+    color: ProjectColorSchema.nullable().optional(),
     placement: PlacementSchema.optional(),
   })
   .strict();
@@ -109,6 +122,13 @@ export const UpdateProjectBodySchema = z
   .object({
     title: z.string().trim().min(1).optional(),
     icon: z.string().optional(),
+    color: ProjectColorSchema.nullable().optional(),
+    backgroundAttachmentId: z
+      .string()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe("An image attachment's ID, or null to remove the background"),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, {

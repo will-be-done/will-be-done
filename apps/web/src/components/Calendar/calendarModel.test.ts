@@ -28,6 +28,7 @@ const event = (
   date: "2026-10-28",
   title: key,
   nature: undefined,
+  projectColor: null,
   time,
   durationMinutes,
   isDone,

@@ -26,6 +26,7 @@ const toEvent = (taskId: string, task: Task | undefined): CalendarEvent => ({
   date: "",
   title: richTextMarkdownToPlainText(task?.title ?? "", "title"),
   nature: task?.nature,
+  projectColor: null,
   time: null,
   durationMinutes: task?.durationMinutes ?? null,
   isDone: task?.state === "done",
