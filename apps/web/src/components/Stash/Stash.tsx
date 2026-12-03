@@ -64,7 +64,7 @@ const StashColumnView = ({
       panelWidth={200}
       onAddClick={onTaskAdd}
     >
-      <div className={cn("flex flex-col gap-4 w-full py-4 min-h-full")}>
+      <div className="flex flex-col gap-2 w-full pt-0.5 pb-4 min-h-full">
         <button
           type="button"
           onClick={onTaskAdd}
@@ -121,7 +121,13 @@ const StashColumnView = ({
   );
 };
 
-export const Stash = () => {
+// belowViewTabs starts the open panel under the floating view tabs, level
+// with the sidebar, on pages that reach the window's top.
+export const Stash = ({
+  belowViewTabs = false,
+}: {
+  belowViewTabs?: boolean;
+}) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const dispatch = useAsyncDispatch();
@@ -265,7 +271,7 @@ export const Stash = () => {
       onClick={toggle}
       className={cn(
         "relative flex w-full flex-col items-center justify-center px-0 py-3",
-        "cursor-pointer rounded-r-md border-r border-ring/30",
+        "cursor-pointer rounded-r-xl border-r border-ring/30",
         "bg-panel-tinted/80 backdrop-blur-sm transition-colors safari:bg-panel-tinted-opaque safari:backdrop-blur-none",
         "hover:bg-panel-tinted focus:outline-none",
         isTaskOverButton &&
@@ -305,29 +311,29 @@ export const Stash = () => {
       style={{ width: `${rootWidth}px` }}
     >
       <div
-        className={cn(
-          widthTransitionClass,
-          "h-full bg-surface/95 backdrop-blur-sm safari:bg-surface safari:backdrop-blur-none",
-          "overflow-hidden",
-        )}
+        className={cn(widthTransitionClass, "h-full overflow-hidden")}
         style={{ width: `${panelWidth}px` }}
       >
+        {/* Slides out of the left edge, its free corners rounded like the sidebar. */}
         <div
           aria-hidden={!isOpen}
           inert={!isOpen}
           data-testid="stash-panel"
           className={cn(
-            "h-full transition-transform duration-300 ease-out",
+            "h-full py-2 transition-transform duration-300 ease-out",
+            belowViewTabs && "pt-12",
             isOpen ? "translate-x-0" : "-translate-x-6 pointer-events-none",
           )}
           style={{ width: `${width}px` }}
         >
-          <ScrollArea rootClassName="h-full">
-            <StashColumnView
-              onTaskAdd={handleAddTask}
-              itemsForDisplay={itemsForDisplay}
-            />
-          </ScrollArea>
+          <div className="h-full overflow-hidden rounded-r-xl bg-surface/95 ring-1 ring-inset ring-ring backdrop-blur-sm safari:bg-surface safari:backdrop-blur-none">
+            <ScrollArea rootClassName="h-full">
+              <StashColumnView
+                onTaskAdd={handleAddTask}
+                itemsForDisplay={itemsForDisplay}
+              />
+            </ScrollArea>
+          </div>
         </div>
       </div>
 

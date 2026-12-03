@@ -19,7 +19,6 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar.tsx";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { SpaceNavLinks } from "@/components/SpaceNavLinks.tsx";
 import { Route } from "@/routes/spaces.$spaceId.tsx";
 import { format, startOfDay } from "date-fns";
 import { useCurrentDate } from "@/components/DaysBoard/hooks.tsx";
@@ -217,6 +216,7 @@ const InboxNavItem = ({
   );
 };
 
+// Phones only; elsewhere search sits in the floating view tabs.
 const SearchNavItem = () => {
   const closeMobile = useCloseMobileOnNav();
 
@@ -228,7 +228,7 @@ const SearchNavItem = () => {
         closeMobile?.();
         openSearch();
       }}
-      className="mb-1.5 flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12px] text-content-tinted ring-1 ring-ring/40 transition-colors hover:bg-surface hover:text-content hover:ring-ring"
+      className="mb-1.5 flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 sm:hidden desktop-macos:hidden text-[12px] text-content-tinted ring-1 ring-ring/40 transition-colors hover:bg-surface hover:text-content hover:ring-ring"
     >
       <Search className="size-3.5 shrink-0" />
       <span className="flex-1 text-left">Search</span>
@@ -320,16 +320,6 @@ const ViewNavItems = () => {
   );
 };
 
-const NavStrip = () => {
-  const spaceId = Route.useParams().spaceId;
-
-  return (
-    <div className="hidden sm:flex desktop-macos:flex -ml-2 mb-3">
-      <SpaceNavLinks spaceId={spaceId} />
-    </div>
-  );
-};
-
 export const AppSidebar = () => {
   const dispatch = useAsyncDispatch();
   const openProject = useOpenProject();
@@ -361,11 +351,13 @@ export const AppSidebar = () => {
     <Sidebar
       side="left"
       collapsible="offcanvas"
-      className="[&_[data-slot=sidebar-container]]:border-r-0 [&_[data-slot=sidebar-inner]]:bg-surface-elevated [&_[data-slot=sidebar-inner]]:ring-1 [&_[data-slot=sidebar-inner]]:ring-ring"
+      // Starts below the view tabs, which float at the window's corner (see
+      // LayoutWithSidebar).
+      className="top-12 h-auto pb-2 pl-2 group-data-[side=left]:border-r-0 [&_[data-slot=sidebar-inner]]:overflow-hidden [&_[data-slot=sidebar-inner]]:rounded-xl [&_[data-slot=sidebar-inner]]:bg-surface-elevated group-has-[[data-backdrop]]/layout:[&_[data-slot=sidebar-inner]]:bg-panel-tinted [&_[data-slot=sidebar-inner]]:ring-1 [&_[data-slot=sidebar-inner]]:ring-ring"
     >
-      <SidebarRail />
-      <SidebarHeader className="px-2 pt-3 md:pt-0 desktop-macos:pt-0 pb-0 gap-0">
-        <NavStrip />
+      {/* Its hover line stops short of the rounded corners. */}
+      <SidebarRail className="mb-2 after:inset-y-3" />
+      <SidebarHeader className="px-2 pt-2 pb-0 gap-0">
         <SearchNavItem />
         {/* Today + Inbox */}
         <div className="grid grid-cols-2 gap-1.5">
@@ -458,7 +450,7 @@ const GenerateTestDataButton = () => {
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="bg-popover backdrop-blur-xl ring-1 ring-ring border-none gap-5 safari:bg-popover/95 safari:backdrop-blur-none sm:max-w-sm [&>button]:text-content-tinted">
+        <DialogContent className="bg-popover rounded-xl ring-1 ring-dialog-border border-none gap-5 sm:max-w-sm [&>button]:text-content-tinted">
           <DialogHeader>
             <DialogTitle className="text-[15px] font-semibold text-content">
               Generate Test Data

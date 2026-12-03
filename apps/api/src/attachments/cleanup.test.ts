@@ -132,31 +132,37 @@ const addBackgroundLink = action({
   },
 });
 
-// Set on another device while this one deleted the project.
-const addDeletedProjectBackground = action({
-  name: "addDeletedProjectBackgroundAttachmentCleanupTest",
+// Set on another device while this one deleted the project or mindmap.
+const addDeletedOwnerBackgrounds = action({
+  name: "addDeletedOwnerBackgroundsAttachmentCleanupTest",
   args: {},
   handler: function* () {
-    yield* insert(itemAttachmentsTable, [
-      {
+    const owners = [
+      [projectsTable, "project"],
+      [mindmapsTable, "mindmap"],
+    ] as const;
+    yield* insert(
+      itemAttachmentsTable,
+      owners.map(([, kind]) => ({
         ...link("unlisted"),
-        id: "link-gone-project",
+        id: `link-gone-${kind}`,
         parentType: attachmentBackgroundType,
-        parentId: "project:gone",
-      },
-    ]);
-    yield* insert(changesTable, [
-      {
-        id: changeId(projectsTable.tableName, "gone"),
+        parentId: `${kind}:gone`,
+      })),
+    );
+    yield* insert(
+      changesTable,
+      owners.map(([table]) => ({
+        id: changeId(table.tableName, "gone"),
         entityId: "gone",
-        tableName: projectsTable.tableName,
+        tableName: table.tableName,
         createdAt: hlc(now - 1000),
         updatedAt: hlc(now - 500),
         deletedAt: hlc(now - 500),
         clientId: "client",
         changes: {},
-      },
-    ]);
+      })),
+    );
   },
 });
 
@@ -369,11 +375,11 @@ describe("attachment storage cleanup", () => {
     expect(syncDispatch(db, rowIds({}))).toEqual(["live"]);
   });
 
-  test("unlists backgrounds of deleted projects", async () => {
+  test("unlists backgrounds of deleted projects and mindmaps", async () => {
     const { db, sweep } = await setup([]);
     syncDispatch(db, setLink({ attachmentId: "live", linked: false }));
     syncDispatch(db, addBackgroundLink({ attachmentId: "live" }));
-    syncDispatch(db, addDeletedProjectBackground({}));
+    syncDispatch(db, addDeletedOwnerBackgrounds({}));
 
     await sweep(now);
     expect(syncDispatch(db, linkIds({}))).toEqual(["link-live"]);

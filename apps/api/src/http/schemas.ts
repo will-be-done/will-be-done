@@ -2,6 +2,7 @@ import { Readable } from "node:stream";
 import { z } from "zod";
 import {
   isValidTaskTemplateRule,
+  customProjectColorPattern,
   maxTaskDurationMinutes,
   projectColors,
   taskTimePattern,
@@ -68,9 +69,13 @@ export const PlacementSchema = z
   .describe("Position within an ordered collection");
 
 export const ProjectColorSchema = z
-  .enum(projectColors)
+  .union([
+    z.enum(projectColors),
+    // The pattern guarantees the leading "#" the type promises.
+    z.string().regex(customProjectColorPattern) as z.ZodType<`#${string}`>,
+  ])
   .describe(
-    "Tints the project's task cards in timeline, calendar, and mindmap views",
+    "Tints the project's task cards in timeline, calendar, and mindmap views: a preset name or a #rrggbb color",
   );
 
 export const ProjectSchema = z.object({

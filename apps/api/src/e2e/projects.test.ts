@@ -71,6 +71,15 @@ test("covers every project operation", async () => {
     icon: "star",
     color: "pink",
   });
+  const customColored = expectResponseStatus(
+    await updateProject(space.id, projectA.id, { color: "#1a2B3c" }, options),
+    200,
+  ).data.project;
+  expect(customColored.color).toBe("#1a2B3c");
+  expectResponseStatus(
+    await updateProject(space.id, projectA.id, { color: "#12345" }, options),
+    400,
+  );
   const uncolored = expectResponseStatus(
     await updateProject(space.id, projectA.id, { color: null }, options),
     200,

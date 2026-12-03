@@ -27,7 +27,7 @@ function EmojiPicker({
       emojiVersion={EMOJI_VERSION}
       emojibaseUrl={EMOJIBASE_URL}
       className={cn(
-        "bg-popover text-content isolate flex h-full w-fit flex-col overflow-hidden rounded-lg ring-1 ring-ring backdrop-blur-xl",
+        "bg-popover text-content isolate flex h-full w-fit flex-col overflow-hidden rounded-xl ring-1 ring-dialog-border",
         className,
       )}
       data-slot="emoji-picker"

@@ -20,6 +20,7 @@ import {
   itemAttachmentsTable,
   mindmapNodesTable,
   mindmapNodeType,
+  mindmapBackgroundParentId,
   mindmapsTable,
   projectBackgroundParentId,
   projectsTable,
@@ -118,37 +119,41 @@ export const deleteRemovedTopicLinks = action({
   },
 });
 
-// Deleting a project deletes its background links, but one set meanwhile on
-// another device survives the merge, as with topics above.
-export const deleteRemovedProjectBackgroundLinks = action({
-  name: "deleteRemovedProjectBackgroundLinks",
+// Deleting a project or mindmap deletes its background links, but one set
+// meanwhile on another device survives the merge, as with topics above.
+export const deleteRemovedBackgroundLinks = action({
+  name: "deleteRemovedBackgroundLinks",
   args: {},
-  handler: function* deleteRemovedProjectBackgroundLinks() {
+  handler: function* deleteRemovedBackgroundLinks() {
     const links = yield* selectFrom(
       itemAttachmentsTable,
       "byParentOrder",
     ).where((q) => q.eq("parentType", attachmentBackgroundType));
-    const projectIdOf = new Map(
+    const ownerChangeIdOf = new Map(
       links.flatMap((link) => {
-        const id = link.parentId.slice("project:".length);
-        return link.parentId === projectBackgroundParentId(id)
-          ? [[link.id, id] as const]
-          : [];
+        for (const [table, parentIdOf] of [
+          [projectsTable, projectBackgroundParentId],
+          [mindmapsTable, mindmapBackgroundParentId],
+        ] as const) {
+          const id = link.parentId.slice(link.parentId.indexOf(":") + 1);
+          if (link.parentId === parentIdOf(id)) {
+            return [[link.id, changeId(table.tableName, id)] as const];
+          }
+        }
+        return [];
       }),
     );
-    const projectIds = [...new Set(projectIdOf.values())];
-    if (projectIds.length === 0) return [];
+    const changeIds = [...new Set(ownerChangeIdOf.values())];
+    if (changeIds.length === 0) return [];
     const removed = new Set(
       (yield* selectFrom(changesTable, "byId").where((q) =>
-        projectIds.map((id) =>
-          q.eq("id", changeId(projectsTable.tableName, id)),
-        ),
+        changeIds.map((id) => q.eq("id", id)),
       ))
         .filter(isDeletedChange)
-        .map((change) => change.entityId),
+        .map((change) => change.id),
     );
     const orphans = links
-      .filter((link) => removed.has(projectIdOf.get(link.id) ?? ""))
+      .filter((link) => removed.has(ownerChangeIdOf.get(link.id) ?? ""))
       .map((link) => link.id);
     if (orphans.length > 0) yield* deleteRows(itemAttachmentsTable, orphans);
     return orphans;
@@ -193,7 +198,7 @@ export const sweepSpaceAttachments = (
 
     yield* Effect.promise(() => asyncDispatch(db, deleteRemovedTopicLinks({})));
     yield* Effect.promise(() =>
-      asyncDispatch(db, deleteRemovedProjectBackgroundLinks({})),
+      asyncDispatch(db, deleteRemovedBackgroundLinks({})),
     );
     const rows = yield* Effect.promise(() =>
       selectAsync(db, { selector: allAttachments, args: {} }),

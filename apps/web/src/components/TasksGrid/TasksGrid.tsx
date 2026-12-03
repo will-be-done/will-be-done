@@ -23,6 +23,7 @@ import { AnyModelType } from "@will-be-done/slices/space";
 import { PlusIcon } from "@/components/ui/icons.tsx";
 import { buildFocusKey } from "@/store/focusSlice.ts";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { backdropCaptionClass } from "@/components/Background/Background.tsx";
 import { useHorizontalDragAutoScroll } from "./useHorizontalDragAutoScroll.ts";
 
 export const TasksColumnGrid = ({
@@ -200,34 +201,36 @@ export const TasksColumn = ({
           transform: "rotate(180deg)",
         }}
       >
-        <div className="mb-4 flex">
-          {actions}
-          {header != null && onAddClick && (
-            <button
-              className="cursor-pointer text-white mb-2"
-              onClick={onAddClick}
-              type="button"
-              aria-label="Add task"
-            >
-              <PlusIcon className="rotate-180" />
-            </button>
-          )}
+        <div className={cn("flex", header != null && backdropCaptionClass)}>
+          <div className="mb-4 flex in-data-backdrop:mb-1">
+            {actions}
+            {header != null && onAddClick && (
+              <button
+                className="cursor-pointer text-white mb-2 in-data-backdrop:mt-1.5"
+                onClick={onAddClick}
+                type="button"
+                aria-label="Add task"
+              >
+                <PlusIcon className="rotate-180" />
+              </button>
+            )}
+          </div>
+          <button
+            ref={headerRef}
+            type="button"
+            className={cn(
+              "flex gap-3 justify-end flex-shrink-0 p-1 rounded-lg group focus:outline-none transition-all",
+              "group-focus-visible:ring-2 group-focus-visible:ring-accent",
+              {
+                "ring-2 ring-accent":
+                  (isOver && isHidden) || isPlaceholderFocused,
+              },
+            )}
+            onClick={onHideClick}
+          >
+            {header}
+          </button>
         </div>
-        <button
-          ref={headerRef}
-          type="button"
-          className={cn(
-            "flex gap-3 justify-end flex-shrink-0 p-1 rounded-lg group focus:outline-none transition-all",
-            "group-focus-visible:ring-2 group-focus-visible:ring-accent",
-            {
-              "ring-2 ring-accent":
-                (isOver && isHidden) || isPlaceholderFocused,
-            },
-          )}
-          onClick={onHideClick}
-        >
-          {header}
-        </button>
       </div>
       <ScrollArea
         rootClassName={cn("w-full min-w-0 min-h-0 flex-1", {

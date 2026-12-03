@@ -23,10 +23,12 @@ import {
   copyAttachmentsToItemCopies,
   copyItemAttachments,
   coverAttachmentProblem,
+  deleteBackgroundLinks,
   deleteItemAttachmentLinks,
   ensureInlineAttachmentLinks,
   itemAttachmentLinks,
   moveItemAttachments,
+  mindmapBackgroundParentId,
   withAutoCoverAttachment,
 } from "./attachments";
 import { mindmapNodeOrRootById, mindmapRootNode } from "./mindmapTopics";
@@ -628,6 +630,7 @@ export const deleteMindmap = action({
     yield* deleteItemAttachmentLinks(mindmapNodeType, [
       ...new Set([id, ...nodeIds]),
     ]);
+    yield* deleteBackgroundLinks([mindmapBackgroundParentId(id)]);
     yield* deleteRows(mindmapsTable, [id]);
   },
 });

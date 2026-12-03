@@ -1,7 +1,11 @@
 import type { CSSProperties } from "react";
-import { isProjectColor, type ProjectColor } from "@will-be-done/slices/space";
+import {
+  isProjectColor,
+  isProjectColorPreset,
+  type ProjectColorPreset,
+} from "@will-be-done/slices/space";
 
-export const projectColorHex: Record<ProjectColor, string> = {
+export const projectColorHex: Record<ProjectColorPreset, string> = {
   red: "#f87171",
   orange: "#fb923c",
   yellow: "#facc15",
@@ -12,14 +16,19 @@ export const projectColorHex: Record<ProjectColor, string> = {
   pink: "#f472b6",
 };
 
+// The color's hex, preset or custom; undefined when the project has none.
+export const projectColorSwatch = (color: string | null | undefined) =>
+  isProjectColorPreset(color)
+    ? projectColorHex[color]
+    : isProjectColor(color)
+      ? color
+      : undefined;
+
 // Feeds the bg-project-tint utilities; undefined when the project has no
 // color, so callers keep their usual background.
 export const projectTintStyle = (
   color: string | null | undefined,
-): CSSProperties | undefined =>
-  isProjectColor(color)
-    ? ({ "--project-tint": projectColorHex[color] } as CSSProperties)
-    : undefined;
-
-export const projectColorSwatch = (color: string | null | undefined) =>
-  isProjectColor(color) ? projectColorHex[color] : undefined;
+): CSSProperties | undefined => {
+  const hex = projectColorSwatch(color);
+  return hex ? ({ "--project-tint": hex } as CSSProperties) : undefined;
+};

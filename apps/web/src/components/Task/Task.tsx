@@ -122,6 +122,8 @@ import { ItemCover } from "@/components/Attachments/ItemCover";
 import { projectTintStyle } from "@/components/ProjectView/projectColor.ts";
 import { SelectionDatePicker } from "@/components/Selection/SelectionDatePicker";
 
+// Lights the card's own edge rather than the gap, which is too tight for a
+// line between cards.
 export const DropTaskIndicator = ({
   direction,
 }: {
@@ -131,9 +133,8 @@ export const DropTaskIndicator = ({
     <div
       data-drop-indicator={direction}
       className={clsx(
-        "absolute left-0 right-0 bottom-0 w-full bg-accent h-[2px] rounded-full",
-        direction == "top" && "top-[-9px]",
-        direction == "bottom" && "bottom-[-9px]",
+        "pointer-events-none absolute inset-0 z-10 rounded-lg border-accent",
+        direction == "top" ? "border-t-2" : "border-b-2",
       )}
     ></div>
   );
@@ -1770,8 +1771,11 @@ export const PreloadedTaskComp = ({
                   : (isTask(item) || isTaskTemplate(item)) &&
                       item.nature === "green"
                     ? "bg-nature-green text-nature-green-content"
-                    : "bg-panel-tinted text-content-tinted",
+                    : tintStyle
+                      ? "bg-project-tint-footer text-content-tinted"
+                      : "bg-panel-tinted text-content-tinted",
             )}
+            style={tintStyle}
           >
             <div className="truncate" title={section.title}>
               {section.title}

@@ -16,9 +16,14 @@ menu. The inbox is a project for tasks you have not organized yet.
 
 Click the palette button in a project's header to customize it. A task color
 tints the project's tasks and notes everywhere they appear: its board, the
-timeline, Today, Stash, the calendar, and mindmaps. Choose the crossed-out
-swatch to remove it. You can also upload a background image for the project's
-board, or remove it from the same menu.
+timeline, Today, Stash, the calendar, and mindmaps. Pick one of the preset
+swatches, or the rainbow swatch for any color you like, and choose the
+crossed-out swatch to remove it. You can also upload a background image for
+the project, or remove it from the same menu. It shows behind the project's
+board, and behind its tasks in the projects panel under the timeline,
+calendar, and mindmaps. The timeline and each mindmap take their own background
+from the image button in their header. With a background set, the panel
+opacity slider makes the cards and panels over it more or less see-through.
 
 Spaces separate your projects and schedules. For example, work and personal
 tasks can live in different spaces.

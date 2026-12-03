@@ -35,7 +35,7 @@ const RecentMindmapsCard = ({ spaceId }: { spaceId: string }) => {
     <HoverCard.Content
       align="start"
       sideOffset={6}
-      className="bg-popover text-content z-50 w-56 rounded-md p-1 shadow-lg ring-1 ring-ring backdrop-blur-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[side=bottom]:slide-in-from-top-2"
+      className="bg-popover text-content z-50 w-56 rounded-xl p-1.5 shadow-[0_16px_48px_rgba(0,0,0,0.6)] ring-1 ring-dialog-border data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[side=bottom]:slide-in-from-top-2"
     >
       <div className="px-2 py-1.5 text-xs font-medium text-content-tinted">
         Recent maps
@@ -61,9 +61,11 @@ const RecentMindmapsCard = ({ spaceId }: { spaceId: string }) => {
 export const SpaceNavLinks = ({
   spaceId,
   withSearch = false,
+  className,
 }: {
   spaceId: string;
   withSearch?: boolean;
+  className?: string;
 }) => {
   const isProjectsActive = useRouterState({
     select: (s) =>
@@ -89,7 +91,12 @@ export const SpaceNavLinks = ({
   });
 
   return (
-    <div className="flex items-center gap-1 h-8 px-1.5 ring-1 ring-ring rounded-lg desktop-macos:ml-20 desktop-macos:py-2 mt-2 [app-region:no-drag]">
+    <div
+      className={cn(
+        "flex items-center gap-1 h-8 px-1.5 bg-surface-elevated ring-1 ring-ring rounded-lg in-data-backdrop:bg-panel-tinted desktop-macos:ml-20 desktop-macos:py-2 mt-2 [app-region:no-drag]",
+        className,
+      )}
+    >
       <Link
         to="/spaces/$spaceId/dates"
         params={{ spaceId }}

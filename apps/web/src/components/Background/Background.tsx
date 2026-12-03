@@ -1,0 +1,193 @@
+import { useEffect, useRef } from "react";
+import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
+import {
+  setBackground,
+  setBackgroundPanelOpacity,
+} from "@will-be-done/slices/space";
+import { ImageIcon, ImagePlus, Trash2 } from "lucide-react";
+import {
+  addAttachmentFiles,
+  useAttachmentTransfers,
+  useAttachmentUrl,
+} from "@/components/Attachments/attachmentFiles";
+import { AttachmentThumb } from "@/components/Attachments/AttachmentThumb";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover.tsx";
+import { Slider } from "@/components/ui/slider.tsx";
+import { defaultPanelOpacity, type Background } from "./useBackground.ts";
+import { cn } from "@/lib/utils.ts";
+
+const actionClass =
+  "flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs text-content-tinted transition-colors hover:bg-white/10 hover:text-content";
+
+// Upload, replace, or remove the background of the surface named by parentId.
+export const BackgroundPicker = ({
+  parentId,
+  current,
+}: {
+  parentId: string;
+  current: Background | undefined;
+}) => {
+  const dispatch = useAsyncDispatch();
+  const transfers = useAttachmentTransfers();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const upload = async (file: File) => {
+    const [attachment] = await addAttachmentFiles(transfers, [file]);
+    if (!attachment) return;
+    await dispatch(setBackground({ parentId, attachmentId: attachment.id }));
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-xs font-medium text-content-tinted">
+        Background
+      </span>
+      {current && (
+        <AttachmentThumb
+          attachment={current.attachment}
+          className="aspect-[16/9] h-auto w-full rounded-md"
+        />
+      )}
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          className={actionClass}
+          onClick={() => inputRef.current?.click()}
+        >
+          <ImagePlus className="size-3.5" />
+          {current ? "Replace image" : "Upload image"}
+        </button>
+        {current && (
+          <button
+            type="button"
+            className={actionClass}
+            onClick={() =>
+              void dispatch(setBackground({ parentId, attachmentId: null }))
+            }
+          >
+            <Trash2 className="size-3.5" />
+            Remove
+          </button>
+        )}
+      </div>
+      {current && (
+        <div className="flex flex-col gap-1.5 pt-1">
+          <div className="flex items-center justify-between text-xs text-content-tinted">
+            <span>Panel opacity</span>
+            <span className="tabular-nums">
+              {Math.round((current.panelOpacity ?? defaultPanelOpacity) * 100)}%
+            </span>
+          </div>
+          <Slider
+            aria-label="Panel opacity"
+            min={0}
+            max={100}
+            step={5}
+            value={[
+              Math.round((current.panelOpacity ?? defaultPanelOpacity) * 100),
+            ]}
+            onValueChange={([percent]) => {
+              if (percent === undefined) return;
+              void dispatch(
+                setBackgroundPanelOpacity({
+                  parentId,
+                  panelOpacity: percent / 100,
+                }),
+              );
+            }}
+          />
+        </div>
+      )}
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        aria-label="Upload background image"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.currentTarget.files?.[0];
+          e.currentTarget.value = "";
+          if (file) void upload(file);
+        }}
+      />
+    </div>
+  );
+};
+
+export const BackgroundButton = ({
+  parentId,
+  current,
+}: {
+  parentId: string;
+  current: Background | undefined;
+}) => (
+  <Popover>
+    <PopoverTrigger asChild>
+      <button
+        type="button"
+        title="Change background"
+        aria-label="Change background"
+        className="flex size-7 cursor-pointer items-center justify-center rounded-md text-content-tinted transition-colors hover:bg-white/5 hover:text-content"
+      >
+        <ImageIcon className="size-4" />
+      </button>
+    </PopoverTrigger>
+    <PopoverContent align="end" className="z-50 w-[296px] p-3">
+      <BackgroundPicker parentId={parentId} current={current} />
+    </PopoverContent>
+  </Popover>
+);
+
+// Covers its positioned parent, or with coverWindow the whole window (under the
+// floating sidebar too), behind the content, as uploaded; elements on it bring
+// their own dark fills (see data-backdrop). The parent needs `isolate` to keep
+// it above the page.
+export const SurfaceBackground = ({
+  current,
+  coverWindow = false,
+}: {
+  current: Background | undefined;
+  coverWindow?: boolean;
+}) => {
+  const url = useAttachmentUrl(current?.attachment.id);
+  const windowPanelOpacity =
+    coverWindow && url
+      ? (current?.panelOpacity ?? defaultPanelOpacity)
+      : undefined;
+  // The sidebar and view tabs sit outside the surface, so they read the
+  // opacity from the document root.
+  useEffect(() => {
+    if (windowPanelOpacity === undefined) return;
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty("--panel-opacity", String(windowPanelOpacity));
+    return () => {
+      rootStyle.removeProperty("--panel-opacity");
+    };
+  }, [windowPanelOpacity]);
+  if (!url) return null;
+
+  return (
+    <div
+      aria-hidden
+      data-testid="surface-background"
+      className={cn(
+        "pointer-events-none inset-0 -z-10 bg-cover bg-center",
+        coverWindow ? "fixed" : "absolute",
+      )}
+      style={{ backgroundImage: `url("${url}")` }}
+    />
+  );
+};
+
+// Under an ancestor marked data-backdrop, a column caption and its actions sit
+// on a chip of the task cards' color so they stay legible on bright images.
+export const backdropCaptionClass =
+  "rounded-xl in-data-backdrop:bg-panel-tinted in-data-backdrop:p-1 in-data-backdrop:shadow-lg";
+
+// A floating group of controls under data-backdrop, shaped like the tabs pill.
+export const backdropPillClass =
+  "rounded-lg in-data-backdrop:h-8 in-data-backdrop:bg-panel-tinted in-data-backdrop:px-1.5 in-data-backdrop:ring-1 in-data-backdrop:ring-ring";

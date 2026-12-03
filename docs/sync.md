@@ -20,8 +20,8 @@ added the cover attachment field to Tasks, TaskTemplates, and Notes; a v8
 client cannot preserve that field when it writes those rows. Version 10 added
 files, covers, and descriptions on mindmap topics; a v9 client cannot read
 their attachment links or preserve a topic's cover or description. Version 11
-added the Project color; a v10 client cannot preserve it when it writes a
-Project.
+added the Project color and a background's panel opacity; a v10 client cannot
+preserve them when it writes a Project or an attachment link.
 
 ## Required Server-Backup Recovery Guarantee
 

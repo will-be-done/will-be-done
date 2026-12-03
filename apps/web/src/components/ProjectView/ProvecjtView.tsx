@@ -35,6 +35,7 @@ import {
 import {
   createProject,
   deleteProjects,
+  projectBackgroundParentId,
   projectsWithTaskStats,
   type Project,
   updateProject,
@@ -62,8 +63,14 @@ import { useOpenProject } from "@/hooks/useOpenProject.ts";
 import { ProjectIcon } from "@/components/ui/emoji";
 import { useUndoToast } from "@/store/undo";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { SurfaceBackground } from "@/components/Background/Background.tsx";
+import {
+  useBackground,
+  backdropProps,
+} from "@/components/Background/useBackground.ts";
 
-const MIN_PROJECTS_LIST_WIDTH = 160;
+// The list itself needs 160px, inside the floating panel's 8px margins.
+const MIN_PROJECTS_LIST_WIDTH = 176;
 const MAX_PROJECTS_LIST_WIDTH = 520;
 
 type ProjectsListSize = {
@@ -541,6 +548,10 @@ export const ProjectView = ({
     args: { selectedProjectId },
   });
 
+  const background = useBackground(
+    projectBackgroundParentId(project?.id ?? ""),
+  );
+
   const today = useCurrentDate();
   const currentDate = startOfDay(today).getTime();
   const { data: projects = [] } = useAsyncSelector({
@@ -583,19 +594,25 @@ export const ProjectView = ({
 
   return (
     <div className="flex h-full w-full shrink-0">
-      <ScrollArea
-        rootClassName={cn("min-w-0", {
-          "mt-10": marginTop,
-          "-mt-1": !marginTop,
-        })}
-        className={cn({ "pt-1": !marginTop })}
+      <div
+        {...backdropProps(background)}
+        className="relative isolate flex min-w-0 flex-1"
       >
-        <ProjectItemsList project={project} timelineDays={timelineDays} />
-      </ScrollArea>
+        <SurfaceBackground current={background} />
+        <ScrollArea
+          rootClassName={cn("min-w-0", {
+            "mt-10": marginTop,
+            "-mt-1": !marginTop,
+          })}
+          className={cn({ "pt-1": !marginTop })}
+        >
+          <ProjectItemsList project={project} timelineDays={timelineDays} />
+        </ScrollArea>
+      </div>
       <div
         ref={projectsListRef}
         className={cn(
-          "relative ml-auto h-full shrink-0 bg-surface-elevated ring-1 ring-ring",
+          "relative ml-auto h-full shrink-0",
           !isResizingProjectsList &&
             "transition-[width] duration-200 ease-linear",
         )}
@@ -607,7 +624,7 @@ export const ProjectView = ({
         }}
         // The tasks beside it keep some room on narrow screens.
         style={{
-          width: isProjectsListCollapsed ? "2.5rem" : `${projectsListWidth}px`,
+          width: isProjectsListCollapsed ? "3.5rem" : `${projectsListWidth}px`,
           maxWidth: "calc(100% - 3rem)",
         }}
       >
@@ -620,8 +637,9 @@ export const ProjectView = ({
             className="left-0 top-0 "
           />
         )}
-        {/* Clips the list, pinned to the right edge, while the width animates. */}
-        <div className="absolute inset-0 overflow-hidden">
+        {/* A floating panel, rounded like the sidebar; clips the list, pinned
+            to the right edge, while the width animates. */}
+        <div className="absolute inset-2 overflow-hidden rounded-xl bg-surface-elevated ring-1 ring-ring in-data-backdrop:bg-panel-tinted">
           {isProjectsListCollapsed ? (
             <button
               type="button"

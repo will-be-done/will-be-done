@@ -377,7 +377,7 @@ export const DateView = ({ selectedDate }: { selectedDate: Date }) => {
 
   return (
     <div className="relative h-full min-w-0 overflow-hidden">
-      <Stash />
+      <Stash belowViewTabs />
       <ScrollArea
         ref={scrollRef}
         data-scroll-restoration-id={scrollRestorationId}

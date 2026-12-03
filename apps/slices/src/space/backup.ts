@@ -65,7 +65,9 @@ import { uuidv7 } from "uuidv7";
 import {
   attachmentRowProblem,
   imageSizeProblem,
+  mindmapBackgroundParentId,
   projectBackgroundParentId,
+  timelineBackgroundParentId,
 } from "./attachments";
 
 // TODO: use type from  vackupValidator
@@ -198,6 +200,7 @@ interface ItemAttachmentBackup {
   parentType: ItemAttachment["parentType"];
   orderToken: string;
   createdAt: number;
+  panelOpacity?: number;
 }
 
 interface TrashedTaskBackup {
@@ -422,14 +425,14 @@ const backupSchema = v.object({
         id: v.string(),
         attachmentId: v.string(),
         parentId: v.string(),
-        // Only project backgrounds are restored; other background links
-        // are dropped.
+        // Backgrounds of surfaces this version does not know are dropped.
         parentType: v.union(
           attachmentParentType,
           v.literal(attachmentBackgroundType),
         ),
         orderToken: v.string(),
         createdAt: v.number(),
+        panelOpacity: v.optional(v.number()),
       }),
     ),
   ),
@@ -980,12 +983,14 @@ const getNewModels = action({
       ...mindmapNodes.map(({ id }) => `${mindmapNodeType}:${id}`),
       ...trashedParents,
     ]);
-    for (const model of models) {
-      if (model.type === projectType) {
-        parentIds.add(
-          `${attachmentBackgroundType}:${projectBackgroundParentId(model.id)}`,
-        );
-      }
+    for (const parentId of [
+      timelineBackgroundParentId,
+      ...models
+        .filter((model) => model.type === projectType)
+        .map(({ id }) => projectBackgroundParentId(id)),
+      ...mindmaps.map(({ id }) => mindmapBackgroundParentId(id)),
+    ]) {
+      parentIds.add(`${attachmentBackgroundType}:${parentId}`);
     }
     const backupInboxBackground =
       inboxProjectIdInBackup &&

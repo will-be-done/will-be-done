@@ -801,18 +801,26 @@
                           "color": {
                             "anyOf": [
                               {
-                                "type": "string",
-                                "enum": [
-                                  "red",
-                                  "orange",
-                                  "yellow",
-                                  "green",
-                                  "teal",
-                                  "blue",
-                                  "purple",
-                                  "pink"
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "red",
+                                      "orange",
+                                      "yellow",
+                                      "green",
+                                      "teal",
+                                      "blue",
+                                      "purple",
+                                      "pink"
+                                    ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "pattern": "^#[0-9a-fA-F]{6}$"
+                                  }
                                 ],
-                                "description": "Tints the project's task cards in timeline, calendar, and mindmap views"
+                                "description": "Tints the project's task cards in timeline, calendar, and mindmap views: a preset name or a #rrggbb color"
                               },
                               { "type": "null" }
                             ]
@@ -1002,18 +1010,23 @@
                   "color": {
                     "anyOf": [
                       {
-                        "type": "string",
-                        "enum": [
-                          "red",
-                          "orange",
-                          "yellow",
-                          "green",
-                          "teal",
-                          "blue",
-                          "purple",
-                          "pink"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "red",
+                              "orange",
+                              "yellow",
+                              "green",
+                              "teal",
+                              "blue",
+                              "purple",
+                              "pink"
+                            ]
+                          },
+                          { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
                         ],
-                        "description": "Tints the project's task cards in timeline, calendar, and mindmap views"
+                        "description": "Tints the project's task cards in timeline, calendar, and mindmap views: a preset name or a #rrggbb color"
                       },
                       { "type": "null" }
                     ]
@@ -1102,18 +1115,26 @@
                         "color": {
                           "anyOf": [
                             {
-                              "type": "string",
-                              "enum": [
-                                "red",
-                                "orange",
-                                "yellow",
-                                "green",
-                                "teal",
-                                "blue",
-                                "purple",
-                                "pink"
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "red",
+                                    "orange",
+                                    "yellow",
+                                    "green",
+                                    "teal",
+                                    "blue",
+                                    "purple",
+                                    "pink"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^#[0-9a-fA-F]{6}$"
+                                }
                               ],
-                              "description": "Tints the project's task cards in timeline, calendar, and mindmap views"
+                              "description": "Tints the project's task cards in timeline, calendar, and mindmap views: a preset name or a #rrggbb color"
                             },
                             { "type": "null" }
                           ]
@@ -1329,18 +1350,26 @@
                         "color": {
                           "anyOf": [
                             {
-                              "type": "string",
-                              "enum": [
-                                "red",
-                                "orange",
-                                "yellow",
-                                "green",
-                                "teal",
-                                "blue",
-                                "purple",
-                                "pink"
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "red",
+                                    "orange",
+                                    "yellow",
+                                    "green",
+                                    "teal",
+                                    "blue",
+                                    "purple",
+                                    "pink"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^#[0-9a-fA-F]{6}$"
+                                }
                               ],
-                              "description": "Tints the project's task cards in timeline, calendar, and mindmap views"
+                              "description": "Tints the project's task cards in timeline, calendar, and mindmap views: a preset name or a #rrggbb color"
                             },
                             { "type": "null" }
                           ]
@@ -1529,18 +1558,23 @@
                   "color": {
                     "anyOf": [
                       {
-                        "type": "string",
-                        "enum": [
-                          "red",
-                          "orange",
-                          "yellow",
-                          "green",
-                          "teal",
-                          "blue",
-                          "purple",
-                          "pink"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "red",
+                              "orange",
+                              "yellow",
+                              "green",
+                              "teal",
+                              "blue",
+                              "purple",
+                              "pink"
+                            ]
+                          },
+                          { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
                         ],
-                        "description": "Tints the project's task cards in timeline, calendar, and mindmap views"
+                        "description": "Tints the project's task cards in timeline, calendar, and mindmap views: a preset name or a #rrggbb color"
                       },
                       { "type": "null" }
                     ]
@@ -1595,18 +1629,26 @@
                         "color": {
                           "anyOf": [
                             {
-                              "type": "string",
-                              "enum": [
-                                "red",
-                                "orange",
-                                "yellow",
-                                "green",
-                                "teal",
-                                "blue",
-                                "purple",
-                                "pink"
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "red",
+                                    "orange",
+                                    "yellow",
+                                    "green",
+                                    "teal",
+                                    "blue",
+                                    "purple",
+                                    "pink"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^#[0-9a-fA-F]{6}$"
+                                }
                               ],
-                              "description": "Tints the project's task cards in timeline, calendar, and mindmap views"
+                              "description": "Tints the project's task cards in timeline, calendar, and mindmap views: a preset name or a #rrggbb color"
                             },
                             { "type": "null" }
                           ]
@@ -2097,18 +2139,26 @@
                         "color": {
                           "anyOf": [
                             {
-                              "type": "string",
-                              "enum": [
-                                "red",
-                                "orange",
-                                "yellow",
-                                "green",
-                                "teal",
-                                "blue",
-                                "purple",
-                                "pink"
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "red",
+                                    "orange",
+                                    "yellow",
+                                    "green",
+                                    "teal",
+                                    "blue",
+                                    "purple",
+                                    "pink"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^#[0-9a-fA-F]{6}$"
+                                }
                               ],
-                              "description": "Tints the project's task cards in timeline, calendar, and mindmap views"
+                              "description": "Tints the project's task cards in timeline, calendar, and mindmap views: a preset name or a #rrggbb color"
                             },
                             { "type": "null" }
                           ]

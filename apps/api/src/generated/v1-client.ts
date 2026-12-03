@@ -467,27 +467,22 @@ export type UpdateSpace500 = {
   message: string;
 };
 
-export type ListProjects200ProjectsItemColor =
-  | (typeof ListProjects200ProjectsItemColor)[keyof typeof ListProjects200ProjectsItemColor]
-  | null;
-
-export const ListProjects200ProjectsItemColor = {
-  red: "red",
-  orange: "orange",
-  yellow: "yellow",
-  green: "green",
-  teal: "teal",
-  blue: "blue",
-  purple: "purple",
-  pink: "pink",
-} as const;
-
 export type ListProjects200ProjectsItem = {
   /** Project identifier */
   id: string;
   title: string;
   icon: string;
-  color: ListProjects200ProjectsItemColor;
+  color:
+    | "red"
+    | "orange"
+    | "yellow"
+    | "green"
+    | "teal"
+    | "blue"
+    | "purple"
+    | "pink"
+    | string
+    | null;
   /** Image attachment shown behind the project's board */
   backgroundAttachmentId: string | null;
   isInbox: boolean;
@@ -606,21 +601,6 @@ export type ListProjects500 = {
   message: string;
 };
 
-export type CreateProjectBodyColor =
-  | (typeof CreateProjectBodyColor)[keyof typeof CreateProjectBodyColor]
-  | null;
-
-export const CreateProjectBodyColor = {
-  red: "red",
-  orange: "orange",
-  yellow: "yellow",
-  green: "green",
-  teal: "teal",
-  blue: "blue",
-  purple: "purple",
-  pink: "pink",
-} as const;
-
 /**
  * Position within an ordered collection
  */
@@ -652,32 +632,37 @@ export type CreateProjectBody = {
   /** @minLength 1 */
   title: string;
   icon?: string;
-  color?: CreateProjectBodyColor;
+  color?:
+    | "red"
+    | "orange"
+    | "yellow"
+    | "green"
+    | "teal"
+    | "blue"
+    | "purple"
+    | "pink"
+    | string
+    | null;
   /** Position within an ordered collection */
   placement?: CreateProjectBodyPlacement;
 };
-
-export type CreateProject201ProjectColor =
-  | (typeof CreateProject201ProjectColor)[keyof typeof CreateProject201ProjectColor]
-  | null;
-
-export const CreateProject201ProjectColor = {
-  red: "red",
-  orange: "orange",
-  yellow: "yellow",
-  green: "green",
-  teal: "teal",
-  blue: "blue",
-  purple: "purple",
-  pink: "pink",
-} as const;
 
 export type CreateProject201Project = {
   /** Project identifier */
   id: string;
   title: string;
   icon: string;
-  color: CreateProject201ProjectColor;
+  color:
+    | "red"
+    | "orange"
+    | "yellow"
+    | "green"
+    | "teal"
+    | "blue"
+    | "purple"
+    | "pink"
+    | string
+    | null;
   /** Image attachment shown behind the project's board */
   backgroundAttachmentId: string | null;
   isInbox: boolean;
@@ -796,27 +781,22 @@ export type CreateProject500 = {
   message: string;
 };
 
-export type GetProject200ProjectColor =
-  | (typeof GetProject200ProjectColor)[keyof typeof GetProject200ProjectColor]
-  | null;
-
-export const GetProject200ProjectColor = {
-  red: "red",
-  orange: "orange",
-  yellow: "yellow",
-  green: "green",
-  teal: "teal",
-  blue: "blue",
-  purple: "purple",
-  pink: "pink",
-} as const;
-
 export type GetProject200Project = {
   /** Project identifier */
   id: string;
   title: string;
   icon: string;
-  color: GetProject200ProjectColor;
+  color:
+    | "red"
+    | "orange"
+    | "yellow"
+    | "green"
+    | "teal"
+    | "blue"
+    | "purple"
+    | "pink"
+    | string
+    | null;
   /** Image attachment shown behind the project's board */
   backgroundAttachmentId: string | null;
   isInbox: boolean;
@@ -935,51 +915,41 @@ export type GetProject500 = {
   message: string;
 };
 
-export type UpdateProjectBodyColor =
-  | (typeof UpdateProjectBodyColor)[keyof typeof UpdateProjectBodyColor]
-  | null;
-
-export const UpdateProjectBodyColor = {
-  red: "red",
-  orange: "orange",
-  yellow: "yellow",
-  green: "green",
-  teal: "teal",
-  blue: "blue",
-  purple: "purple",
-  pink: "pink",
-} as const;
-
 export type UpdateProjectBody = {
   /** @minLength 1 */
   title?: string;
   icon?: string;
-  color?: UpdateProjectBodyColor;
+  color?:
+    | "red"
+    | "orange"
+    | "yellow"
+    | "green"
+    | "teal"
+    | "blue"
+    | "purple"
+    | "pink"
+    | string
+    | null;
   /** An image attachment's ID, or null to remove the background */
   backgroundAttachmentId?: string | null;
 };
-
-export type UpdateProject200ProjectColor =
-  | (typeof UpdateProject200ProjectColor)[keyof typeof UpdateProject200ProjectColor]
-  | null;
-
-export const UpdateProject200ProjectColor = {
-  red: "red",
-  orange: "orange",
-  yellow: "yellow",
-  green: "green",
-  teal: "teal",
-  blue: "blue",
-  purple: "purple",
-  pink: "pink",
-} as const;
 
 export type UpdateProject200Project = {
   /** Project identifier */
   id: string;
   title: string;
   icon: string;
-  color: UpdateProject200ProjectColor;
+  color:
+    | "red"
+    | "orange"
+    | "yellow"
+    | "green"
+    | "teal"
+    | "blue"
+    | "purple"
+    | "pink"
+    | string
+    | null;
   /** Image attachment shown behind the project's board */
   backgroundAttachmentId: string | null;
   isInbox: boolean;
@@ -1270,27 +1240,22 @@ export type MoveProjectBody = {
   placement: MoveProjectBodyPlacement;
 };
 
-export type MoveProject200ProjectColor =
-  | (typeof MoveProject200ProjectColor)[keyof typeof MoveProject200ProjectColor]
-  | null;
-
-export const MoveProject200ProjectColor = {
-  red: "red",
-  orange: "orange",
-  yellow: "yellow",
-  green: "green",
-  teal: "teal",
-  blue: "blue",
-  purple: "purple",
-  pink: "pink",
-} as const;
-
 export type MoveProject200Project = {
   /** Project identifier */
   id: string;
   title: string;
   icon: string;
-  color: MoveProject200ProjectColor;
+  color:
+    | "red"
+    | "orange"
+    | "yellow"
+    | "green"
+    | "teal"
+    | "blue"
+    | "purple"
+    | "pink"
+    | string
+    | null;
   /** Image attachment shown behind the project's board */
   backgroundAttachmentId: string | null;
   isInbox: boolean;

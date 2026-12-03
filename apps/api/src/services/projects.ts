@@ -5,9 +5,10 @@ import {
   deleteProjects,
   isProjectColor,
   projectBackgroundAttachmentIds,
+  projectBackgroundParentId,
   projectById,
   projectsTable,
-  setProjectBackground,
+  setBackground,
   updateProject as updateProjectAction,
   type Project,
   type ProjectColor,
@@ -69,8 +70,8 @@ const updateApiProject = action({
   handler: function* ({ id, project, backgroundAttachmentId }) {
     yield* updateProjectAction({ id, project });
     if (backgroundAttachmentId !== undefined) {
-      yield* setProjectBackground({
-        projectId: id,
+      yield* setBackground({
+        parentId: projectBackgroundParentId(id),
         attachmentId: backgroundAttachmentId,
       });
     }
