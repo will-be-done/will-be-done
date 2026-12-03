@@ -57,6 +57,7 @@ import {
   listMyInvites,
   previewInvite,
   removeMember,
+  renameSpace,
   transferOwnership,
 } from "./service";
 import { sharingTables } from "./tables";
@@ -200,6 +201,15 @@ describe("space sharing", () => {
       email: "bob@example.com",
       role: "viewer",
     });
+    // Managers can copy the link again from the pending list.
+    expect(
+      (await listMembers(mainDB, { spaceId, userId: owner })).invites,
+    ).toMatchObject([{ email: "bob@example.com", token }]);
+    // The link only works for the address it was sent to.
+    const carol = signUp("carol@example.com");
+    await expect(
+      acceptInvite(mainDB, undefined, { userId: carol, token }),
+    ).rejects.toThrow("sent to bob@example.com");
 
     await acceptInvite(mainDB, undefined, { userId: bob, token });
     expect(spaceIn(bob, spaceId)).toMatchObject({
@@ -320,6 +330,24 @@ describe("space sharing", () => {
       removeMember(mainDB, { spaceId, actorId: bob, userId: owner }),
     ).rejects.toBeInstanceOf(SharingForbiddenError);
     await expect(inviteCarol(bob)).rejects.toThrow("already a member");
+  });
+
+  test("a rename reaches every member's list; only owners and admins rename", async () => {
+    await acceptInvite(mainDB, undefined, {
+      userId: bob,
+      token: (await invite("editor")).token,
+    });
+    await expect(
+      renameSpace(mainDB, { spaceId, userId: bob, name: "Bob's" }),
+    ).rejects.toBeInstanceOf(SharingForbiddenError);
+    expect(spaceIn(owner, spaceId)?.name).toBe("Home");
+
+    await renameSpace(mainDB, { spaceId, userId: owner, name: "Family" });
+    expect(spaceIn(owner, spaceId)?.name).toBe("Family");
+    expect(spaceIn(bob, spaceId)).toMatchObject({
+      name: "Family",
+      role: "editor",
+    });
   });
 
   test("removing or leaving takes the space out of the member's list", async () => {

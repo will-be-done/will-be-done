@@ -22,8 +22,8 @@ files, covers, and descriptions on mindmap topics; a v9 client cannot read
 their attachment links or preserve a topic's cover or description. Version
 11 added the `createdBy` and `createdByAgent` fields to Tasks, TaskTemplates,
 Notes, Projects, ProjectSections, ChecklistItems, mindmaps, mindmap nodes, and
-attachments; a v10 client cannot preserve those fields when it writes those
-rows.
+attachments, which a v10 client cannot preserve when it writes those rows, and
+the server-owned `member_profiles` table.
 
 ## Required Server-Backup Recovery Guarantee
 
@@ -443,9 +443,10 @@ must never expose a partially applied logical sync response.
   user-deletable, and replacement imports preserve existing DailyLists while
   upserting the canonical lists contained in the backup. Backup omission must
   never create a DailyList tombstone.
-- Server-owned tables (`external_calendars`, `external_events`) have the
-  server's calendar fetcher as their only writer; clients have no action that
-  writes them. The server still merges uploaded rows for them, because server
+- Server-owned tables have a server writer and no client action that writes
+  them: the calendar fetcher for `external_calendars` and `external_events`,
+  and sync session creation and v1 requests for `member_profiles`, which
+  record the caller's current email. The server still merges uploaded rows for them, because server
   backup recovery resends canonical rows clients received, and the next fetch
   corrects anything stale. Backup load and export skip them, so a restore
   cannot tombstone every event. The fetcher writes only rows whose content

@@ -5,14 +5,13 @@ import {
   getSpaceById,
   listSpaces,
   spaceRoleOf,
-  updateSpace,
   type Space,
   type SpaceRole,
 } from "@will-be-done/slices/user";
 import { userDBConfig } from "../db/configs";
 import { getHyperDB, getMainHyperDB } from "../db/db";
 import { deleteDb } from "../slices/dbSlice";
-import { deleteOrLeaveSpace } from "../sharing/service";
+import { deleteOrLeaveSpace, renameSpace } from "../sharing/service";
 import { getSpaceDatabase } from "./databaseAccess";
 
 export interface PublicSpace {
@@ -121,14 +120,17 @@ export async function updateUserSpace({
   userId,
   spaceId,
   name,
+  mainDB,
 }: {
   userId: string;
   spaceId: string;
   name: string;
+  mainDB?: DB;
 }): Promise<PublicSpace | null> {
-  const space = await asyncDispatch(
-    await getUserDatabase(userId),
-    updateSpace({ id: spaceId, name }),
-  );
+  const space = await renameSpace(mainDB ?? (await getMainHyperDB()), {
+    spaceId,
+    userId,
+    name,
+  });
   return space ? toPublicSpace(space) : null;
 }

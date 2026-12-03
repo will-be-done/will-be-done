@@ -5,7 +5,9 @@ import { Effect } from "effect";
 import {
   deleteSpace as deleteSpaceFromList,
   getSpacesByIds,
+  canManage,
   putSharedSpace,
+  updateSpace,
 } from "@will-be-done/slices/user";
 import { userDBConfig } from "../db/configs";
 import { getHyperDB } from "../db/db";
@@ -23,12 +25,12 @@ import { getSpaceRole } from "../services/databaseAccess";
 import {
   acceptInvite as acceptInviteAction,
   assertCanRemoveMember,
-  canManage,
   consumeInvite,
   createInvite,
   declineInvite as declineInviteAction,
   deleteSpaceSharing,
   getInviteByTokenHash,
+  InviteNotFoundError,
   getSpaceOwners,
   getUsersByIds,
   listInvitesForEmail,
@@ -124,6 +126,7 @@ export async function listMembers(
       email: invite.email,
       role: invite.role,
       expiresAt: invite.expiresAt,
+      token: invite.token ?? null,
     })),
   };
 }
@@ -159,6 +162,7 @@ export async function inviteMember(
       actorId,
       email: to,
       role,
+      token,
       tokenHash: hashEmailToken(token),
       now: Date.now(),
       ...(emailPayload ? { emailPayload } : {}),
@@ -242,9 +246,12 @@ export async function acceptInvite(
     inviteId,
   }: { userId: string; token?: string; inviteId?: string },
 ) {
+  // Opening an emailed link shows access to the inbox, so it needs no
+  // verified address; the in-app list does.
   const email = token
-    ? undefined
+    ? normalizeEmail((await requireUser(mainDB, userId)).email)
     : await verifiedEmail(mainDB, accountEmail, userId);
+  if (!email) throw new InviteNotFoundError();
   const {
     inviteId: acceptedId,
     spaceId,
@@ -253,10 +260,10 @@ export async function acceptInvite(
     mainDB,
     acceptInviteAction({
       userId,
+      email,
       now: Date.now(),
       ...(token ? { tokenHash: hashEmailToken(token) } : {}),
       ...(inviteId ? { inviteId } : {}),
-      ...(email ? { email } : {}),
     }),
   );
   const name = await putSpaceInList(mainDB, userId, spaceId, role);
@@ -290,6 +297,34 @@ export async function transferOwnership(
   await asyncDispatch(mainDB, transferOwnershipAction(args));
   await putSpaceInList(mainDB, args.userId, args.spaceId, "owner");
   await putSpaceInList(mainDB, args.actorId, args.spaceId, "admin");
+}
+
+// Each member lists the space under its own row, so a rename is copied to
+// all of them.
+export async function renameSpace(
+  mainDB: DB,
+  { spaceId, userId, name }: { spaceId: string; userId: string; name: string },
+) {
+  const role = await getSpaceRole(spaceId, userId, mainDB);
+  if (!canManage(role))
+    throw new SharingForbiddenError(
+      "Only owners and admins can rename a space",
+    );
+  const members = await selectAsync(mainDB, {
+    selector: listSpaceMembers,
+    args: { spaceId },
+  });
+  for (const member of members) {
+    if (member.userId !== userId)
+      await asyncDispatch(
+        await userDb(member.userId),
+        updateSpace({ id: spaceId, name }),
+      );
+  }
+  return asyncDispatch(
+    await userDb(userId),
+    updateSpace({ id: spaceId, name }),
+  );
 }
 
 // Their calendars mirror personal events into the space, so they go too.

@@ -12,6 +12,7 @@ import { getUserByNormalizedEmail } from "../slices/authSlice";
 import { usersTable, type User } from "../slices/tables";
 import { enqueueEmail } from "../email/actions";
 import type { EmailPayload } from "../email/templates";
+import { canManage } from "@will-be-done/slices/user";
 import { BadRequestError, ConflictError } from "../services/errors";
 import {
   spaceInvitesTable,
@@ -38,10 +39,6 @@ export class InviteNotFoundError extends Error {
     this.name = "InviteNotFoundError";
   }
 }
-
-export const canWrite = (role: SpaceRole) => role !== "viewer";
-export const canManage = (role: SpaceRole) =>
-  role === "owner" || role === "admin";
 
 const memberId = (spaceId: string, userId: string) => `${spaceId}:${userId}`;
 
@@ -181,6 +178,7 @@ export const createInvite = action({
     actorId: v.string(),
     email: v.string(),
     role: inviteRole,
+    token: v.string(),
     tokenHash: v.string(),
     id: v.string(),
     now: v.number(),
@@ -191,6 +189,7 @@ export const createInvite = action({
     actorId,
     email,
     role,
+    token,
     tokenHash,
     id,
     now,
@@ -216,6 +215,7 @@ export const createInvite = action({
       spaceId,
       email,
       role,
+      token,
       tokenHash,
       invitedBy: actorId,
       createdAt: now,
@@ -242,18 +242,18 @@ export const revokeInvite = action({
   },
 });
 
-// `inviteId` accepts from the in-app list, which is offered only to the
-// invited address; `tokenHash` accepts from a link, whoever opens it.
+// `inviteId` accepts from the in-app list, `tokenHash` from a link. Either way
+// only the invited address can join.
 export const acceptInvite = action({
   name: "acceptSpaceInvite",
   args: {
     userId: v.string(),
+    email: v.string(),
     now: v.number(),
     tokenHash: v.optional(v.string()),
     inviteId: v.optional(v.string()),
-    email: v.optional(v.string()),
   },
-  handler: function* ({ userId, now, tokenHash, inviteId, email }) {
+  handler: function* ({ userId, email, now, tokenHash, inviteId }) {
     const invite = tokenHash
       ? yield* getInviteByTokenHash({ tokenHash, now })
       : ((yield* selectFrom(spaceInvitesTable, "byId")
@@ -266,6 +266,11 @@ export const acceptInvite = action({
       (invite.acceptedBy && invite.acceptedBy !== userId)
     )
       throw new InviteNotFoundError();
+    // The link holder already knows the address, so naming it leaks nothing.
+    if (invite.email !== email)
+      throw new SharingForbiddenError(
+        `This invite was sent to ${invite.email}. Sign in with that address to join.`,
+      );
 
     const joined = { inviteId: invite.id, spaceId: invite.spaceId };
     yield* upsert(spaceInvitesTable, [{ ...invite, acceptedBy: userId }]);

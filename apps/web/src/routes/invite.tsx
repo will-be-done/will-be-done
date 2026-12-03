@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { StandalonePage } from "@/components/Layout/StandalonePage";
@@ -27,6 +27,7 @@ function InvitePage() {
   const trpc = useTRPC();
   const navigate = useNavigate();
   const token = getPendingInviteToken();
+  useSyncExternalStore(authUtils.subscribe, authUtils.getSnapshot);
   const signedIn = authUtils.isAuthenticated() && !!authUtils.getUserId();
 
   const preview = useQuery(
@@ -36,6 +37,13 @@ function InvitePage() {
     ),
   );
   const invalid = !token || (preview.isSuccess && preview.data === null);
+  const account = useQuery(
+    trpc.getAccount.queryOptions(undefined, { enabled: signedIn }),
+  );
+  const wrongAccount =
+    !!preview.data &&
+    !!account.data &&
+    account.data.email.trim().toLowerCase() !== preview.data.email;
 
   // Otherwise every visit to the spaces list would come back here.
   useEffect(() => {
@@ -108,7 +116,23 @@ function InvitePage() {
               </span>
               : {roleDescriptions[invite.role].toLowerCase()}.
             </p>
-            {signedIn ? (
+            {signedIn && wrongAccount ? (
+              <div className="space-y-2">
+                <p role="alert">
+                  The invite was sent to {invite.email}, but you're signed in as{" "}
+                  {account.data?.email}. Sign in with {invite.email} to join.
+                </p>
+                <button
+                  className={primaryButton}
+                  onClick={() => authUtils.signOut()}
+                >
+                  Sign out
+                </button>
+                <button className={secondaryButton} onClick={decline}>
+                  Not now
+                </button>
+              </div>
+            ) : signedIn ? (
               <div className="space-y-2">
                 <button
                   className={primaryButton}
@@ -125,8 +149,7 @@ function InvitePage() {
             ) : (
               <div className="space-y-2">
                 <p className="text-slate-400">
-                  Sign in or create an account to join. The invite was sent to{" "}
-                  {invite.email}, but you can join with any account.
+                  Sign in or create an account with {invite.email} to join.
                 </p>
                 <Link className={primaryButton} to="/signup">
                   Create an account

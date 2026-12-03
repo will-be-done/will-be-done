@@ -8,6 +8,7 @@ import {
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { authUtils } from "@/lib/auth";
+import { getPendingInviteToken } from "@/lib/pendingInvite";
 import { useTRPC } from "@/lib/trpc";
 import { Turnstile } from "@marsidev/react-turnstile";
 import { BackgroundOrbs } from "@/components/Layout/BackgroundOrbs.tsx";
@@ -91,6 +92,15 @@ function SignupPage() {
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
 
   const captchaConfigQuery = useQuery(trpc.getCaptchaConfig.queryOptions());
+  // An invite only works for the address it was sent to.
+  const inviteToken = getPendingInviteToken();
+  const invite = useQuery(
+    trpc.sharing.previewInvite.queryOptions(
+      { token: inviteToken ?? "" },
+      { enabled: !!inviteToken, retry: false },
+    ),
+  );
+  const invitedEmail = invite.data?.email;
 
   const captchaEnabled = captchaConfigQuery.data?.enabled ?? false;
   const captchaSiteKey = captchaConfigQuery.data?.siteKey;
@@ -138,7 +148,7 @@ function SignupPage() {
     });
 
     registerMutation.mutate({
-      email,
+      email: invitedEmail ?? email,
       password,
       ...(captchaToken ? { captchaToken } : {}),
     });
@@ -192,11 +202,17 @@ function SignupPage() {
                   type="email"
                   autoComplete="email"
                   required
-                  value={email}
+                  readOnly={!!invitedEmail}
+                  value={invitedEmail ?? email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="block w-full rounded-md bg-white/[0.05] px-4 py-3 text-[14px] text-white placeholder-slate-500 ring-1 ring-white/[0.08] transition-all focus:bg-white/[0.07] focus:outline-none focus:ring-blue-500/50"
+                  className="block w-full rounded-md bg-white/[0.05] px-4 py-3 text-[14px] text-white placeholder-slate-500 ring-1 ring-white/[0.08] transition-all read-only:cursor-default read-only:text-slate-400 focus:bg-white/[0.07] focus:outline-none focus:ring-blue-500/50"
                   placeholder="you@example.com"
                 />
+                {invitedEmail && (
+                  <p className="mt-2 text-[12px] text-slate-500">
+                    You were invited at this address.
+                  </p>
+                )}
               </div>
 
               <div>

@@ -509,6 +509,21 @@ registerSpaceSyncableTable(externalEventsTable, externalEventType, {
 });
 export type ExternalEvent = ExtractSchema<typeof externalEventsTable>;
 
+// The email of each user who has synced or used the API in the space, so
+// clients can name creators offline. The server writes a row from its account
+// table; members never write it.
+export const memberProfileType = "memberProfile";
+export const memberProfilesTable = defineTable("member_profiles", {
+  type: v.literal(memberProfileType),
+  // The user's ID.
+  id: v.string(),
+  email: v.string(),
+}).index("byIds", ["id"]);
+registerSpaceSyncableTable(memberProfilesTable, memberProfileType, {
+  serverOwned: true,
+});
+export type MemberProfile = ExtractSchema<typeof memberProfilesTable>;
+
 export const taskTrashSnapshot = v.object({
   task: tasksTable.v(),
   checklistItems: v.array(checklistItemsTable.v()),
@@ -595,6 +610,7 @@ export type AnyTable =
   | typeof trashedTasksTable
   | typeof externalCalendarsTable
   | typeof externalEventsTable
+  | typeof memberProfilesTable
   | typeof mindmapsTable
   | typeof mindmapNodesTable
   | typeof attachmentsTable

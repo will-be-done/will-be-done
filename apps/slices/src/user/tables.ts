@@ -26,3 +26,6 @@ export type Space = ExtractSchema<typeof spacesTable>;
 export type SpaceRole = NonNullable<Space["role"]>;
 export const spaceRoleOf = (space: Pick<Space, "role">): SpaceRole =>
   space.role ?? "owner";
+export const canWrite = (role: SpaceRole) => role !== "viewer";
+export const canManage = (role: SpaceRole) =>
+  role === "owner" || role === "admin";

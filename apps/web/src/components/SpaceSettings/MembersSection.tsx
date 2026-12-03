@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, Copy, LoaderCircle } from "lucide-react";
-import type { SpaceRole } from "@will-be-done/slices/user";
+import { canManage, type SpaceRole } from "@will-be-done/slices/user";
 import { authUtils } from "@/lib/auth";
 import { hideSpace, roleDescriptions, roleLabels } from "@/lib/spaceSharing";
 import { useTRPC } from "@/lib/trpc";
@@ -43,6 +43,36 @@ function RoleSelect({
   );
 }
 
+const inviteLink = (token: string) =>
+  `${window.location.origin}/invite#token=${token}`;
+
+function InviteLink({ token }: { token: string }) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const link = inviteLink(token);
+
+  return (
+    <div className="flex items-stretch gap-2">
+      <code className="flex min-w-0 flex-1 items-center rounded-lg bg-black/20 px-3 text-[12px] text-content-tinted/80 ring-1 ring-white/[0.06]">
+        <span className="translate-y-px truncate">{link}</span>
+      </code>
+      <button
+        type="button"
+        className={`${settingsButtonClass} w-24`}
+        onClick={() =>
+          void navigator.clipboard.writeText(link).then(() => setCopied(token))
+        }
+      >
+        {copied === token ? (
+          <Check className="h-3.5 w-3.5" />
+        ) : (
+          <Copy className="h-3.5 w-3.5" />
+        )}
+        {copied === token ? "Copied" : "Copy"}
+      </button>
+    </div>
+  );
+}
+
 function InviteForm({
   spaceId,
   onInvited,
@@ -53,25 +83,14 @@ function InviteForm({
   const trpc = useTRPC();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<InviteRole>("editor");
-  const [copied, setCopied] = useState(false);
   const invite = useMutation(
     trpc.sharing.invite.mutationOptions({
       onSuccess: () => {
         setEmail("");
-        setCopied(false);
         onInvited();
       },
     }),
   );
-  const link =
-    invite.data &&
-    `${window.location.origin}/invite#token=${invite.data.token}`;
-
-  const copy = async () => {
-    if (!link) return;
-    await navigator.clipboard.writeText(link);
-    setCopied(true);
-  };
 
   return (
     <div className="flex flex-col gap-3 px-5 py-4">
@@ -111,30 +130,14 @@ function InviteForm({
           {invite.error.message}
         </p>
       )}
-      {link && (
+      {invite.data && (
         <div className="flex flex-col gap-2 rounded-lg bg-white/[0.03] p-3 ring-1 ring-white/[0.06]">
           <p className="text-[13px] text-content-tinted/70">
-            {invite.data?.emailSent
+            {invite.data.emailSent
               ? "Invite sent. You can also share this link:"
               : "Send this link to them. It works once and expires in 7 days:"}
           </p>
-          <div className="flex items-center gap-2">
-            <code className="min-w-0 flex-1 truncate text-[12px] text-content-tinted/80">
-              {link}
-            </code>
-            <button
-              type="button"
-              className={settingsButtonClass}
-              onClick={() => void copy()}
-            >
-              {copied ? (
-                <Check className="h-3.5 w-3.5" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" />
-              )}
-              {copied ? "Copied" : "Copy"}
-            </button>
-          </div>
+          <InviteLink token={invite.data.token} />
         </div>
       )}
     </div>
@@ -187,7 +190,7 @@ export function MembersSection() {
   }
 
   const { role: myRole, invites } = members.data;
-  const manager = myRole === "owner" || myRole === "admin";
+  const manager = canManage(myRole);
 
   return (
     <div className="flex flex-col gap-8">
@@ -287,19 +290,29 @@ export function MembersSection() {
       {manager && invites.length > 0 && (
         <SettingsGroup title="Pending invites">
           {invites.map((invite) => (
-            <SettingsRow
-              key={invite.id}
-              title={invite.email}
-              description={`${roleLabels[invite.role]} · expires ${new Date(invite.expiresAt).toLocaleDateString()}`}
-            >
-              <button
-                className={settingsButtonClass}
-                disabled={revoke.isPending}
-                onClick={() => revoke.mutate({ spaceId, inviteId: invite.id })}
-              >
-                Revoke
-              </button>
-            </SettingsRow>
+            <div key={invite.id} className="flex flex-col gap-3 px-5 py-4">
+              <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <h3 className="truncate text-[14px] font-medium text-content">
+                    {invite.email}
+                  </h3>
+                  <p className="mt-1 text-[13px] text-content-tinted/60">
+                    {roleLabels[invite.role]} · expires{" "}
+                    {new Date(invite.expiresAt).toLocaleDateString()}
+                  </p>
+                </div>
+                <button
+                  className={settingsButtonClass}
+                  disabled={revoke.isPending}
+                  onClick={() =>
+                    revoke.mutate({ spaceId, inviteId: invite.id })
+                  }
+                >
+                  Revoke
+                </button>
+              </div>
+              {invite.token && <InviteLink token={invite.token} />}
+            </div>
           ))}
         </SettingsGroup>
       )}

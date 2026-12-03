@@ -28,6 +28,7 @@ export * from "./checklistItems";
 export * from "./trash";
 export * from "./attachments";
 export * from "./externalEvents";
+export * from "./memberProfiles";
 export * from "./mindmaps";
 export * from "./mindmapTopics";
 export * from "./search";

@@ -25,6 +25,7 @@ import {
   listMyInvites,
   previewInvite,
   removeMember,
+  renameSpace,
   revokeInvite,
   transferOwnership,
 } from "./service";
@@ -130,6 +131,17 @@ export function sharingRouter(
             spaceId: input.spaceId,
             actorId: ctx.user.id,
             userId: input.userId,
+          }),
+        ),
+      ),
+    rename: protectedProcedure
+      .input(spaceInput.extend({ name: z.string().trim().min(1) }))
+      .mutation(({ ctx, input }) =>
+        mapErrors(() =>
+          renameSpace(mainDB, {
+            spaceId: input.spaceId,
+            userId: ctx.user.id,
+            name: input.name,
           }),
         ),
       ),

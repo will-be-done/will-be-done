@@ -87,8 +87,8 @@ export const updateSpace = action({
   },
 });
 
-// The server adds a shared space to a member's list, or updates their role,
-// without touching a name they gave it.
+// The server adds a shared space to a member's list, or updates their role
+// and keeps the name already there.
 export const putSharedSpace = action({
   name: "putSharedSpace",
   args: {

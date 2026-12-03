@@ -8,6 +8,7 @@ import {
   ConflictError,
   ResourceNotFoundError,
 } from "../services/errors";
+import { SharingForbiddenError } from "../sharing/actions";
 
 export function unauthorized(reply: FastifyReply) {
   return reply.code(401).send({
@@ -22,7 +23,10 @@ export function sendError(
   error: unknown,
   fallbackMessage: string,
 ) {
-  if (error instanceof SpaceReadOnlyError) {
+  if (
+    error instanceof SpaceReadOnlyError ||
+    error instanceof SharingForbiddenError
+  ) {
     return reply.code(403).send({ code: "FORBIDDEN", message: error.message });
   }
   if (error instanceof DatabaseAccessDeniedError) {

@@ -41,9 +41,9 @@ import {
   deleteSpace,
 } from "@will-be-done/slices/user";
 import { userDBConfig } from "@/store/configs";
-import { redirectToPendingInvite } from "@/lib/spaceSharing";
+import { redirectToPendingInvite, showRenamedSpace } from "@/lib/spaceSharing";
 import { PendingInvites } from "@/components/SpaceSettings/PendingInvites";
-import { spaceRoleOf } from "@will-be-done/slices/user";
+import { canManage, spaceRoleOf } from "@will-be-done/slices/user";
 import { roleLabels } from "@/lib/spaceSharing";
 import { useMutation } from "@tanstack/react-query";
 import { captureWebAnalytics } from "@/lib/analytics";
@@ -51,6 +51,16 @@ import {
   InitialSyncGate,
   LoadingScreen,
 } from "@/components/Layout/LoadingScreen";
+
+// Not on the server yet (created offline), or the server is unreachable:
+// the change applies to this user's own list only, as before sharing.
+const localOnly = (error: unknown) => {
+  const code =
+    error instanceof Error && "data" in error
+      ? (error.data as { code?: string } | undefined)?.code
+      : undefined;
+  return code === "NOT_FOUND" || !navigator.onLine;
+};
 
 export const Route = createFileRoute("/spaces/")({
   component: SpacePage,
@@ -123,15 +133,31 @@ function SpacePageComponent() {
     e.preventDefault();
     e.stopPropagation();
 
-    const name = await promptDialog("Enter new space name:", currentName);
-    if (name?.trim() && name !== currentName) {
-      await dispatch(updateSpace({ id: spaceId, name: name }));
+    const name = (
+      await promptDialog("Enter new space name:", currentName)
+    )?.trim();
+    if (!name || name === currentName) return;
+    try {
+      await rename.mutateAsync({ spaceId, name });
+      await showRenamedSpace(spaceId, name);
+    } catch (error) {
+      if (!localOnly(error)) {
+        window.alert(
+          error instanceof Error ? error.message : "Could not rename space",
+        );
+        return;
+      }
+      await dispatch(updateSpace({ id: spaceId, name }));
       authUtils.setSpaceNames([{ spaceId, name }]);
     }
   };
 
+  // Fail offline instead of pausing, so the local fallback runs now.
+  const rename = useMutation(
+    trpc.sharing.rename.mutationOptions({ networkMode: "always" }),
+  );
   const deleteOrLeave = useMutation(
-    trpc.sharing.deleteOrLeave.mutationOptions(),
+    trpc.sharing.deleteOrLeave.mutationOptions({ networkMode: "always" }),
   );
 
   const handleDeleteSpace = async (
@@ -157,13 +183,7 @@ function SpacePageComponent() {
         action: owner ? "delete" : "leave",
       });
     } catch (error) {
-      const code =
-        error instanceof Error && "data" in error
-          ? (error.data as { code?: string } | undefined)?.code
-          : undefined;
-      // Not on the server yet (created offline), or the server is
-      // unreachable: remove it from this list only, as before sharing.
-      if (code !== "NOT_FOUND" && navigator.onLine) {
+      if (!localOnly(error)) {
         window.alert(
           error instanceof Error ? error.message : "Could not delete space",
         );
@@ -271,15 +291,17 @@ function SpacePageComponent() {
                   )}
                 </div>
                 <div className="relative z-10 flex items-center opacity-0 transition-opacity group-hover:opacity-100">
-                  <button
-                    onClick={(e) =>
-                      void handleUpdateSpace(space.id, space.name, e)
-                    }
-                    className="cursor-pointer rounded-md p-1 text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-blue-400"
-                    aria-label="Edit space"
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </button>
+                  {canManage(spaceRoleOf(space)) && (
+                    <button
+                      onClick={(e) =>
+                        void handleUpdateSpace(space.id, space.name, e)
+                      }
+                      className="cursor-pointer rounded-md p-1 text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-blue-400"
+                      aria-label="Edit space"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                  )}
                   <button
                     onClick={(e) =>
                       void handleDeleteSpace(

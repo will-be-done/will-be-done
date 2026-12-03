@@ -2,6 +2,7 @@ import { asyncDispatch, type SubscribableDB } from "@will-be-done/hyperdb";
 import {
   deleteSpace,
   putSharedSpace,
+  updateSpace,
   type SpaceRole,
 } from "@will-be-done/slices/user";
 import { redirect } from "@tanstack/react-router";
@@ -41,6 +42,15 @@ export async function showJoinedSpace(space: {
     putSharedSpace({ id: space.spaceId, name: space.name, role: space.role }),
   );
   authUtils.setSpaceNames([{ spaceId: space.spaceId, name: space.name }]);
+}
+
+// The server renames every member's row; this shows it before sync does.
+export async function showRenamedSpace(spaceId: string, name: string) {
+  await asyncDispatch(
+    (await userDB()).withTraits({ type: "skip-sync" }),
+    updateSpace({ id: spaceId, name }),
+  );
+  authUtils.setSpaceNames([{ spaceId, name }]);
 }
 
 export async function hideSpace(spaceId: string) {

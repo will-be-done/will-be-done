@@ -21,11 +21,13 @@ database, and the client.
   owner the first time the space is accessed (`resolveSpaceRole`), so no
   migration pass is needed.
 
-## Names are per member
+## Names
 
-The space name lives in each member's own `spaces` row, copied from the owner
-when they join. A rename changes only the renamer's list. A shared name would
-have to move into the space database; until there is a need, it does not.
+The space list must load without opening every space, so the name is not
+stored in the space database. Each member's `spaces` row holds a copy, taken
+from the owner's when they join. Owners and admins rename through the server
+(`renameSpace`), which writes the new name into every member's row. Offline,
+a rename changes only the renamer's list until the next rename.
 
 ## Viewers
 
@@ -50,11 +52,14 @@ automatically yet.
 
 ## Invites and revocation
 
-An invite token is a bearer credential: whoever opens the link joins, once,
-within 7 days. The email address only decides where the link is sent and who
-sees the invitation in the app. That in-app list requires a verified address
-when the server sends email, since otherwise anyone could register an address
-they don't own.
+An invite works once, within 7 days, and only for an account with the invited
+address. A leaked link helps only someone who can also sign in as that address,
+or register it while no account has it. Opening the link counts as proof of
+the address, so it does not require a verified one; the in-app list does when the
+server sends email, since otherwise anyone could register an address they
+don't own and see its invitations. The server keeps the token so managers can
+copy the link again from the pending list; session tokens are stored as-is
+already, so this gives a database reader nothing new.
 
 Joining claims the invite for that user (`acceptedBy`) and deletes it only
 after the space is written to their list, so a join that fails halfway can be
@@ -87,6 +92,13 @@ space are trusted collaborators.
 Agents are not members: an agent acts with its user's role. Nothing sets
 `createdByAgent` yet. The field shipped with `createdBy` so that agent tokens
 can be added without another sync version bump.
+
+Clients name creators from `member_profiles`, a server-owned table in the
+space database holding each user's email. The server writes the caller's row
+when they open a sync session or call the v1 API, so an email change reaches
+other members the next time that user syncs, and a removed member's row stays
+to name what they created. Reading emails from the main database instead
+would leave creators unnamed offline.
 
 Rows from before sharing belong to the space owner. The server fills in
 `createdBy` once per space when it first opens it

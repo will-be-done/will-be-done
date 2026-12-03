@@ -28,6 +28,9 @@ export const spaceInvitesTable = defineTable("space_invites", {
   email: v.string(),
   role: v.union(v.literal("admin"), v.literal("editor"), v.literal("viewer")),
   tokenHash: v.string(),
+  // Lets managers copy the link again. Session tokens are stored as-is too,
+  // so this exposes nothing a database reader couldn't already reach.
+  token: v.optional(v.string()),
   invitedBy: v.string(),
   createdAt: v.number(),
   expiresAt: v.number(),

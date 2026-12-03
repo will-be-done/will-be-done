@@ -487,6 +487,26 @@ export type UpdateSpace401 = {
   message: string;
 };
 
+export type UpdateSpace403Code =
+  (typeof UpdateSpace403Code)[keyof typeof UpdateSpace403Code];
+
+export const UpdateSpace403Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type UpdateSpace403 = {
+  code: UpdateSpace403Code;
+  message: string;
+};
+
 export type UpdateSpace404Code =
   (typeof UpdateSpace404Code)[keyof typeof UpdateSpace404Code];
 
@@ -12010,6 +12030,11 @@ export type updateSpaceResponse401 = {
   status: 401;
 };
 
+export type updateSpaceResponse403 = {
+  data: UpdateSpace403;
+  status: 403;
+};
+
 export type updateSpaceResponse404 = {
   data: UpdateSpace404;
   status: 404;
@@ -12026,6 +12051,7 @@ export type updateSpaceResponseSuccess = updateSpaceResponse200 & {
 export type updateSpaceResponseError = (
   | updateSpaceResponse400
   | updateSpaceResponse401
+  | updateSpaceResponse403
   | updateSpaceResponse404
   | updateSpaceResponse500
 ) & {
@@ -12041,6 +12067,7 @@ export const getUpdateSpaceUrl = (spaceId: string) => {
 };
 
 /**
+ * Renames the space for every member. Only owners and admins can rename it.
  * @summary Update a space
  */
 export const updateSpace = async (
