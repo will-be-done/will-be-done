@@ -183,11 +183,6 @@ export const SurfaceBackground = ({
   );
 };
 
-// Under an ancestor marked data-backdrop, a column caption and its actions sit
-// on a chip of the task cards' color so they stay legible on bright images.
-export const backdropCaptionClass =
-  "rounded-xl in-data-backdrop:bg-panel-tinted in-data-backdrop:p-1 in-data-backdrop:shadow-lg";
-
 // A floating group of controls under data-backdrop, shaped like the tabs pill.
 export const backdropPillClass =
   "rounded-lg in-data-backdrop:h-8 in-data-backdrop:bg-panel-tinted in-data-backdrop:px-1.5 in-data-backdrop:ring-1 in-data-backdrop:ring-ring";

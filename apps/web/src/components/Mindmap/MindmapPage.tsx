@@ -160,21 +160,22 @@ export const MindmapPage = ({
     >
       <SurfaceBackground current={background} />
       <ProjectsSplit
-        topClassName="flex min-h-0 flex-col"
+        topClassName="relative flex min-h-0 flex-col"
         projectLink={ProjectLink}
         selectedProjectId={selectedProjectId}
         timelineDays={nextWeek}
       >
         {/* The name moves to its own line rather than shrinking, so a phone
-            shows it whole. */}
-        <header className="flex min-h-14 shrink-0 flex-wrap items-start gap-x-2 pr-4 pb-2">
-          <div className="[app-region:no-drag]">
+            shows it whole. Over a background it floats, its controls on
+            panels, and the map runs on beneath it. */}
+        <header className="flex min-h-14 shrink-0 flex-wrap items-start gap-x-2 pr-4 pb-2 in-data-backdrop:pointer-events-none in-data-backdrop:absolute in-data-backdrop:inset-x-0 in-data-backdrop:top-0 in-data-backdrop:z-10">
+          <div className="pointer-events-auto [app-region:no-drag]">
             <NavBar spaceId={spaceId} />
           </div>
           <div className="mt-2 flex h-8 min-w-fit flex-1 items-center gap-4 pl-1.5">
             <div
               className={cn(
-                "flex min-w-0 items-center gap-1",
+                "pointer-events-auto flex min-w-0 items-center gap-1",
                 backdropPillClass,
               )}
             >
@@ -239,7 +240,7 @@ export const MindmapPage = ({
 
             <div
               className={cn(
-                "ml-auto flex items-center gap-3 [app-region:no-drag]",
+                "pointer-events-auto ml-auto flex items-center gap-3 [app-region:no-drag]",
                 backdropPillClass,
               )}
             >
@@ -256,7 +257,7 @@ export const MindmapPage = ({
           </div>
         </header>
 
-        <WithStash>
+        <WithStash belowViewTabs={!!background}>
           {tree ? (
             <MindmapCanvas
               key={mindmapId}

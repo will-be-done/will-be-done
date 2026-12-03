@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { COLUMN_WIDTH } from "../TasksGrid/columnWidth.ts";
 
 // Days are integer offsets from the timeline's start date. A window of them is
 // rendered in normal flow, so the browser lays the columns out and nothing is
@@ -14,7 +15,7 @@ export type RenderedDays = { from: number; to: number; base: number };
 // Re-window when fewer rendered days than this remain past a screen edge.
 const MIN_OVERSCAN = 5;
 // Days are this wide unless hidden by hand.
-export const DAY_WIDTH = 400;
+export const DAY_WIDTH = COLUMN_WIDTH;
 // Blank day slots on each side of the window, so a fast scroll lands among
 // slots that tell which days it reached, rather than at an end.
 const BLANK_DAYS = 1000;
@@ -221,16 +222,19 @@ class InfiniteDays {
   private update = () => {
     const scroller = this.scroller;
     const row = this.row;
+    if (!scroller || !row || this.alignDay !== null) return;
+    // Days under the stash's tab, in the scroller's left padding, aren't
+    // visible.
+    const width =
+      scroller.clientWidth - parseFloat(getComputedStyle(scroller).paddingLeft);
     // With no width no day is visible, which would read as scrolled past them.
-    if (!scroller || !row || this.alignDay !== null || !scroller.clientWidth) {
-      return;
-    }
+    if (width <= 0) return;
 
     // Days may have resized since the last layout check; re-anchoring before
     // compensating would lose that shift.
     this.keepAnchor();
     const left = scroller.scrollLeft;
-    const right = left + scroller.clientWidth;
+    const right = left + width;
     let first: HTMLElement | undefined;
     let last: HTMLElement | undefined;
     for (const child of row.children) {

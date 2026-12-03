@@ -270,7 +270,7 @@ export const Stash = ({
       data-testid="stash-toggle"
       onClick={toggle}
       className={cn(
-        "relative flex w-full flex-col items-center justify-center px-0 py-3",
+        "pointer-events-auto relative flex w-full flex-col items-center justify-center px-0 py-3",
         "cursor-pointer rounded-r-xl border-r border-ring/30",
         "bg-panel-tinted/80 backdrop-blur-sm transition-colors safari:bg-panel-tinted-opaque safari:backdrop-blur-none",
         "hover:bg-panel-tinted focus:outline-none",
@@ -305,13 +305,17 @@ export const Stash = ({
       ref={rootRef}
       data-testid="stash-root"
       className={cn(
-        "absolute left-0 top-0 z-20 hidden h-full sm:flex",
+        // Only its parts take the pointer: the timeline scrolls on beneath.
+        "pointer-events-none absolute left-0 top-0 z-20 hidden h-full sm:flex",
         widthTransitionClass,
       )}
       style={{ width: `${rootWidth}px` }}
     >
       <div
-        className={cn(widthTransitionClass, "h-full overflow-hidden")}
+        className={cn(
+          widthTransitionClass,
+          "pointer-events-auto h-full overflow-hidden",
+        )}
         style={{ width: `${panelWidth}px` }}
       >
         {/* Slides out of the left edge, its free corners rounded like the sidebar. */}
@@ -343,7 +347,7 @@ export const Stash = ({
           onResizePosition={handleResize}
           onResizeStart={() => setIsResizing(true)}
           onResizeEnd={() => setIsResizing(false)}
-          className="left-full top-0"
+          className="pointer-events-auto left-full top-0"
         />
       )}
 

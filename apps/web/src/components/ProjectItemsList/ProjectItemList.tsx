@@ -232,7 +232,7 @@ const ProjectTasksColumn = ({
         />
       }
     >
-      <div className="flex flex-col gap-2 w-full pt-0.5 pb-4">
+      <div className="flex flex-col gap-2 w-full pt-0.5 pb-4 in-data-backdrop:pb-1">
         {itemsForDisplay.map((displayData) => {
           return (
             <PreloadedTaskComp
@@ -290,8 +290,11 @@ export const ProjectItemsList = ({
   project,
   timelineDays,
   isFocusRegion = true,
+  paddingRight,
 }: {
   project: Project;
+  // Room at the end for a panel floating over the last columns.
+  paddingRight?: number;
   // Tasks scheduled on these days get the "on timeline" outline.
   timelineDays?: DayRange;
   isFocusRegion?: boolean;
@@ -306,6 +309,7 @@ export const ProjectItemsList = ({
       <TasksColumnGrid
         columnsCount={sections.length}
         isFocusRegion={isFocusRegion}
+        paddingRight={paddingRight}
       >
         {sections.map((group, i) => (
           <ProjectTasksColumn

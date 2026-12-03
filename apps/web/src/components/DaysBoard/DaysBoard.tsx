@@ -50,17 +50,17 @@ import {
 } from "./timelineWindow.ts";
 import { InfiniteScrollbar } from "./InfiniteScrollbar.tsx";
 import { ProjectsSplit } from "../ProjectView/ProjectsSplit.tsx";
-import {
-  backdropCaptionClass,
-  SurfaceBackground,
-} from "@/components/Background/Background.tsx";
+import { SurfaceBackground } from "@/components/Background/Background.tsx";
 import {
   useBackground,
   backdropProps,
   type Background,
 } from "@/components/Background/useBackground.ts";
 import { useProjectsViewSize } from "../ProjectView/ProjectsViewStore.ts";
-import { TasksColumn } from "@/components/TasksGrid/TasksGrid.tsx";
+import {
+  columnPanelClass,
+  TasksColumn,
+} from "@/components/TasksGrid/TasksGrid.tsx";
 import { useHorizontalDragAutoScroll } from "@/components/TasksGrid/useHorizontalDragAutoScroll.ts";
 import { Link } from "@tanstack/react-router";
 import { Route } from "@/routes/spaces.$spaceId.tsx";
@@ -120,20 +120,22 @@ const DayColumnMock = ({ date }: { date: string }) => {
       className="flex h-full px-1 pt-1"
       style={{ minWidth: `${DAY_WIDTH}px` }}
     >
-      <div
-        className="flex justify-end"
-        style={{
-          writingMode: "vertical-rl",
-          textOrientation: "mixed",
-          transform: "rotate(180deg)",
-        }}
-      >
-        <div className={cn("flex", backdropCaptionClass)}>
-          <div className="mb-4 flex in-data-backdrop:mb-1">
-            <div className="mb-2 size-6 in-data-backdrop:mt-1.5" />
-          </div>
-          <div className="flex gap-3 justify-end flex-shrink-0 p-1">
-            <DayHeader date={date} isToday={isToday} count={0} />
+      <div className={columnPanelClass}>
+        <div
+          className="flex w-11 shrink-0 justify-end"
+          style={{
+            writingMode: "vertical-rl",
+            textOrientation: "mixed",
+            transform: "rotate(180deg)",
+          }}
+        >
+          <div className="flex">
+            <div className="mb-4 flex">
+              <div className="mb-2 size-6" />
+            </div>
+            <div className="flex gap-3 justify-end flex-shrink-0 p-1">
+              <DayHeader date={date} isToday={isToday} count={0} />
+            </div>
           </div>
         </div>
       </div>
@@ -207,10 +209,9 @@ const ColumnView = memo(function ColumnView({
       }
       columnModelId={dailyListId}
       columnModelType={dailyListType}
-      panelWidth={DAY_WIDTH}
       onAddClick={handleAddClick}
     >
-      <div className="flex flex-col gap-2 w-full pt-0.5 pb-4">
+      <div className="flex flex-col gap-2 w-full pt-0.5 pb-4 in-data-backdrop:pb-1">
         <DayEventsStrip events={externalEvents} />
 
         {isEmpty && (
@@ -218,12 +219,12 @@ const ColumnView = memo(function ColumnView({
             type="button"
             onClick={handleAddClick}
             // Lit while keys focus the day, through its column's placeholder.
-            className="group/empty flex w-full cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed border-content-tinted/15 py-8 transition-colors hover:border-content-tinted/30 group-has-[[data-focus-placeholder]:focus]/column:border-accent in-data-backdrop:bg-panel-tinted"
+            className="group/empty flex w-full cursor-pointer flex-col items-center gap-0.5 rounded-lg border border-dashed border-transparent py-3 transition-colors hover:border-content-tinted/20 group-has-[[data-focus-placeholder]:focus]/column:border-accent"
           >
-            <span className="text-sm text-content-tinted/50 transition-colors group-hover/empty:text-content-tinted">
+            <span className="text-sm text-content-tinted/40 transition-colors group-hover/empty:text-content-tinted">
               Nothing planned
             </span>
-            <span className="text-xs text-content-tinted/30 transition-colors group-hover/empty:text-content-tinted/60">
+            <span className="text-xs text-content-tinted/25 transition-colors group-hover/empty:text-content-tinted/60">
               Drop a task here or click to add one
             </span>
           </button>
@@ -398,7 +399,7 @@ const DaysTimeline = ({
         <div
           className="h-full"
           style={{
-            paddingLeft: `${isStashOpen ? getStashOpenWidth(stashWidth) : 32}px`,
+            paddingLeft: `${isStashOpen ? getStashOpenWidth(stashWidth) : 0}px`,
             transition: "padding-left 200ms ease-out",
           }}
         >
@@ -407,6 +408,13 @@ const DaysTimeline = ({
               ref={scrollerRef}
               id="timeline-days"
               className="h-full overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              // Padding, so days scroll on under the closed stash's tab.
+              style={{
+                paddingLeft: `${isStashOpen ? 0 : 32}px`,
+                // Keeps days scrolled into view, as on focus, clear of it.
+                scrollPaddingLeft: `${isStashOpen ? 0 : 32}px`,
+                transition: "padding-left 200ms ease-out",
+              }}
             >
               <div
                 ref={rowRef}

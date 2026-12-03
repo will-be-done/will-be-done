@@ -37,6 +37,8 @@
   --color-panel: oklch(37.2% 0.045 257 / 0.8);
   --color-panel-tinted: oklch(27.9% 0.041 259 / 0.8);
   --color-panel-tinted-opaque: oklch(27.9% 0.041 259);
+  /* A column holding its header and cards over a background image. */
+  --color-column-panel: oklch(19% 0.03 260);
   /* Deeper mindmap nodes: panel-tinted, lighter. */
   --color-mindmap-node: oklch(27.9% 0.041 259 / 0.56);
   --color-panel-hover: oklch(38% 0.045 257 / 0.8);
@@ -306,6 +308,7 @@
   --color-done-panel-tinted: oklch(21% 0.006 286 / var(--panel-opacity, 1));
   --color-nature-red: oklch(28% 0.06 15 / var(--panel-opacity, 1));
   --color-nature-green: oklch(28% 0.05 155 / var(--panel-opacity, 1));
+  --color-column-panel: oklch(19% 0.03 260 / var(--panel-opacity, 1));
   /* Deeper mindmap nodes drop their lighter fill to match the slider. */
   --color-mindmap-node: var(--color-panel-tinted);
 }

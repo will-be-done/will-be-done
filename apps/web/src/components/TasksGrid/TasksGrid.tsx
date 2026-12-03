@@ -23,20 +23,27 @@ import { AnyModelType } from "@will-be-done/slices/space";
 import { PlusIcon } from "@/components/ui/icons.tsx";
 import { buildFocusKey } from "@/store/focusSlice.ts";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { backdropCaptionClass } from "@/components/Background/Background.tsx";
 import { useHorizontalDragAutoScroll } from "./useHorizontalDragAutoScroll.ts";
+import { COLUMN_WIDTH } from "./columnWidth.ts";
+
+// Over a background image a column's header and cards share one panel, as tall
+// as its content up to the board's height.
+export const columnPanelClass =
+  "flex min-w-0 flex-1 px-1.5 in-data-backdrop:max-h-[calc(100%-0.5rem)] in-data-backdrop:self-start in-data-backdrop:rounded-xl in-data-backdrop:bg-column-panel in-data-backdrop:py-1.5 in-data-backdrop:shadow-lg";
 
 export const TasksColumnGrid = ({
   columnsCount,
   children,
   floatingColumn,
   paddingLeft,
+  paddingRight,
   isFocusRegion = true,
 }: {
   columnsCount: number;
   children: React.ReactNode;
   floatingColumn?: React.ReactNode;
   paddingLeft?: number;
+  paddingRight?: number;
   isFocusRegion?: boolean;
 }) => {
   const scrollableRef = useRef<HTMLDivElement>(null);
@@ -61,6 +68,8 @@ export const TasksColumnGrid = ({
         <div
           className="grid max-h-full h-full min-w-max"
           style={{
+            // On the grid: a scroller's own end padding may not scroll.
+            paddingRight: paddingRight ? `${paddingRight}px` : undefined,
             gridTemplateColumns: `repeat(${columnsCount}, fit-content(40px))`,
             gridTemplateRows: `1fr`,
           }}
@@ -176,14 +185,8 @@ export const TasksColumn = ({
       data-column-model-id={columnModelId}
       data-column-model-type={columnModelType}
       ref={columnRef}
-      className={cn(
-        "relative flex h-full px-1 pt-1 flex-shrink-0 min-h-0 group group/column",
-        isOver &&
-          !isHidden &&
-          !dropEdge &&
-          "rounded-lg ring-2 ring-inset ring-accent",
-      )}
-      style={!isHidden ? { minWidth: `${panelWidth ?? 400}px` } : {}}
+      className="relative flex h-full px-1 pt-1 flex-shrink-0 min-h-0 group group/column"
+      style={!isHidden ? { minWidth: `${panelWidth ?? COLUMN_WIDTH}px` } : {}}
     >
       {dropEdge && (
         <div
@@ -194,53 +197,67 @@ export const TasksColumn = ({
         />
       )}
       <div
-        className="flex justify-end"
-        style={{
-          writingMode: "vertical-rl",
-          textOrientation: "mixed",
-          transform: "rotate(180deg)",
-        }}
+        className={cn(
+          "flex min-h-0 min-w-0 flex-1",
+          header != null && columnPanelClass,
+          // On the panel, which may end above the column.
+          isOver &&
+            !isHidden &&
+            !dropEdge &&
+            "rounded-lg ring-2 ring-inset ring-accent",
+        )}
       >
-        <div className={cn("flex", header != null && backdropCaptionClass)}>
-          <div className="mb-4 flex in-data-backdrop:mb-1">
-            {actions}
-            {header != null && onAddClick && (
-              <button
-                className="cursor-pointer text-white mb-2 in-data-backdrop:mt-1.5"
-                onClick={onAddClick}
-                type="button"
-                aria-label="Add task"
-              >
-                <PlusIcon className="rotate-180" />
-              </button>
-            )}
+        <div
+          className={cn("flex justify-end", header != null && "w-11 shrink-0")}
+          style={{
+            writingMode: "vertical-rl",
+            textOrientation: "mixed",
+            transform: "rotate(180deg)",
+          }}
+        >
+          <div className="flex">
+            <div className="mb-4 flex">
+              {actions}
+              {header != null && onAddClick && (
+                <button
+                  className="cursor-pointer text-white mb-2"
+                  onClick={onAddClick}
+                  type="button"
+                  aria-label="Add task"
+                >
+                  <PlusIcon className="rotate-180" />
+                </button>
+              )}
+            </div>
+            <button
+              ref={headerRef}
+              type="button"
+              className={cn(
+                "flex gap-3 justify-end flex-shrink-0 p-1 rounded-lg group focus:outline-none transition-all",
+                "group-focus-visible:ring-2 group-focus-visible:ring-accent",
+                {
+                  "ring-2 ring-accent":
+                    (isOver && isHidden) || isPlaceholderFocused,
+                },
+              )}
+              onClick={onHideClick}
+            >
+              {header}
+            </button>
           </div>
-          <button
-            ref={headerRef}
-            type="button"
-            className={cn(
-              "flex gap-3 justify-end flex-shrink-0 p-1 rounded-lg group focus:outline-none transition-all",
-              "group-focus-visible:ring-2 group-focus-visible:ring-accent",
-              {
-                "ring-2 ring-accent":
-                  (isOver && isHidden) || isPlaceholderFocused,
-              },
-            )}
-            onClick={onHideClick}
-          >
-            {header}
-          </button>
         </div>
+        <ScrollArea
+          rootClassName={cn("w-full min-w-0 min-h-0 flex-1", {
+            hidden: isHidden,
+          })}
+          ref={scrollableRef}
+          tabIndex={-1}
+        >
+          <div className={cn("flex flex-col gap-4 w-full px-1")}>
+            {children}
+          </div>
+        </ScrollArea>
       </div>
-      <ScrollArea
-        rootClassName={cn("w-full min-w-0 min-h-0 flex-1", {
-          hidden: isHidden,
-        })}
-        ref={scrollableRef}
-        tabIndex={-1}
-      >
-        <div className={cn("flex flex-col gap-4 w-full px-1")}>{children}</div>
-      </ScrollArea>
       {onAddClick && (
         <div
           data-focus-placeholder

@@ -7,9 +7,11 @@ import { useStashDesktopOffset } from "./useStashDesktopOffset.ts";
 // aside. `reserveButton` keeps the closed toggle from covering the content.
 export const WithStash = ({
   reserveButton = false,
+  belowViewTabs = false,
   children,
 }: {
   reserveButton?: boolean;
+  belowViewTabs?: boolean;
   children: React.ReactNode;
 }) => {
   const isMobile = useIsMobile();
@@ -18,7 +20,7 @@ export const WithStash = ({
 
   return (
     <div className="relative flex min-h-0 flex-1 overflow-hidden">
-      <Stash />
+      <Stash belowViewTabs={belowViewTabs} />
       <div
         className="flex min-h-0 min-w-0 flex-1 flex-col"
         style={{

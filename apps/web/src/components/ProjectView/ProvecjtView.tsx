@@ -588,12 +588,14 @@ export const ProjectView = ({
     [setProjectsListWidth],
   );
 
+  const projectsListInset = isProjectsListCollapsed ? 56 : projectsListWidth;
+
   if (!project || !inboxProject) {
     return <div>Project not found</div>;
   }
 
   return (
-    <div className="flex h-full w-full shrink-0">
+    <div className="relative flex h-full w-full shrink-0">
       <div
         {...backdropProps(background)}
         className="relative isolate flex min-w-0 flex-1"
@@ -606,13 +608,18 @@ export const ProjectView = ({
           })}
           className={cn({ "pt-1": !marginTop })}
         >
-          <ProjectItemsList project={project} timelineDays={timelineDays} />
+          <ProjectItemsList
+            project={project}
+            timelineDays={timelineDays}
+            paddingRight={projectsListInset}
+          />
         </ScrollArea>
       </div>
       <div
         ref={projectsListRef}
         className={cn(
-          "relative ml-auto h-full shrink-0",
+          // Floats over the columns, which scroll on beneath it.
+          "absolute inset-y-0 right-0",
           !isResizingProjectsList &&
             "transition-[width] duration-200 ease-linear",
         )}
@@ -624,7 +631,7 @@ export const ProjectView = ({
         }}
         // The tasks beside it keep some room on narrow screens.
         style={{
-          width: isProjectsListCollapsed ? "3.5rem" : `${projectsListWidth}px`,
+          width: `${projectsListInset}px`,
           maxWidth: "calc(100% - 3rem)",
         }}
       >
@@ -638,8 +645,9 @@ export const ProjectView = ({
           />
         )}
         {/* A floating panel, rounded like the sidebar; clips the list, pinned
-            to the right edge, while the width animates. */}
-        <div className="absolute inset-2 overflow-hidden rounded-xl bg-surface-elevated ring-1 ring-ring in-data-backdrop:bg-panel-tinted">
+            to the right edge, while the width animates. Opaque, as the
+            columns scroll on beneath it: the elevated tint over the surface. */}
+        <div className="absolute inset-2 overflow-hidden rounded-xl bg-surface bg-linear-to-b from-surface-elevated to-surface-elevated ring-1 ring-ring in-data-backdrop:bg-panel-tinted in-data-backdrop:bg-none">
           {isProjectsListCollapsed ? (
             <button
               type="button"
@@ -675,7 +683,8 @@ export const ProjectView = ({
               </div>
               <ScrollArea
                 rootClassName="min-h-0 flex-1"
-                className="flex flex-col gap-1 px-3 py-2 text-sm overflow-x-hidden text-ellipsis"
+                // Rows fade out into the footer instead of being cut by it.
+                className="flex flex-col gap-1 px-3 pt-2 pb-5 text-sm overflow-x-hidden text-ellipsis [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]"
                 // Runs before the link's own click, which skips a prevented one.
                 onClickCapture={(e) => {
                   const link =
