@@ -62,6 +62,8 @@ export const TasksColumnGrid = ({
         className="overflow-y-hidden"
         style={{
           paddingLeft: paddingLeft ? `${paddingLeft}px` : undefined,
+          // So focus reveal keeps columns out from under that panel.
+          scrollPaddingRight: paddingRight ? `${paddingRight}px` : undefined,
           transition: "padding-left 200ms ease-out",
         }}
       >

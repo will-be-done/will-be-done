@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { HexColorInput, HexColorPicker } from "react-colorful";
 import {
@@ -40,6 +40,26 @@ export const ProjectColorPicker = ({
     setDraft(undefined);
     if (committed !== color && isProjectColor(committed)) onChange(committed);
   };
+  const gesture = useRef<AbortController>(undefined);
+  // A drag can end outside the picker; a cancelled one saves nothing.
+  const trackGesture = () => {
+    gesture.current?.abort();
+    const controller = new AbortController();
+    gesture.current = controller;
+    const end = (save: boolean) => {
+      controller.abort();
+      if (save) {
+        commitDraft();
+      } else {
+        draftRef.current = undefined;
+        setDraft(undefined);
+      }
+    };
+    const { signal } = controller;
+    window.addEventListener("pointerup", () => end(true), { signal });
+    window.addEventListener("pointercancel", () => end(false), { signal });
+  };
+  useEffect(() => () => gesture.current?.abort(), []);
 
   return (
     <div className="flex flex-col gap-2">
@@ -92,10 +112,7 @@ export const ProjectColorPicker = ({
       {isCustomOpen && (
         <div
           className="flex flex-col gap-2"
-          // A drag can end outside the picker.
-          onPointerDown={() =>
-            window.addEventListener("pointerup", commitDraft, { once: true })
-          }
+          onPointerDown={trackGesture}
           onKeyUp={commitDraft}
         >
           <HexColorPicker

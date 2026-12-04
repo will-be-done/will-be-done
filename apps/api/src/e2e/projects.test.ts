@@ -139,6 +139,32 @@ test("covers every project operation", async () => {
       200,
     ).data.project.backgroundAttachmentId,
   ).toBeNull();
+  const withBackground = expectResponseStatus(
+    await createProject(
+      space.id,
+      { title: "With background", backgroundAttachmentId: background.id },
+      options,
+    ),
+    201,
+  ).data.project;
+  expect(withBackground.backgroundAttachmentId).toBe(background.id);
+  const countBefore = expectResponseStatus(
+    await listProjects(space.id, options),
+    200,
+  ).data.projects.length;
+  expect(
+    (
+      await createProject(
+        space.id,
+        { title: "Text background", backgroundAttachmentId: text.id },
+        options,
+      )
+    ).status,
+  ).toBe(400);
+  expect(
+    expectResponseStatus(await listProjects(space.id, options), 200).data
+      .projects,
+  ).toHaveLength(countBefore);
 
   await coverOperation(
     "moveProject",

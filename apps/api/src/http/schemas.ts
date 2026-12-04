@@ -115,6 +115,12 @@ export const CreateProjectBodySchema = z
     title: z.string().trim().min(1),
     icon: z.string().optional(),
     color: ProjectColorSchema.nullable().optional(),
+    backgroundAttachmentId: z
+      .string()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe("An image attachment's ID to show behind the board"),
     placement: PlacementSchema.optional(),
   })
   .strict();

@@ -643,6 +643,8 @@ export type CreateProjectBody = {
     | "pink"
     | string
     | null;
+  /** An image attachment's ID to show behind the board */
+  backgroundAttachmentId?: string | null;
   /** Position within an ordered collection */
   placement?: CreateProjectBodyPlacement;
 };

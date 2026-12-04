@@ -276,22 +276,39 @@
 }
 
 /* Project colors tint cards through --project-tint, set per card from
-   projectTintStyle(); inline so the mix resolves on the card, not :root. */
+   projectTintStyle(); inline so the mix resolves on the card, not :root. The
+   tint takes the panels' opacity (--tint-opacity), or it would stay visible at
+   0%. */
 @theme inline {
   --color-project-tint: color-mix(
     in oklab,
-    var(--project-tint) 22%,
+    color-mix(
+        in oklab,
+        var(--project-tint),
+        transparent calc(100% - var(--tint-opacity, 1) * 100%)
+      )
+      22%,
     var(--color-panel)
   );
   --color-project-tint-hover: color-mix(
     in oklab,
-    var(--project-tint) 30%,
+    color-mix(
+        in oklab,
+        var(--project-tint),
+        transparent calc(100% - var(--tint-opacity, 1) * 100%)
+      )
+      30%,
     var(--color-panel)
   );
   /* The card's footer: the same tint over the darker footer panel. */
   --color-project-tint-footer: color-mix(
     in oklab,
-    var(--project-tint) 22%,
+    color-mix(
+        in oklab,
+        var(--project-tint),
+        transparent calc(100% - var(--tint-opacity, 1) * 100%)
+      )
+      22%,
     var(--color-panel-tinted)
   );
 }
@@ -309,6 +326,8 @@
   --color-nature-red: oklch(28% 0.06 15 / var(--panel-opacity, 1));
   --color-nature-green: oklch(28% 0.05 155 / var(--panel-opacity, 1));
   --color-column-panel: oklch(19% 0.03 260 / var(--panel-opacity, 1));
+  /* Only here: the root's --panel-opacity also reaches opaque panels. */
+  --tint-opacity: var(--panel-opacity, 1);
   /* Deeper mindmap nodes drop their lighter fill to match the slider. */
   --color-mindmap-node: var(--color-panel-tinted);
 }

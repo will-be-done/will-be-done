@@ -5,8 +5,10 @@ import {
   setBackgroundPanelOpacity,
 } from "@will-be-done/slices/space";
 import { ImageIcon, ImagePlus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import {
   addAttachmentFiles,
+  isImageAttachment,
   useAttachmentTransfers,
   useAttachmentUrl,
 } from "@/components/Attachments/attachmentFiles";
@@ -34,10 +36,18 @@ export const BackgroundPicker = ({
   const dispatch = useAsyncDispatch();
   const transfers = useAttachmentTransfers();
   const inputRef = useRef<HTMLInputElement>(null);
+  // Bumped by each choice, so a slower earlier upload can't override a later
+  // upload or Remove when it finishes.
+  const choice = useRef(0);
 
   const upload = async (file: File) => {
+    const thisChoice = ++choice.current;
+    if (!isImageAttachment(file.type)) {
+      toast(`${file.name} isn't an image type a background can use`);
+      return;
+    }
     const [attachment] = await addAttachmentFiles(transfers, [file]);
-    if (!attachment) return;
+    if (!attachment || thisChoice !== choice.current) return;
     await dispatch(setBackground({ parentId, attachmentId: attachment.id }));
   };
 
@@ -65,9 +75,10 @@ export const BackgroundPicker = ({
           <button
             type="button"
             className={actionClass}
-            onClick={() =>
-              void dispatch(setBackground({ parentId, attachmentId: null }))
-            }
+            onClick={() => {
+              choice.current++;
+              void dispatch(setBackground({ parentId, attachmentId: null }));
+            }}
           >
             <Trash2 className="size-3.5" />
             Remove

@@ -3,6 +3,7 @@ import {
   allProjects,
   createProject as createProjectAction,
   deleteProjects,
+  orderPositionArg,
   isProjectColor,
   projectBackgroundAttachmentIds,
   projectBackgroundParentId,
@@ -78,6 +79,40 @@ const updateApiProject = action({
   },
 });
 
+const createApiProject = action({
+  name: "createApiProject",
+  args: {
+    project: v.partial(projectsTable.v()),
+    position: orderPositionArg,
+    backgroundAttachmentId: v.optional(v.union(v.string(), v.null())),
+  },
+  handler: function* ({ project, position, backgroundAttachmentId }) {
+    const created = yield* createProjectAction({ project, position });
+    if (backgroundAttachmentId) {
+      yield* setBackground({
+        parentId: projectBackgroundParentId(created.id),
+        attachmentId: backgroundAttachmentId,
+      });
+    }
+    return created;
+  },
+});
+
+// The slices throw this for a background that isn't an image attachment.
+async function withBackgroundCheck<T>(run: () => Promise<T>) {
+  try {
+    return await run();
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "Background must be an image attachment"
+    ) {
+      throw new BadRequestError(error.message);
+    }
+    throw error;
+  }
+}
+
 export async function listSpaceProjects({
   spaceId,
   userId,
@@ -115,6 +150,7 @@ export async function createSpaceProject({
   title,
   icon = "",
   color,
+  backgroundAttachmentId,
   placement = { kind: "last" },
 }: {
   spaceId: string;
@@ -122,6 +158,7 @@ export async function createSpaceProject({
   title: string;
   icon?: string;
   color?: ProjectColor | null;
+  backgroundAttachmentId?: string | null;
   placement?: Placement;
 }): Promise<PublicProject> {
   const db = await getSpaceDatabase(spaceId, userId);
@@ -129,12 +166,15 @@ export async function createSpaceProject({
     placement.kind === "before" || placement.kind === "after"
       ? await selectAsync(db, { selector: allProjects, args: {} })
       : [];
-  const project = await asyncDispatch(
-    db,
-    createProjectAction({
-      project: { title, icon, ...(color ? { color } : {}) },
-      position: resolveCreatePosition({ entities: projects, placement }),
-    }),
+  const project = await withBackgroundCheck(() =>
+    asyncDispatch(
+      db,
+      createApiProject({
+        project: { title, icon, ...(color ? { color } : {}) },
+        position: resolveCreatePosition({ entities: projects, placement }),
+        backgroundAttachmentId,
+      }),
+    ),
   );
   return toPublicProject(db, project);
 }
@@ -162,8 +202,8 @@ export async function updateSpaceProject({
   });
   if (!current) throw new ResourceNotFoundError("Project");
 
-  try {
-    await asyncDispatch(
+  await withBackgroundCheck(() =>
+    asyncDispatch(
       db,
       updateApiProject({
         id: projectId,
@@ -174,16 +214,8 @@ export async function updateSpaceProject({
         },
         backgroundAttachmentId: updates.backgroundAttachmentId,
       }),
-    );
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message === "Background must be an image attachment"
-    ) {
-      throw new BadRequestError(error.message);
-    }
-    throw error;
-  }
+    ),
+  );
 
   const updated = await selectAsync(db, {
     selector: projectById,
