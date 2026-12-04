@@ -26,7 +26,7 @@ Explore the app, set it up, or see what others have built with it:
 - [Self-hosting](/docs/self-hosting/): Docker setup, persistent storage, and updates.
 - [Offline and sync](/docs/offline-and-sync/): local storage, reconnection, and how conflicting edits merge.
 - [Install the app](/docs/install/): desktop downloads and PWA installation.
-- [API](/docs/api/): tokens, requests, the endpoint reference, and SDK generation.
+- [API](/docs/api/): tokens, requests, the endpoint reference, SDK generation, and connecting AI assistants over MCP.
 - [Forks](/docs/forks/): community projects that take Will Be Done in their own direction.
 
 To try the app, open the [live demo](https://demo.will-be-done.app) without an

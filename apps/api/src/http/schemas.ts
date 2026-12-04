@@ -13,14 +13,14 @@ const RepeatRuleSchema = z
   .refine(isValidTaskTemplateRule, "Invalid RFC 5545 recurrence rule")
   .describe("RFC 5545 recurrence rule");
 
-const TaskTimeSchema = z
+export const TaskTimeSchema = z
   .string()
   .regex(taskTimePattern, "Expected a 24-hour time in HH:mm format")
   .describe(
     "Floating wall-clock time in 24-hour HH:mm format, without a time zone",
   );
 
-const DurationMinutesSchema = z
+export const DurationMinutesSchema = z
   .number()
   .int()
   .min(1)

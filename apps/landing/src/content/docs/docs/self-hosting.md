@@ -65,6 +65,10 @@ For HTTPS access, put a reverse proxy in front of port 3000 and allow WebSocket
 connections for sync. Use the resulting base URL in your browser or
 [desktop app](/docs/install/).
 
+To let AI assistants such as Claude work with your tasks, connect them to
+`/api/mcp` on the same base URL. See
+[Self-hosted servers](/docs/api/#self-hosted-servers) in the API docs.
+
 ## Calendar connections
 
 The server fetches events from the calendars users connect, so it stores their
