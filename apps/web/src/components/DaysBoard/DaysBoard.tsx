@@ -129,7 +129,7 @@ const DayColumnMock = ({ date }: { date: string }) => {
             transform: "rotate(180deg)",
           }}
         >
-          <div className="flex">
+          <div className="flex pt-3">
             <div className="mb-4 flex">
               <div className="mb-2 size-6" />
             </div>
@@ -211,7 +211,7 @@ const ColumnView = memo(function ColumnView({
       columnModelType={dailyListType}
       onAddClick={handleAddClick}
     >
-      <div className="flex flex-col gap-2 w-full pt-0.5 pb-4 in-data-backdrop:pb-1">
+      <div className="flex flex-col gap-2 w-full pt-0.5 pb-1">
         <DayEventsStrip events={externalEvents} />
 
         {isEmpty && (

@@ -93,7 +93,7 @@ export const SpaceNavLinks = ({
   return (
     <div
       className={cn(
-        "flex items-center gap-1 h-8 px-1.5 bg-surface-elevated ring-1 ring-ring rounded-lg in-data-backdrop:bg-panel-tinted desktop-macos:ml-20 desktop-macos:py-2 mt-2 [app-region:no-drag]",
+        "flex items-center gap-1 h-8 px-1.5 bg-panel-tinted ring-1 ring-ring rounded-lg desktop-macos:ml-20 desktop-macos:py-2 mt-2 [app-region:no-drag]",
         className,
       )}
     >

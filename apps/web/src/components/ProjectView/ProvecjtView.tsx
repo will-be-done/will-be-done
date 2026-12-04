@@ -645,9 +645,8 @@ export const ProjectView = ({
           />
         )}
         {/* A floating panel, rounded like the sidebar; clips the list, pinned
-            to the right edge, while the width animates. Opaque, as the
-            columns scroll on beneath it: the elevated tint over the surface. */}
-        <div className="absolute inset-2 overflow-hidden rounded-xl bg-surface bg-linear-to-b from-surface-elevated to-surface-elevated ring-1 ring-ring in-data-backdrop:bg-panel-tinted in-data-backdrop:bg-none">
+            to the right edge, while the width animates. */}
+        <div className="absolute inset-2 overflow-hidden rounded-xl bg-panel-tinted ring-1 ring-ring">
           {isProjectsListCollapsed ? (
             <button
               type="button"

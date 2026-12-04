@@ -25,7 +25,7 @@ import { promptDialog } from "@/components/ui/prompt-dialog-service";
 import { ProjectsSplit } from "@/components/ProjectView/ProjectsSplit.tsx";
 import {
   BackgroundButton,
-  backdropPillClass,
+  pillClass,
   SurfaceBackground,
 } from "@/components/Background/Background.tsx";
 import { cn } from "@/lib/utils.ts";
@@ -166,9 +166,9 @@ export const MindmapPage = ({
         timelineDays={nextWeek}
       >
         {/* The name moves to its own line rather than shrinking, so a phone
-            shows it whole. Over a background it floats, its controls on
-            panels, and the map runs on beneath it. */}
-        <header className="flex min-h-14 shrink-0 flex-wrap items-start gap-x-2 pr-4 pb-2 in-data-backdrop:pointer-events-none in-data-backdrop:absolute in-data-backdrop:inset-x-0 in-data-backdrop:top-0 in-data-backdrop:z-10">
+            shows it whole. It floats, its controls on panels, and the map
+            runs on beneath it. */}
+        <header className="flex min-h-14 shrink-0 flex-wrap items-start gap-x-2 pr-4 pb-2 pointer-events-none absolute inset-x-0 top-0 z-10">
           <div className="pointer-events-auto [app-region:no-drag]">
             <NavBar spaceId={spaceId} />
           </div>
@@ -176,7 +176,7 @@ export const MindmapPage = ({
             <div
               className={cn(
                 "pointer-events-auto flex min-w-0 items-center gap-1",
-                backdropPillClass,
+                pillClass,
               )}
             >
               <DropdownMenu>
@@ -241,7 +241,7 @@ export const MindmapPage = ({
             <div
               className={cn(
                 "pointer-events-auto ml-auto flex items-center gap-3 [app-region:no-drag]",
-                backdropPillClass,
+                pillClass,
               )}
             >
               {tree && (
@@ -257,7 +257,7 @@ export const MindmapPage = ({
           </div>
         </header>
 
-        <WithStash belowViewTabs={!!background}>
+        <WithStash belowViewTabs>
           {tree ? (
             <MindmapCanvas
               key={mindmapId}

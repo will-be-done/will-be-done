@@ -31,7 +31,7 @@ import { useUndoToast } from "@/store/undo";
 import { Palette } from "lucide-react";
 import { ProjectAppearance } from "@/components/ProjectView/ProjectAppearance.tsx";
 import {
-  backdropPillClass,
+  pillClass,
   SurfaceBackground,
 } from "@/components/Background/Background.tsx";
 import { cn } from "@/lib/utils.ts";
@@ -126,8 +126,8 @@ const ProjectDetailContent = ({
       <div className="sm:flex-shrink-0 w-full pt-11 sm:pt-5 mb-6">
         <div className="max-w-lg mx-auto px-4">
           <div className="flex items-start gap-3">
-            {/* Over a background the name sits on a chip sized to it. */}
-            <div className="flex min-w-0 flex-1 items-start gap-3 rounded-xl in-data-backdrop:flex-initial in-data-backdrop:bg-panel-tinted in-data-backdrop:px-3 in-data-backdrop:py-1.5 in-data-backdrop:shadow-lg">
+            {/* The name sits on a chip sized to it. */}
+            <div className="flex min-w-0 items-start gap-3 rounded-xl bg-panel-tinted px-3 py-1.5 shadow-lg">
               <Popover>
                 <PopoverTrigger asChild>
                   <button
@@ -160,7 +160,10 @@ const ProjectDetailContent = ({
                 onClick={() => void handleTitleClick()}
                 className="flex-1 min-w-0 text-left cursor-pointer"
               >
-                <h1 className="text-3xl font-bold text-content leading-tight hover:text-primary transition-colors">
+                <h1
+                  title={project.title}
+                  className="truncate text-3xl font-bold text-content leading-tight hover:text-primary transition-colors"
+                >
                   {project.title}
                 </h1>
               </button>
@@ -168,8 +171,9 @@ const ProjectDetailContent = ({
 
             <div
               className={cn(
-                "ml-auto flex self-center flex-shrink-0 items-center gap-3 in-data-backdrop:px-2.5",
-                backdropPillClass,
+                "ml-auto flex self-center flex-shrink-0 items-center gap-3",
+                pillClass,
+                "px-2.5",
               )}
             >
               <Popover>

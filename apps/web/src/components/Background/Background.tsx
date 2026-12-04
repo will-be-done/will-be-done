@@ -183,6 +183,6 @@ export const SurfaceBackground = ({
   );
 };
 
-// A floating group of controls under data-backdrop, shaped like the tabs pill.
-export const backdropPillClass =
-  "rounded-lg in-data-backdrop:h-8 in-data-backdrop:bg-panel-tinted in-data-backdrop:px-1.5 in-data-backdrop:ring-1 in-data-backdrop:ring-ring";
+// A floating group of controls, shaped like the view tabs pill.
+export const pillClass =
+  "h-8 rounded-lg bg-panel-tinted px-1.5 ring-1 ring-ring";

@@ -10,9 +10,9 @@ import { SpaceNavLinks } from "@/components/SpaceNavLinks.tsx";
 import { Route } from "@/routes/spaces.$spaceId.tsx";
 import { cn } from "@/lib/utils.ts";
 
-// Pills over a page background, like the view tabs beside them.
+// Pills like the view tabs beside them.
 const triggerClass =
-  "size-8 cursor-pointer rounded-lg text-content-tinted hover:text-primary group-has-[[data-backdrop]]/layout:bg-panel-tinted group-has-[[data-backdrop]]/layout:ring-1 group-has-[[data-backdrop]]/layout:ring-ring";
+  "size-8 cursor-pointer rounded-lg bg-panel-tinted text-content-tinted ring-1 ring-ring hover:text-primary";
 
 // The view tabs and the sidebar's toggle stay at the window's corner, where
 // the other views keep the tabs, whether the sidebar is open or not. Phones
@@ -23,11 +23,7 @@ const FloatingViewTabs = () => {
 
   return (
     <div className="absolute left-2 top-0 z-40 hidden items-start gap-1 sm:flex desktop-macos:flex [app-region:no-drag]">
-      <SpaceNavLinks
-        spaceId={spaceId}
-        withSearch
-        className="group-has-[[data-backdrop]]/layout:bg-panel-tinted"
-      />
+      <SpaceNavLinks spaceId={spaceId} withSearch />
       {!isMobile && <SidebarTrigger className={cn("mt-2", triggerClass)} />}
     </div>
   );

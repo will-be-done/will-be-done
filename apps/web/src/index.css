@@ -37,7 +37,7 @@
   --color-panel: oklch(37.2% 0.045 257 / 0.8);
   --color-panel-tinted: oklch(27.9% 0.041 259 / 0.8);
   --color-panel-tinted-opaque: oklch(27.9% 0.041 259);
-  /* A column holding its header and cards over a background image. */
+  /* A column or section holding its header and cards. */
   --color-column-panel: oklch(19% 0.03 260);
   /* Deeper mindmap nodes: panel-tinted, lighter. */
   --color-mindmap-node: oklch(27.9% 0.041 259 / 0.56);

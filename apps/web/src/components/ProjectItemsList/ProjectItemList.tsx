@@ -232,7 +232,7 @@ const ProjectTasksColumn = ({
         />
       }
     >
-      <div className="flex flex-col gap-2 w-full pt-0.5 pb-4 in-data-backdrop:pb-1">
+      <div className="flex flex-col gap-2 w-full pt-0.5 pb-1">
         {itemsForDisplay.map((displayData) => {
           return (
             <PreloadedTaskComp

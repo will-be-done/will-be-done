@@ -353,7 +353,7 @@ export const AppSidebar = () => {
       collapsible="offcanvas"
       // Starts below the view tabs, which float at the window's corner (see
       // LayoutWithSidebar).
-      className="top-12 h-auto pb-2 pl-2 group-data-[side=left]:border-r-0 [&_[data-slot=sidebar-inner]]:overflow-hidden [&_[data-slot=sidebar-inner]]:rounded-xl [&_[data-slot=sidebar-inner]]:bg-surface-elevated group-has-[[data-backdrop]]/layout:[&_[data-slot=sidebar-inner]]:bg-panel-tinted [&_[data-slot=sidebar-inner]]:ring-1 [&_[data-slot=sidebar-inner]]:ring-ring"
+      className="top-12 h-auto pb-2 pl-2 group-data-[side=left]:border-r-0 [&_[data-slot=sidebar-inner]]:overflow-hidden [&_[data-slot=sidebar-inner]]:rounded-xl [&_[data-slot=sidebar-inner]]:bg-panel-tinted [&_[data-slot=sidebar-inner]]:ring-1 [&_[data-slot=sidebar-inner]]:ring-ring"
     >
       {/* Its hover line stops short of the rounded corners. */}
       <SidebarRail className="mb-2 after:inset-y-3" />

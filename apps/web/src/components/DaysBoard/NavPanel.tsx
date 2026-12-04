@@ -12,7 +12,7 @@ import { SyncIndicator } from "@/components/Sidebar/SyncIndicator";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   BackgroundButton,
-  backdropPillClass,
+  pillClass,
 } from "@/components/Background/Background.tsx";
 import { type Background } from "@/components/Background/useBackground.ts";
 import { cn } from "@/lib/utils.ts";
@@ -46,7 +46,7 @@ export const NavPanel = ({
       </div>
 
       <div className="pointer-events-auto mt-2 max-sm:col-start-2 [app-region:no-drag]">
-        <div className="bg-surface-elevated in-data-backdrop:bg-panel-tinted rounded-lg text-[13px] text-content flex items-center justify-center h-8 stroke-content ring-1 ring-ring px-3 min-w-60 max-sm:h-11 max-sm:min-w-0 max-sm:rounded-lg max-sm:px-0">
+        <div className="bg-panel-tinted rounded-lg text-[13px] text-content flex items-center justify-center h-8 stroke-content ring-1 ring-ring px-3 min-w-60 max-sm:h-11 max-sm:min-w-0 max-sm:rounded-lg max-sm:px-0">
           <div className="flex items-center gap-2 max-sm:gap-0 h-full shrink-0">
             <button
               type="button"
@@ -123,7 +123,7 @@ export const NavPanel = ({
       <div
         className={cn(
           "pointer-events-auto justify-self-end mr-2 mt-2 flex items-center gap-3 max-sm:mt-4 [app-region:no-drag]",
-          backdropPillClass,
+          pillClass,
         )}
       >
         <BackgroundButton

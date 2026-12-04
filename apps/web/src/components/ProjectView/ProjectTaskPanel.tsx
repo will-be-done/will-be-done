@@ -177,7 +177,8 @@ const SectionSection = ({
   if (!section) return null;
 
   return (
-    <div className="mb-5">
+    // A section's header and cards share one panel, as columns do on desktop.
+    <div className="mb-3 rounded-xl bg-column-panel p-1.5 shadow-lg">
       {/* Section header */}
       <div
         className={cn(
@@ -322,7 +323,7 @@ const AddSectionButton = ({ onClick }: { onClick: () => void }) => (
   <button
     type="button"
     onClick={onClick}
-    className="w-full flex items-center justify-center gap-2 text-sm text-content-tinted/50 hover:text-content-tinted py-1.5 mt-1 transition-colors group/sec cursor-pointer"
+    className="w-full flex items-center justify-center gap-2 rounded-xl bg-column-panel shadow-lg text-sm text-content-tinted/50 hover:text-content-tinted py-2 transition-colors group/sec cursor-pointer"
   >
     <span className="w-4 h-4 rounded border border-current flex items-center justify-center flex-shrink-0 opacity-50 group-hover/sec:opacity-100 transition-opacity">
       <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
@@ -369,7 +370,7 @@ export const ProjectTaskPanel = ({
 
   if (embedded) {
     return (
-      <div data-focus-region-direction="column" className="flex flex-col gap-1">
+      <div data-focus-region-direction="column" className="flex flex-col">
         {sections.map((section) => (
           <SectionSection
             key={section.id}

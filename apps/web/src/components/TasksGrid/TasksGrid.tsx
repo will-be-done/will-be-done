@@ -26,10 +26,10 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useHorizontalDragAutoScroll } from "./useHorizontalDragAutoScroll.ts";
 import { COLUMN_WIDTH } from "./columnWidth.ts";
 
-// Over a background image a column's header and cards share one panel, as tall
-// as its content up to the board's height.
+// A column's header and cards share one panel, as tall as its content up to
+// the board's height.
 export const columnPanelClass =
-  "flex min-w-0 flex-1 px-1.5 in-data-backdrop:max-h-[calc(100%-0.5rem)] in-data-backdrop:self-start in-data-backdrop:rounded-xl in-data-backdrop:bg-column-panel in-data-backdrop:py-1.5 in-data-backdrop:shadow-lg";
+  "flex min-w-0 flex-1 max-h-[calc(100%-0.5rem)] self-start rounded-xl bg-column-panel p-1.5 shadow-lg";
 
 export const TasksColumnGrid = ({
   columnsCount,
@@ -201,10 +201,8 @@ export const TasksColumn = ({
           "flex min-h-0 min-w-0 flex-1",
           header != null && columnPanelClass,
           // On the panel, which may end above the column.
-          isOver &&
-            !isHidden &&
-            !dropEdge &&
-            "rounded-lg ring-2 ring-inset ring-accent",
+          isOver && !isHidden && !dropEdge && "ring-2 ring-inset ring-accent",
+          isOver && header == null && "rounded-lg",
         )}
       >
         <div
@@ -215,7 +213,9 @@ export const TasksColumn = ({
             transform: "rotate(180deg)",
           }}
         >
-          <div className="flex">
+          {/* Rotated: pt is the space below the add button, which the
+              actions' button otherwise gives. */}
+          <div className={cn("flex", actions == null && "pt-3")}>
             <div className="mb-4 flex">
               {actions}
               {header != null && onAddClick && (

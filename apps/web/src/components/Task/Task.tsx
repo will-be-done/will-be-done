@@ -1518,6 +1518,9 @@ export const PreloadedTaskComp = ({
         className={clsx(
           `group/task relative rounded-lg whitespace-break-spaces [overflow-wrap:anywhere] text-sm ring-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent`,
           "[&[data-suppress-focus-visible=true]]:focus-visible:outline-none",
+          // Strips over half the gap above and below, so a drag between cards
+          // stays on a card instead of passing over the column.
+          "before:absolute before:inset-x-0 before:-top-1 before:h-1 after:absolute after:inset-x-0 after:-bottom-1 after:h-1",
           (isDraggedWithSelection || isCut) && "opacity-40",
           isFocused || isSelected
             ? isTask(item) && item.state === "done"
