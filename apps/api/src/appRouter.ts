@@ -40,6 +40,7 @@ import {
 import { googleRouter } from "./google/router";
 import type { Context } from "effect";
 import { calendarsRouter } from "./calendars/router";
+import { sharingRouter } from "./sharing/router";
 import type { CalendarServices } from "./calendars/scheduler";
 import type { GoogleService } from "./google/service";
 
@@ -67,9 +68,13 @@ export function createAppRouter({
     dbId: string,
     dbType: "user" | "space",
     userId: string,
+    write = false,
   ) => {
     try {
-      await ensureDatabaseAccessOrCreate({ dbId, dbType, userId }, mainDB);
+      await ensureDatabaseAccessOrCreate(
+        { dbId, dbType, userId, write },
+        mainDB,
+      );
     } catch (error) {
       if (error instanceof DatabaseAccessDeniedError) {
         throw new TRPCError({ code: "FORBIDDEN", message: error.message });
@@ -80,9 +85,10 @@ export function createAppRouter({
 
   return router({
     google: googleRouter(mainDB, google, analytics),
-    calendars: calendarsRouter(mainDB, calendars, (spaceId, userId) =>
-      checkDatabaseAccess(spaceId, "space", userId),
+    calendars: calendarsRouter(mainDB, calendars, (spaceId, userId, write) =>
+      checkDatabaseAccess(spaceId, "space", userId, write),
     ),
+    sharing: sharingRouter(mainDB, accountEmail),
     getAuthConfig: publicProcedure.query(() => ({
       emailEnabled: accountEmail?.enabled ?? false,
       googleEnabled: Boolean(google),

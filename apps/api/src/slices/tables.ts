@@ -31,6 +31,8 @@ export const dbsTable = defineTable("dbs", {
   id: v.string(),
   type: v.union(v.literal("user"), v.literal("space")),
   userId: v.string(),
+  // Set when a space is deleted; the row stays so no one can register it again.
+  deletedAt: v.optional(v.number()),
 }).index("byIdTypes", ["id", "type"]);
 export type Db = ExtractSchema<typeof dbsTable>;
 

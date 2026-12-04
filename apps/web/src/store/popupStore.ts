@@ -13,7 +13,7 @@ import {
   getLatestChangeCursor,
 } from "@will-be-done/slices/common";
 import { hyperDBStrictOptions } from "@will-be-done/slices";
-import { dbIdTrait } from "@will-be-done/slices/traits";
+import { currentUserTrait, dbIdTrait } from "@will-be-done/slices/traits";
 import {
   applySearchIndexOps,
   createInboxIfNotExists,
@@ -27,6 +27,7 @@ import {
   spaceMigrationsTable,
   spaceStorageMigrationTables,
 } from "@will-be-done/slices/space";
+import { getSpaceById, spacesTable } from "@will-be-done/slices/user";
 import { BroadcastChannel } from "broadcast-channel";
 import { authUtils } from "@/lib/auth";
 import {
@@ -36,8 +37,28 @@ import {
 import { getClientId, initClock, observePersistedClock } from "./syncClock";
 import { syncChannelName } from "./syncCompatibility";
 import { withStoreStartupLock } from "./storeDbs";
+import { listedSpaceRole, ReadOnlySpaceError } from "./spaceAccess";
+
+async function readSpaceRole(userId: string, spaceId: string) {
+  const dbName = "user-" + userId;
+  const space = await withStoreStartupLock(dbName, async () => {
+    const db = new DB(await openPersistentDriver(dbName), hyperDBStrictOptions);
+    await execAsync(db.loadTables([spacesTable]));
+    return selectAsync(db, { selector: getSpaceById, args: { id: spaceId } });
+  });
+  return listedSpaceRole(space);
+}
 
 export async function initPopupStore(spaceId: string) {
+  const viewerUserId = authUtils.getUserId();
+  const assertCanEdit = async () => {
+    if (
+      viewerUserId &&
+      (await readSpaceRole(viewerUserId, spaceId)) === "viewer"
+    )
+      throw new ReadOnlySpaceError();
+  };
+  await assertCanEdit();
   const dbName = "space-" + spaceId;
   const persistentDriverKind = await resolvePersistentDriverKind(dbName);
   const clientId = getClientId(dbName, persistentDriverKind);
@@ -50,10 +71,14 @@ export async function initPopupStore(spaceId: string) {
     syncStateTable,
   ];
 
+  const userId = authUtils.getUserId();
   const asyncDB = await withStoreStartupLock(dbName, async () => {
     const persistentDriver = await openPersistentDriver(dbName);
     const db = new DB(persistentDriver, {
-      traits: [dbIdTrait("space", spaceId)],
+      traits: [
+        dbIdTrait("space", spaceId),
+        ...(userId ? [currentUserTrait(userId)] : []),
+      ],
       ...hyperDBStrictOptions,
     });
 
@@ -81,6 +106,8 @@ export async function initPopupStore(spaceId: string) {
 
   return {
     async createInboxTask(title: string) {
+      // The popup outlives a role change made while it was hidden.
+      await assertCanEdit();
       const result = await asyncDispatch(
         asyncDB,
         (function* () {

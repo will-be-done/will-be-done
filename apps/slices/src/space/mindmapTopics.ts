@@ -1,5 +1,6 @@
 import { selectFrom, v } from "@will-be-done/hyperdb";
 import { selector } from "../builders";
+import { keepCreatedBy } from "../traits";
 import {
   type Mindmap,
   type MindmapNode,
@@ -10,7 +11,7 @@ import {
 
 // Written with the map, but stood in for while its row has not synced yet.
 export const mindmapRootNode = (
-  mindmap: Pick<Mindmap, "id" | "createdAt">,
+  mindmap: Pick<Mindmap, "id" | "createdAt" | "createdBy" | "createdByAgent">,
 ): MindmapNode => ({
   type: mindmapNodeType,
   id: mindmap.id,
@@ -22,6 +23,7 @@ export const mindmapRootNode = (
   title: "",
   collapsed: false,
   createdAt: mindmap.createdAt,
+  ...keepCreatedBy(mindmap),
 });
 
 /** A node by ID, or the central topic's stand-in while its row is missing. */

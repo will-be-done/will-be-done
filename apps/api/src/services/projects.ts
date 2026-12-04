@@ -19,6 +19,7 @@ export interface PublicProject {
   title: string;
   icon: string;
   isInbox: boolean;
+  createdBy: string | null;
   createdAt: number;
 }
 
@@ -27,9 +28,10 @@ function toPublicProject({
   title,
   icon,
   isInbox,
+  createdBy,
   createdAt,
-}: PublicProject): PublicProject {
-  return { id, title, icon, isInbox, createdAt };
+}: Omit<PublicProject, "createdBy"> & { createdBy?: string }): PublicProject {
+  return { id, title, icon, isInbox, createdBy: createdBy ?? null, createdAt };
 }
 
 export async function listSpaceProjects({

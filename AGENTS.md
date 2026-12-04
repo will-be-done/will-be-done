@@ -23,6 +23,7 @@
 - ExternalCalendar: a read-only calendar mirrored by the server from a connected CalDAV account or ICS link. Its connection and credentials live in the server's main DB, not in the space.
 - ExternalEvent: one read-only event series of an ExternalCalendar, identified by its iCalendar UID, stored as raw iCalendar text with series bounds.
 - ExternalEventOccurrence: a derived occurrence of an ExternalEvent, expanded on read for a time range. Events are fixed instants, unlike floating Task times.
+- MemberProfile: a server-written record of a space user's email, used to name creators.
 - SpaceMigration: a record that a space-level migration has been applied.
 - Model / AnyModel: a syncable domain object from the space tables.
 - ModelType / AnyModelType: a model discriminator used to route domain objects and include the virtual `stash` type.
@@ -107,6 +108,11 @@ mindmap behavior changes.
 
 Before changing the search index, tokenizer, ranking, highlighting, which models are searchable,
 or how results open, read @docs/search.md. Update it in the same change.
+
+# Sharing
+
+Before changing space membership, roles, invites, or how viewers are kept from
+writing, read @docs/sharing.md and update it in the same change.
 
 # Query Performance
 

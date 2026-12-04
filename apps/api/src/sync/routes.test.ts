@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import {
   createAction,
+  createSelector,
   DB,
   execSync,
+  selectAsync,
   selectFrom,
   syncDispatch,
   upsert,
@@ -15,12 +17,14 @@ import {
   SYNC_V4_MAX_FUTURE_SKEW_MS,
   SYNC_V4_SESSION_TTL_MS,
 } from "@will-be-done/slices/common";
+import { memberProfiles, projectsTable } from "@will-be-done/slices/space";
 import { createAppRouter } from "../appRouter";
-import { userDBConfig } from "../db/configs";
+import { spaceDBConfig, userDBConfig } from "../db/configs";
 import * as databases from "../db/db";
 import { createServer } from "../server";
 import { register, tokensTable, usersTable } from "../slices/authSlice";
 import { dbsTable } from "../slices/dbSlice";
+import { sharingTables, spaceMembersTable } from "../sharing/tables";
 import { syncUploadSessionsTable } from "./tables";
 
 const sha256 = (value: string) =>
@@ -40,6 +44,28 @@ const overwriteSessionMaxObservedClock = testAction({
   },
 });
 
+const projectIds = createSelector()({
+  name: "testProjectIds",
+  args: {},
+  handler: function* () {
+    return (yield* selectFrom(projectsTable, "byIds")).map((row) => row.id);
+  },
+});
+
+const setMember = testAction({
+  name: "setMember",
+  args: {
+    spaceId: v.string(),
+    userId: v.string(),
+    role: v.union(v.literal("editor"), v.literal("viewer")),
+  },
+  handler: function* ({ spaceId, userId, role }) {
+    yield* upsert(spaceMembersTable, [
+      { id: `${spaceId}:${userId}`, spaceId, userId, role, createdAt: 0 },
+    ]);
+  },
+});
+
 describe("sync v4 routes", () => {
   afterEach(() => {
     mock.restore();
@@ -47,7 +73,9 @@ describe("sync v4 routes", () => {
 
   test("checksums the exact frozen upload payload before parsing it", async () => {
     const mainDB = new DB(new BptreeInmemDriver());
-    execSync(mainDB.loadTables([usersTable, tokensTable, dbsTable]));
+    execSync(
+      mainDB.loadTables([usersTable, tokensTable, dbsTable, ...sharingTables]),
+    );
     const auth = syncDispatch(
       mainDB,
       register({ email: "user@example.com", hashedPassword: "hash" }),
@@ -76,7 +104,7 @@ describe("sync v4 routes", () => {
         url: `/api/sync/v4/user/${auth.userId}/sessions`,
         headers: { authorization: `Bearer ${auth.token}` },
         payload: {
-          syncVersion: 10,
+          syncVersion: 11,
           dbId: auth.userId,
           dbType: "user",
           clientId: "client",
@@ -94,7 +122,7 @@ describe("sync v4 routes", () => {
         url: `/api/sync/v4/user/${auth.userId}/sessions`,
         headers: { authorization: `Bearer ${auth.token}` },
         payload: {
-          syncVersion: 10,
+          syncVersion: 11,
           dbId: auth.userId,
           dbType: "user",
           clientId: "client",
@@ -277,6 +305,154 @@ describe("sync v4 routes", () => {
       expect(expiredResponse.json() as { error: string }).toEqual({
         error: "Sync upload session is not active",
       });
+    } finally {
+      await server.close();
+    }
+  });
+
+  test("a member demoted to viewer can't get staged changes applied", async () => {
+    const mainDB = new DB(new BptreeInmemDriver());
+    execSync(
+      mainDB.loadTables([usersTable, tokensTable, dbsTable, ...sharingTables]),
+    );
+    const auth = syncDispatch(
+      mainDB,
+      register({ email: "member@example.com", hashedPassword: "hash" }),
+    );
+    const spaceId = "space-1";
+    const setRole = (role: "editor" | "viewer") =>
+      syncDispatch(mainDB, setMember({ spaceId, userId: auth.userId, role }));
+    setRole("editor");
+    const config = spaceDBConfig(spaceId);
+    const spaceDB = new DB(new BptreeInmemDriver());
+    execSync(spaceDB.loadTables(config.persistDBTables));
+    spyOn(databases, "getHyperDB").mockResolvedValue({
+      db: spaceDB,
+      dbConfig: config,
+      nextClock: Object.assign(() => "", { observe: () => {} }),
+      clientId: "server",
+    } as never);
+
+    const server = createServer({
+      appRouter: createAppRouter({ mainDB, captchaConfig: null }),
+      logger: false,
+      serveFrontend: false,
+      mainDB,
+    });
+    const request = (
+      method: "POST" | "PUT",
+      path: string,
+      payload: Record<string, unknown>,
+    ) =>
+      server.inject({
+        method,
+        url: `/api/sync/v4/space/${spaceId}${path}`,
+        headers: { authorization: `Bearer ${auth.token}` },
+        payload,
+      });
+    const openSession = async () => {
+      const response = await request("POST", "/sessions", {
+        syncVersion: 11,
+        dbId: spaceId,
+        dbType: "space",
+        clientId: "client",
+        expectedAcceptedClientCursor: null,
+        coveredClientCursor: null,
+        expectedAcknowledgedServerRevision: 0,
+        appliedServerRevision: 0,
+      });
+      expect(response.statusCode).toBe(200);
+      return (response.json() as { uploadId: string }).uploadId;
+    };
+    const clock = formatHlc({
+      physical: Date.now(),
+      logical: 0,
+      actorId: "client",
+    });
+    const chunk = (id: string) => {
+      const row = {
+        type: "project",
+        id,
+        title: "Project",
+        icon: "",
+        isInbox: false,
+        orderToken: "a0",
+        createdAt: 0,
+      };
+      const payload = JSON.stringify([
+        {
+          tableName: "projects",
+          data: [
+            {
+              row,
+              change: {
+                id: `projects:${id}`,
+                entityId: id,
+                tableName: "projects",
+                createdAt: clock,
+                updatedAt: clock,
+                deletedAt: null,
+                clientId: "client",
+                changes: Object.fromEntries(
+                  Object.keys(row).map((key) => [key, clock]),
+                ),
+              },
+            },
+          ],
+        },
+      ]);
+      return { checksum: sha256(payload), payload };
+    };
+    try {
+      const uploadId = await openSession();
+      // Syncing records who the member is, so clients can name creators.
+      expect(
+        await selectAsync(spaceDB, { selector: memberProfiles, args: {} }),
+      ).toMatchObject([{ id: auth.userId, email: "member@example.com" }]);
+      const staged = chunk("staged");
+      expect(
+        (await request("PUT", `/sessions/${uploadId}/chunks/0`, staged))
+          .statusCode,
+      ).toBe(200);
+
+      setRole("viewer");
+      const refused = await request(
+        "PUT",
+        `/sessions/${uploadId}/chunks/1`,
+        chunk("refused"),
+      );
+      expect(refused.statusCode).toBe(403);
+      expect(refused.json()).toMatchObject({ code: "SPACE_READ_ONLY" });
+
+      const commit = (
+        chunkCount: number,
+        changeCount: number,
+        checksum: string,
+      ) =>
+        request("POST", `/sessions/${uploadId}/commit`, {
+          chunkCount,
+          changeCount,
+          throughCursor: null,
+          checksum,
+        });
+      const full = await commit(1, 1, sha256(staged.checksum));
+      expect(full.statusCode).toBe(403);
+      expect(full.json()).toMatchObject({ code: "SPACE_READ_ONLY" });
+      // Claiming an empty upload doesn't slip the staged chunk through.
+      expect((await commit(0, 0, sha256(""))).statusCode).toBe(409);
+      expect(
+        await selectAsync(spaceDB, { selector: projectIds, args: {} }),
+      ).toEqual([]);
+
+      // An empty upload still syncs, so the viewer keeps downloading.
+      const emptyUploadId = await openSession();
+      const empty = await request("POST", `/sessions/${emptyUploadId}/commit`, {
+        chunkCount: 0,
+        changeCount: 0,
+        throughCursor: null,
+        checksum: sha256(""),
+      });
+      expect(empty.statusCode).toBe(200);
     } finally {
       await server.close();
     }

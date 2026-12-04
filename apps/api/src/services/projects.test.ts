@@ -15,6 +15,7 @@ import {
 } from "@will-be-done/slices/space";
 import * as databases from "../db/db";
 import { dbsTable, getDbById, getDbByIdOrCreate } from "../slices/dbSlice";
+import { sharingTables } from "../sharing/tables";
 import { DatabaseAccessDeniedError } from "./databaseAccess";
 import { spacesTable, spacesTableType } from "@will-be-done/slices/user";
 import { ResourceNotFoundError } from "./errors";
@@ -74,7 +75,7 @@ describe("listSpaceProjects", () => {
     const mainDB = new DB(new BptreeInmemDriver());
     const userDB = new DB(new BptreeInmemDriver());
     const spaceDB = new DB(new BptreeInmemDriver());
-    execSync(mainDB.loadTables([dbsTable]));
+    execSync(mainDB.loadTables([dbsTable, ...sharingTables]));
     syncDispatch(
       mainDB,
       getDbByIdOrCreate({
@@ -107,6 +108,7 @@ describe("listSpaceProjects", () => {
         title: "First",
         icon: "1",
         isInbox: true,
+        createdBy: null,
         createdAt: 100,
       },
       {
@@ -114,6 +116,7 @@ describe("listSpaceProjects", () => {
         title: "Second",
         icon: "2",
         isInbox: false,
+        createdBy: null,
         createdAt: 200,
       },
     ]);
@@ -127,7 +130,7 @@ describe("listSpaceProjects", () => {
     const mainDB = new DB(new BptreeInmemDriver());
     const userDB = new DB(new BptreeInmemDriver());
     const spaceDB = new DB(new BptreeInmemDriver());
-    execSync(mainDB.loadTables([dbsTable]));
+    execSync(mainDB.loadTables([dbsTable, ...sharingTables]));
     execSync(userDB.loadTables([spacesTable]));
     syncDispatch(userDB, seedSpaceMembership({}));
     execSync(spaceDB.loadTables([projectsTable]));
@@ -157,7 +160,7 @@ describe("listSpaceProjects", () => {
     const mainDB = new DB(new BptreeInmemDriver());
     const userDB = new DB(new BptreeInmemDriver());
     const spaceDB = new DB(new BptreeInmemDriver());
-    execSync(mainDB.loadTables([dbsTable]));
+    execSync(mainDB.loadTables([dbsTable, ...sharingTables]));
     execSync(userDB.loadTables([spacesTable]));
     execSync(spaceDB.loadTables([projectsTable]));
 

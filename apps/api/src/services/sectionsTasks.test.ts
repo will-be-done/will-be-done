@@ -44,6 +44,7 @@ import {
 } from "@will-be-done/slices/space";
 import * as databases from "../db/db";
 import { dbsTable, getDbByIdOrCreate } from "../slices/dbSlice";
+import { sharingTables } from "../sharing/tables";
 import {
   createProjectSection,
   deleteProjectSection,
@@ -184,6 +185,7 @@ const seedDomain = action({
         projectId: "project-1",
         title: "First",
         orderToken: orderA,
+        createdBy: "user-1",
         createdAt: 101,
       },
       {
@@ -277,7 +279,7 @@ function setUpDatabases() {
   const spaceDB = new DB(new BptreeInmemDriver(), {
     traits: [dbIdTrait("space", "a0000000-0000-4000-8000-000000000001")],
   });
-  execSync(mainDB.loadTables([dbsTable]));
+  execSync(mainDB.loadTables([dbsTable, ...sharingTables]));
   syncDispatch(
     mainDB,
     getDbByIdOrCreate({
@@ -334,12 +336,14 @@ describe("section and task services", () => {
         id: "section-1",
         projectId: "project-1",
         title: "First",
+        createdBy: "user-1",
         createdAt: 101,
       },
       {
         id: "section-2",
         projectId: "project-1",
         title: "Second",
+        createdBy: null,
         createdAt: 102,
       },
     ]);

@@ -4,17 +4,20 @@ import {
   deleteSpace,
   getSpaceById,
   listSpaces,
-  updateSpace,
+  spaceRoleOf,
+  type Space,
+  type SpaceRole,
 } from "@will-be-done/slices/user";
 import { userDBConfig } from "../db/configs";
 import { getHyperDB, getMainHyperDB } from "../db/db";
-import { deleteCalendarSourcesBySpace } from "../calendars/sources";
 import { deleteDb } from "../slices/dbSlice";
+import { deleteOrLeaveSpace, renameSpace } from "../sharing/service";
 import { getSpaceDatabase } from "./databaseAccess";
 
 export interface PublicSpace {
   id: string;
   name: string;
+  role: SpaceRole;
   createdAt: string;
   updatedAt: string;
 }
@@ -23,13 +26,9 @@ async function getUserDatabase(userId: string) {
   return (await getHyperDB(userDBConfig(userId))).db;
 }
 
-function toPublicSpace({
-  id,
-  name,
-  createdAt,
-  updatedAt,
-}: PublicSpace): PublicSpace {
-  return { id, name, createdAt, updatedAt };
+function toPublicSpace(space: Space): PublicSpace {
+  const { id, name, createdAt, updatedAt } = space;
+  return { id, name, role: spaceRoleOf(space), createdAt, updatedAt };
 }
 
 export async function listUserSpaces({
@@ -97,6 +96,7 @@ export async function createUserSpace({
   return toPublicSpace(space);
 }
 
+// Owners delete the space for every member; anyone else leaves it.
 export async function deleteUserSpace({
   userId,
   spaceId,
@@ -107,33 +107,30 @@ export async function deleteUserSpace({
   mainDB?: DB;
 }): Promise<boolean> {
   const resolvedMainDB = mainDB ?? (await getMainHyperDB());
-  const userDB = await getUserDatabase(userId);
-  const space = await selectAsync(userDB, {
+  const space = await selectAsync(await getUserDatabase(userId), {
     selector: getSpaceById,
     args: { id: spaceId },
   });
   if (!space) return false;
-
-  await asyncDispatch(resolvedMainDB, deleteDb({ id: spaceId, type: "space" }));
-  await asyncDispatch(
-    resolvedMainDB,
-    deleteCalendarSourcesBySpace({ spaceId }),
-  );
-  return asyncDispatch(userDB, deleteSpace({ id: spaceId }));
+  await deleteOrLeaveSpace(resolvedMainDB, { spaceId, userId });
+  return true;
 }
 
 export async function updateUserSpace({
   userId,
   spaceId,
   name,
+  mainDB,
 }: {
   userId: string;
   spaceId: string;
   name: string;
+  mainDB?: DB;
 }): Promise<PublicSpace | null> {
-  const space = await asyncDispatch(
-    await getUserDatabase(userId),
-    updateSpace({ id: spaceId, name }),
-  );
+  const space = await renameSpace(mainDB ?? (await getMainHyperDB()), {
+    spaceId,
+    userId,
+    name,
+  });
   return space ? toPublicSpace(space) : null;
 }

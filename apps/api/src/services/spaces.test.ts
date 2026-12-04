@@ -9,6 +9,8 @@ import {
 import { calendarSourcesTable } from "../calendars/tables";
 import * as databases from "../db/db";
 import { dbsTable, getDbById } from "../slices/dbSlice";
+import { sharingTables } from "../sharing/tables";
+import { ResourceNotFoundError } from "./errors";
 import {
   createUserSpace,
   deleteUserSpace,
@@ -26,7 +28,9 @@ describe("space service", () => {
     const userDB = new DB(new BptreeInmemDriver());
     const mainDB = new DB(new BptreeInmemDriver());
     execSync(userDB.loadTables([spacesTable]));
-    execSync(mainDB.loadTables([dbsTable, calendarSourcesTable]));
+    execSync(
+      mainDB.loadTables([dbsTable, ...sharingTables, calendarSourcesTable]),
+    );
     spyOn(databases, "getHyperDB").mockImplementation(
       () =>
         ({ db: userDB }) as unknown as ReturnType<typeof databases.getHyperDB>,
@@ -55,15 +59,18 @@ describe("space service", () => {
         userId: "user-1",
         spaceId: created.id,
         name: "Renamed",
+        mainDB,
       }),
     ).toMatchObject({ id: created.id, name: "Renamed" });
-    expect(
-      await updateUserSpace({
+    // eslint-disable-next-line @typescript-eslint/await-thenable -- Bun's rejects matchers are thenable at runtime.
+    await expect(
+      updateUserSpace({
         userId: "user-1",
         spaceId: "missing",
         name: "Missing",
+        mainDB,
       }),
-    ).toBeNull();
+    ).rejects.toBeInstanceOf(ResourceNotFoundError);
     syncDispatch(
       mainDB,
       saveCalendarSource({
@@ -94,12 +101,13 @@ describe("space service", () => {
       }),
     ).toEqual([]);
     expect(await listUserSpaces({ userId: "user-1" })).toEqual([]);
+    // Kept so that nobody else can register the deleted space.
     expect(
       selectSync(mainDB, {
         selector: getDbById,
         args: { id: created.id, type: "space" },
       }),
-    ).toBeUndefined();
+    ).toMatchObject({ userId: "user-1", deletedAt: expect.any(Number) });
     expect(
       await deleteUserSpace({ userId: "user-1", spaceId: created.id, mainDB }),
     ).toBe(false);

@@ -5,10 +5,25 @@
  * Public HTTP API for Will Be Done.
  * OpenAPI spec version: 1.0.0
  */
+/**
+ * Your role in the space. Viewers can read but not change its content.
+ */
+export type ListSpaces200SpacesItemRole =
+  (typeof ListSpaces200SpacesItemRole)[keyof typeof ListSpaces200SpacesItemRole];
+
+export const ListSpaces200SpacesItemRole = {
+  owner: "owner",
+  admin: "admin",
+  editor: "editor",
+  viewer: "viewer",
+} as const;
+
 export type ListSpaces200SpacesItem = {
   /** Space identifier */
   id: string;
   name: string;
+  /** Your role in the space. Viewers can read but not change its content. */
+  role: ListSpaces200SpacesItemRole;
   /**
    * Creation time in ISO 8601 format
    * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
@@ -22,7 +37,7 @@ export type ListSpaces200SpacesItem = {
 };
 
 /**
- * Spaces belonging to the authenticated user
+ * Spaces the authenticated user owns or was invited to
  */
 export type ListSpaces200 = {
   spaces: ListSpaces200SpacesItem[];
@@ -76,10 +91,25 @@ export type CreateSpaceBody = {
   name: string;
 };
 
+/**
+ * Your role in the space. Viewers can read but not change its content.
+ */
+export type CreateSpace201SpaceRole =
+  (typeof CreateSpace201SpaceRole)[keyof typeof CreateSpace201SpaceRole];
+
+export const CreateSpace201SpaceRole = {
+  owner: "owner",
+  admin: "admin",
+  editor: "editor",
+  viewer: "viewer",
+} as const;
+
 export type CreateSpace201Space = {
   /** Space identifier */
   id: string;
   name: string;
+  /** Your role in the space. Viewers can read but not change its content. */
+  role: CreateSpace201SpaceRole;
   /**
    * Creation time in ISO 8601 format
    * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
@@ -156,10 +186,25 @@ export type CreateSpace500 = {
   message: string;
 };
 
+/**
+ * Your role in the space. Viewers can read but not change its content.
+ */
+export type GetSpace200SpaceRole =
+  (typeof GetSpace200SpaceRole)[keyof typeof GetSpace200SpaceRole];
+
+export const GetSpace200SpaceRole = {
+  owner: "owner",
+  admin: "admin",
+  editor: "editor",
+  viewer: "viewer",
+} as const;
+
 export type GetSpace200Space = {
   /** Space identifier */
   id: string;
   name: string;
+  /** Your role in the space. Viewers can read but not change its content. */
+  role: GetSpace200SpaceRole;
   /**
    * Creation time in ISO 8601 format
    * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
@@ -364,10 +409,25 @@ export type UpdateSpaceBody = {
   name?: string;
 };
 
+/**
+ * Your role in the space. Viewers can read but not change its content.
+ */
+export type UpdateSpace200SpaceRole =
+  (typeof UpdateSpace200SpaceRole)[keyof typeof UpdateSpace200SpaceRole];
+
+export const UpdateSpace200SpaceRole = {
+  owner: "owner",
+  admin: "admin",
+  editor: "editor",
+  viewer: "viewer",
+} as const;
+
 export type UpdateSpace200Space = {
   /** Space identifier */
   id: string;
   name: string;
+  /** Your role in the space. Viewers can read but not change its content. */
+  role: UpdateSpace200SpaceRole;
   /**
    * Creation time in ISO 8601 format
    * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
@@ -427,6 +487,26 @@ export type UpdateSpace401 = {
   message: string;
 };
 
+export type UpdateSpace403Code =
+  (typeof UpdateSpace403Code)[keyof typeof UpdateSpace403Code];
+
+export const UpdateSpace403Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type UpdateSpace403 = {
+  code: UpdateSpace403Code;
+  message: string;
+};
+
 export type UpdateSpace404Code =
   (typeof UpdateSpace404Code)[keyof typeof UpdateSpace404Code];
 
@@ -473,6 +553,8 @@ export type ListProjects200ProjectsItem = {
   title: string;
   icon: string;
   isInbox: boolean;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -629,6 +711,8 @@ export type CreateProject201Project = {
   title: string;
   icon: string;
   isInbox: boolean;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -750,6 +834,8 @@ export type GetProject200Project = {
   title: string;
   icon: string;
   isInbox: boolean;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -877,6 +963,8 @@ export type UpdateProject200Project = {
   title: string;
   icon: string;
   isInbox: boolean;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -1170,6 +1258,8 @@ export type MoveProject200Project = {
   title: string;
   icon: string;
   isInbox: boolean;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -1311,6 +1401,8 @@ export type ListProjectSections200SectionsItem = {
   /** Parent project identifier */
   projectId: string;
   title: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -1463,6 +1555,8 @@ export type CreateProjectSection201Section = {
   /** Parent project identifier */
   projectId: string;
   title: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -1604,6 +1698,8 @@ export type GetProjectSection200Section = {
   /** Parent project identifier */
   projectId: string;
   title: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -1730,6 +1826,8 @@ export type UpdateProjectSection200Section = {
   /** Parent project identifier */
   projectId: string;
   title: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -2025,6 +2123,8 @@ export type MoveProjectSection200Section = {
   /** Parent project identifier */
   projectId: string;
   title: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -2206,6 +2306,8 @@ export type ListTasks200TasksItem = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: ListTasks200TasksItemNature;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -2400,6 +2502,8 @@ export type ListScheduledTasks200TasksItem = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: ListScheduledTasks200TasksItemNature;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -2552,6 +2656,8 @@ export type ListSectionItems200ItemsItem =
       /** Parent project section identifier */
       projectSectionId: string;
       nature: "red" | "green" | "unknown";
+      /** ID of the user who created it; null when unknown */
+      createdBy: string | null;
       /**
        * Creation time as Unix milliseconds
        * @minimum 0
@@ -2590,6 +2696,8 @@ export type ListSectionItems200ItemsItem =
       /** Time given to generated tasks for daily or coarser rules */
       time: string | null;
       durationMinutes: number | null;
+      /** ID of the user who created it; null when unknown */
+      createdBy: string | null;
       /**
        * @minimum 0
        * @maximum 9007199254740991
@@ -2609,6 +2717,8 @@ export type ListSectionItems200ItemsItem =
       content?: string;
       /** Parent project section identifier */
       projectSectionId: string;
+      /** ID of the user who created it; null when unknown */
+      createdBy: string | null;
       /**
        * @minimum 0
        * @maximum 9007199254740991
@@ -2805,6 +2915,8 @@ export type CreateSectionTask201Task = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: CreateSectionTask201TaskNature;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -2987,6 +3099,8 @@ export type GetTask200Task = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: GetTask200TaskNature;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -3179,6 +3293,8 @@ export type UpdateTask200Task = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: UpdateTask200TaskNature;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -3600,6 +3716,8 @@ export type ScheduleTask200Task = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: ScheduleTask200TaskNature;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -3815,6 +3933,8 @@ export type MoveTask200Task = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: MoveTask200TaskNature;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -4026,6 +4146,8 @@ export type ListDailyLists200DailyListsItemItemsItem = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: ListDailyLists200DailyListsItemItemsItemNature;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -4207,6 +4329,8 @@ export type ListDailyListItems200ItemsItem = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: ListDailyListItems200ItemsItemNature;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -4424,6 +4548,8 @@ export type CreateTaskTemplate201Template = {
   /** Time given to generated tasks for daily or coarser rules */
   time: string | null;
   durationMinutes: number | null;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -4594,6 +4720,8 @@ export type GetTaskTemplate200Template = {
   /** Time given to generated tasks for daily or coarser rules */
   time: string | null;
   durationMinutes: number | null;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -4773,6 +4901,8 @@ export type UpdateTaskTemplate200Template = {
   /** Time given to generated tasks for daily or coarser rules */
   time: string | null;
   durationMinutes: number | null;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -5057,6 +5187,8 @@ export type MoveTaskTemplate200Template = {
   /** Time given to generated tasks for daily or coarser rules */
   time: string | null;
   durationMinutes: number | null;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -5256,6 +5388,8 @@ export type ConvertTaskToTemplate200Template = {
   /** Time given to generated tasks for daily or coarser rules */
   time: string | null;
   durationMinutes: number | null;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -5406,6 +5540,8 @@ export type ConvertTaskTemplateToTask200Task = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: ConvertTaskTemplateToTask200TaskNature;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -5549,6 +5685,8 @@ export type GetNote200Note = {
   content?: string;
   /** Parent project section identifier */
   projectSectionId: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -5681,6 +5819,8 @@ export type UpdateNote200Note = {
   content?: string;
   /** Parent project section identifier */
   projectSectionId: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -5941,6 +6081,8 @@ export type MoveNote200Note = {
   content?: string;
   /** Parent project section identifier */
   projectSectionId: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -6087,6 +6229,8 @@ export type ConvertTaskToNote200Note = {
   content?: string;
   /** Parent project section identifier */
   projectSectionId: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -6232,6 +6376,8 @@ export type ConvertNoteToTask200Task = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: ConvertNoteToTask200TaskNature;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -6392,6 +6538,8 @@ export type ListTaskChecklistItems200ChecklistItemsItem = {
   parentType: ListTaskChecklistItems200ChecklistItemsItemParentType;
   state: ListTaskChecklistItems200ChecklistItemsItemState;
   content: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -6579,6 +6727,8 @@ export type CreateTaskChecklistItem201ChecklistItem = {
   parentType: CreateTaskChecklistItem201ChecklistItemParentType;
   state: CreateTaskChecklistItem201ChecklistItemState;
   content: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -6743,6 +6893,8 @@ export type ListTaskTemplateChecklistItems200ChecklistItemsItem = {
   parentType: ListTaskTemplateChecklistItems200ChecklistItemsItemParentType;
   state: ListTaskTemplateChecklistItems200ChecklistItemsItemState;
   content: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -6930,6 +7082,8 @@ export type CreateTaskTemplateChecklistItem201ChecklistItem = {
   parentType: CreateTaskTemplateChecklistItem201ChecklistItemParentType;
   state: CreateTaskTemplateChecklistItem201ChecklistItemState;
   content: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -7094,6 +7248,8 @@ export type GetChecklistItem200ChecklistItem = {
   parentType: GetChecklistItem200ChecklistItemParentType;
   state: GetChecklistItem200ChecklistItemState;
   content: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -7252,6 +7408,8 @@ export type UpdateChecklistItem200ChecklistItem = {
   parentType: UpdateChecklistItem200ChecklistItemParentType;
   state: UpdateChecklistItem200ChecklistItemState;
   content: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -7539,6 +7697,8 @@ export type MoveChecklistItem200ChecklistItem = {
   parentType: MoveChecklistItem200ChecklistItemParentType;
   state: MoveChecklistItem200ChecklistItemState;
   content: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -7717,6 +7877,8 @@ export type ListStashTasks200TasksItem = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: ListStashTasks200TasksItemNature;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -7930,6 +8092,8 @@ export type CreateStashTask201Task = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: CreateStashTask201TaskNature;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -8144,6 +8308,8 @@ export type PutTaskInStash200Task = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: PutTaskInStash200TaskNature;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -8405,6 +8571,8 @@ export type ListMindmaps200MindmapsItem = {
   id: string;
   /** Name, plain text. Apps show the central topic's text while it is empty */
   title: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -8554,6 +8722,8 @@ export type CreateMindmap201Mindmap = {
   id: string;
   /** Name, plain text. Apps show the central topic's text while it is empty */
   title: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -8698,6 +8868,8 @@ export type GetMindmap200Mindmap = {
   id: string;
   /** Name, plain text. Apps show the central topic's text while it is empty */
   title: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -8765,6 +8937,8 @@ export type GetMindmap200NodesItem = {
   /** Set on floating topics only */
   position: GetMindmap200NodesItemPosition;
   collapsed: boolean;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -8916,6 +9090,8 @@ export type UpdateMindmap200Mindmap = {
   id: string;
   /** Name, plain text. Apps show the central topic's text while it is empty */
   title: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -9302,6 +9478,8 @@ export type CreateMindmapNode201Node = {
   /** Set on floating topics only */
   position: CreateMindmapNode201NodePosition;
   collapsed: boolean;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -9519,6 +9697,8 @@ export type UpdateMindmapNode200Node = {
   /** Set on floating topics only */
   position: UpdateMindmapNode200NodePosition;
   collapsed: boolean;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -9890,6 +10070,8 @@ export type MoveMindmapNode200Node = {
   /** Set on floating topics only */
   position: MoveMindmapNode200NodePosition;
   collapsed: boolean;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -10046,6 +10228,8 @@ export type SearchSpace200ResultsItem =
       /** Parent project section identifier */
       projectSectionId: string;
       nature: "red" | "green" | "unknown";
+      /** ID of the user who created it; null when unknown */
+      createdBy: string | null;
       /**
        * Creation time as Unix milliseconds
        * @minimum 0
@@ -10074,6 +10258,8 @@ export type SearchSpace200ResultsItem =
       content?: string;
       /** Parent project section identifier */
       projectSectionId: string;
+      /** ID of the user who created it; null when unknown */
+      createdBy: string | null;
       /**
        * @minimum 0
        * @maximum 9007199254740991
@@ -10105,6 +10291,8 @@ export type SearchSpace200ResultsItem =
         y: number;
       } | null;
       collapsed: boolean;
+      /** ID of the user who created it; null when unknown */
+      createdBy: string | null;
       /**
        * @minimum 0
        * @maximum 9007199254740991
@@ -10271,6 +10459,8 @@ export type ListAttachments200AttachmentsItem = {
   size: number;
   /** Hex SHA-256 of the file content */
   sha256: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -10446,6 +10636,8 @@ export type CreateAttachment201Attachment = {
   size: number;
   /** Hex SHA-256 of the file content */
   sha256: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -10633,6 +10825,8 @@ export type GetAttachment200Attachment = {
   size: number;
   /** Hex SHA-256 of the file content */
   sha256: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -11129,6 +11323,8 @@ export type ListItemAttachments200ItemAttachmentsItemAttachment = {
   size: number;
   /** Hex SHA-256 of the file content */
   sha256: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -11321,6 +11517,8 @@ export type CreateItemAttachment201ItemAttachmentAttachment = {
   size: number;
   /** Hex SHA-256 of the file content */
   sha256: string;
+  /** ID of the user who created it; null when unknown */
+  createdBy: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -11795,7 +11993,8 @@ export const getDeleteSpaceUrl = (spaceId: string) => {
 };
 
 /**
- * @summary Delete a space
+ * The owner deletes the space for every member. Anyone else leaves it.
+ * @summary Delete or leave a space
  */
 export const deleteSpace = async (
   spaceId: string,
@@ -11831,6 +12030,11 @@ export type updateSpaceResponse401 = {
   status: 401;
 };
 
+export type updateSpaceResponse403 = {
+  data: UpdateSpace403;
+  status: 403;
+};
+
 export type updateSpaceResponse404 = {
   data: UpdateSpace404;
   status: 404;
@@ -11847,6 +12051,7 @@ export type updateSpaceResponseSuccess = updateSpaceResponse200 & {
 export type updateSpaceResponseError = (
   | updateSpaceResponse400
   | updateSpaceResponse401
+  | updateSpaceResponse403
   | updateSpaceResponse404
   | updateSpaceResponse500
 ) & {
@@ -11862,6 +12067,7 @@ export const getUpdateSpaceUrl = (spaceId: string) => {
 };
 
 /**
+ * Renames the space for every member. Only owners and admins can rename it.
  * @summary Update a space
  */
 export const updateSpace = async (

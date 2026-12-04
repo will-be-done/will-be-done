@@ -7,6 +7,7 @@ import {
 } from "@will-be-done/hyperdb";
 import { uuidv7 } from "uuidv7";
 import { action, selector } from "../builders";
+import { createdByField, keepCreatedBy } from "../traits";
 import { appById, appCanDrop } from "./app";
 import {
   projectSectionItemById,
@@ -181,6 +182,7 @@ export const createNoteNextToSectionItem = action({
         position,
       ),
       createdAt: Date.now(),
+      ...(yield* createdByField()),
     };
     yield* insert(notesTable, [note]);
     return note;
@@ -229,6 +231,7 @@ export const convertTaskToNote = action({
       projectSectionId: task.projectSectionId,
       orderToken: task.orderToken,
       createdAt: task.createdAt,
+      ...keepCreatedBy(task),
     };
     yield* insert(notesTable, [note]);
     return note;
@@ -262,6 +265,7 @@ export const convertNoteToTask = action({
       orderToken: note.orderToken,
       lastToggledAt: Date.now(),
       createdAt: note.createdAt,
+      ...keepCreatedBy(note),
       nature: "unknown",
       templateId: null,
       templateDate: null,

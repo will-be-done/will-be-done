@@ -4,8 +4,7 @@ import {
   type ReplaceItem,
   runDirectly,
 } from "@/components/Task/useNoteConversion.ts";
-import { CalendarDays, RefreshCw } from "lucide-react";
-import { format } from "date-fns";
+import { RefreshCw } from "lucide-react";
 import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
 import { useAsyncSelector } from "@will-be-done/hyperdb/react";
 import { buildFocusKey, useFocusStore } from "@/store/focusSlice.ts";
@@ -24,6 +23,7 @@ import { MoveModal } from "@/components/MoveTaskModel/MoveModel.tsx";
 import { RepeatModal } from "@/components/RepeatModal/RepeatModal.tsx";
 import {
   EditableTitle,
+  CreatedDetailRows,
   DetailRow,
   detailValueClass,
   ProjectDetailRow,
@@ -194,12 +194,10 @@ export function TemplateBody({
             }
           />
 
-          <DetailRow
-            icon={<CalendarDays className="h-3 w-3 shrink-0" />}
-            label="Created"
-          >
-            {format(new Date(template.createdAt), "MMM d, yyyy, h:mm a")}
-          </DetailRow>
+          <CreatedDetailRows
+            createdAt={template.createdAt}
+            createdBy={template.createdBy}
+          />
         </>
       }
       checklist={

@@ -13,6 +13,7 @@ import {
   generateNJitteredKeysBetween,
 } from "fractional-indexing-jittered";
 import { uuidv7 } from "uuidv7";
+import { createdByField, withoutCreator } from "../traits";
 import { action, selector } from "../builders";
 import {
   normalizeRichTextMarkdown,
@@ -86,7 +87,7 @@ export const isMindmapRoot = (node: Pick<MindmapNode, "id" | "mindmapId">) =>
 
 /** A new map's center topic starts as its name, which is plain text. */
 export const newMindmapRootNode = (
-  mindmap: Pick<Mindmap, "id" | "title" | "createdAt">,
+  mindmap: Pick<Mindmap, "id" | "title" | "createdAt" | "createdBy">,
 ): MindmapNode => ({
   ...mindmapRootNode(mindmap),
   title: plainTextToRichTextMarkdown(mindmap.title, "title"),
@@ -595,6 +596,7 @@ export const createMindmap = action({
       title: title ?? "",
       orderToken: generateJitteredKeyBetween(last?.orderToken ?? null, null),
       createdAt: Date.now(),
+      ...(yield* createdByField()),
     };
     yield* insert(mindmapsTable, [mindmap]);
     yield* insert(mindmapNodesTable, [newMindmapRootNode(mindmap)]);
@@ -772,6 +774,7 @@ export const createMindmapNode = action({
       title: taskId === undefined && noteId === undefined ? (title ?? "") : "",
       collapsed: false,
       createdAt: Date.now(),
+      ...(yield* createdByField()),
     });
     yield* insert(mindmapNodesTable, [node]);
     yield* ensureInlineAttachmentLinks(mindmapNodeType, node.id, node);
@@ -1025,6 +1028,7 @@ export const pasteMindmapNodes = action({
         (child) => mode === "cut" || copied.has(child.id) || isGone(child),
       );
     const now = Date.now();
+    const createdBy = yield* createdByField();
     const created: MindmapNode[] = [];
     const copiedTopics: { originalId: string; copyId: string }[] = [];
     const rebuild = (
@@ -1051,7 +1055,7 @@ export const pasteMindmapNodes = action({
         y: _y,
         noteId: _noteId,
         ...rest
-      } = isItem ? asItemNode(source) : source;
+      } = withoutCreator(isItem ? asItemNode(source) : source);
       const node: MindmapNode = {
         ...rest,
         id: uuidv7(),
@@ -1063,6 +1067,7 @@ export const pasteMindmapNodes = action({
         ...(noteId ? { noteId } : {}),
         ...point,
         createdAt: now,
+        ...createdBy,
       };
       created.push(node);
       if (!isItem)
@@ -1152,6 +1157,7 @@ export const pasteMindmapOutline = action({
       outline.length,
     );
     const now = Date.now();
+    const createdBy = yield* createdByField();
     const created: MindmapNode[] = [];
     const build = (
       items: MindmapOutline[],
@@ -1172,6 +1178,7 @@ export const pasteMindmapOutline = action({
           title: item.title,
           collapsed: false,
           createdAt: now,
+          ...createdBy,
         };
         created.push(node);
         build(

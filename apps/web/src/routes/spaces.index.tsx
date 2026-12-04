@@ -41,11 +41,26 @@ import {
   deleteSpace,
 } from "@will-be-done/slices/user";
 import { userDBConfig } from "@/store/configs";
+import { redirectToPendingInvite, showRenamedSpace } from "@/lib/spaceSharing";
+import { PendingInvites } from "@/components/SpaceSettings/PendingInvites";
+import { canManage, spaceRoleOf } from "@will-be-done/slices/user";
+import { roleLabels } from "@/lib/spaceSharing";
+import { useMutation } from "@tanstack/react-query";
 import { captureWebAnalytics } from "@/lib/analytics";
 import {
   InitialSyncGate,
   LoadingScreen,
 } from "@/components/Layout/LoadingScreen";
+
+// Not on the server yet (created offline), or the server is unreachable:
+// the change applies to this user's own list only, as before sharing.
+const localOnly = (error: unknown) => {
+  const code =
+    error instanceof Error && "data" in error
+      ? (error.data as { code?: string } | undefined)?.code
+      : undefined;
+  return code === "NOT_FOUND" || !navigator.onLine;
+};
 
 export const Route = createFileRoute("/spaces/")({
   component: SpacePage,
@@ -60,6 +75,7 @@ export const Route = createFileRoute("/spaces/")({
     if (!authUtils.isAuthenticated() || !authUtils.getUserId()) {
       throw redirect({ to: "/login" });
     }
+    redirectToPendingInvite();
   },
   loader: async () => {
     const userId = authUtils.getUserId();
@@ -117,27 +133,63 @@ function SpacePageComponent() {
     e.preventDefault();
     e.stopPropagation();
 
-    const name = await promptDialog("Enter new space name:", currentName);
-    if (name?.trim() && name !== currentName) {
-      await dispatch(updateSpace({ id: spaceId, name: name }));
+    const name = (
+      await promptDialog("Enter new space name:", currentName)
+    )?.trim();
+    if (!name || name === currentName) return;
+    try {
+      await rename.mutateAsync({ spaceId, name });
+      await showRenamedSpace(spaceId, name);
+    } catch (error) {
+      if (!localOnly(error)) {
+        window.alert(
+          error instanceof Error ? error.message : "Could not rename space",
+        );
+        return;
+      }
+      await dispatch(updateSpace({ id: spaceId, name }));
       authUtils.setSpaceNames([{ spaceId, name }]);
     }
   };
 
+  // Fail offline instead of pausing, so the local fallback runs now.
+  const rename = useMutation(
+    trpc.sharing.rename.mutationOptions({ networkMode: "always" }),
+  );
+  const deleteOrLeave = useMutation(
+    trpc.sharing.deleteOrLeave.mutationOptions({ networkMode: "always" }),
+  );
+
   const handleDeleteSpace = async (
     spaceId: string,
     spaceName: string,
+    owner: boolean,
     e: React.MouseEvent,
   ) => {
     e.preventDefault();
     e.stopPropagation();
 
     const ok = window.confirm(
-      `Are you sure you want to delete space "${spaceName}"? This action cannot be undone.`,
+      owner
+        ? `Are you sure you want to delete space "${spaceName}"? It is deleted for everyone you shared it with. This action cannot be undone.`
+        : `Leave space "${spaceName}"? You'll need a new invite to join again.`,
     );
 
     if (!ok) return;
 
+    try {
+      await deleteOrLeave.mutateAsync({
+        spaceId,
+        action: owner ? "delete" : "leave",
+      });
+    } catch (error) {
+      if (!localOnly(error)) {
+        window.alert(
+          error instanceof Error ? error.message : "Could not delete space",
+        );
+        return;
+      }
+    }
     await dispatch(deleteSpace({ id: spaceId }));
     captureWebAnalytics({
       name: "space_deleted",
@@ -212,6 +264,8 @@ function SpacePageComponent() {
         </div>
       </div>
 
+      <PendingInvites />
+
       {/* Spaces grid */}
       {spaces.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -226,29 +280,49 @@ function SpacePageComponent() {
               className="group relative overflow-hidden rounded-lg bg-white/[0.03] p-5 ring-1 ring-white/[0.06] transition-all hover:bg-white/[0.05] hover:ring-white/[0.1]"
             >
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <span className="text-[15px] font-medium text-white">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="truncate text-[15px] font-medium text-white">
                     {space.name}
                   </span>
+                  {spaceRoleOf(space) !== "owner" && (
+                    <span className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[11px] text-slate-400">
+                      Shared · {roleLabels[spaceRoleOf(space)]}
+                    </span>
+                  )}
                 </div>
                 <div className="relative z-10 flex items-center opacity-0 transition-opacity group-hover:opacity-100">
+                  {canManage(spaceRoleOf(space)) && (
+                    <button
+                      onClick={(e) =>
+                        void handleUpdateSpace(space.id, space.name, e)
+                      }
+                      className="cursor-pointer rounded-md p-1 text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-blue-400"
+                      aria-label="Edit space"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                  )}
                   <button
                     onClick={(e) =>
-                      void handleUpdateSpace(space.id, space.name, e)
-                    }
-                    className="cursor-pointer rounded-md p-1 text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-blue-400"
-                    aria-label="Edit space"
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={(e) =>
-                      void handleDeleteSpace(space.id, space.name, e)
+                      void handleDeleteSpace(
+                        space.id,
+                        space.name,
+                        spaceRoleOf(space) === "owner",
+                        e,
+                      )
                     }
                     className="cursor-pointer rounded-md p-1 mr-1.5 text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-red-400"
-                    aria-label="Delete space"
+                    aria-label={
+                      spaceRoleOf(space) === "owner"
+                        ? "Delete space"
+                        : "Leave space"
+                    }
                   >
-                    <Trash2 className="h-4 w-4" />
+                    {spaceRoleOf(space) === "owner" ? (
+                      <Trash2 className="h-4 w-4" />
+                    ) : (
+                      <LogOut className="h-4 w-4" />
+                    )}
                   </button>
                 </div>
               </div>

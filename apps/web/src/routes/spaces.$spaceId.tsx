@@ -9,11 +9,15 @@ import {
 } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
-import { type SubscribableDB } from "@will-be-done/hyperdb";
+import { selectAsync, type SubscribableDB } from "@will-be-done/hyperdb";
+import { getSpaceById, type SpaceRole } from "@will-be-done/slices/user";
+import { listedSpaceRole, setSpaceReadOnly } from "@/store/spaceAccess";
+import { SpaceRoleProvider } from "@/components/SpaceRole";
 import { DBProvider } from "@will-be-done/hyperdb/react";
 import { initDbStore } from "@/store/load.ts";
 import { authUtils } from "@/lib/auth";
 import { isDemoMode } from "@/lib/demoMode";
+import { redirectToPendingInvite } from "@/lib/spaceSharing";
 import {
   demoSpaceDBConfig,
   spaceDBConfig,
@@ -36,18 +40,26 @@ export const Route = createFileRoute("/spaces/$spaceId")({
   component: RouteComponent,
   validateSearch: zodValidator(searchParams),
   beforeLoad: ({ params }) => {
+    if (!isDemoMode()) redirectToPendingInvite();
+    const spacePromise = loadSpaceDb(params.spaceId);
     return {
-      spaceDbPromise: loadSpaceDb(params.spaceId),
+      spacePromise,
+      spaceDbPromise: spacePromise.then(({ spaceDb }) => spaceDb),
     };
   },
   loader: ({ context }) => {
-    return context.spaceDbPromise;
+    return context.spacePromise;
   },
   pendingComponent: () => <LoadingScreen label="Loading space" />,
 });
 
 async function loadSpaceDb(spaceId: string) {
-  if (isDemoMode()) return initDbStore(demoSpaceDBConfig());
+  if (isDemoMode())
+    return {
+      spaceDb: await initDbStore(demoSpaceDBConfig()),
+      userDb: null,
+      role: "owner" as SpaceRole,
+    };
 
   const userId = authUtils.getUserId();
   if (!userId || !authUtils.getToken()) {
@@ -55,12 +67,23 @@ async function loadSpaceDb(spaceId: string) {
   }
 
   authUtils.setLastUsedSpaceId(spaceId);
-  await initDbStore(userDBConfig(userId));
-  return initDbStore(spaceDBConfig(spaceId));
+  const userDb = (await initDbStore(userDBConfig(userId))) as SubscribableDB;
+  const space = await selectAsync(userDb, {
+    selector: getSpaceById,
+    args: { id: spaceId },
+  });
+  const role = listedSpaceRole(space);
+  // Known before the space opens, so its startup writes respect it.
+  setSpaceReadOnly(spaceId, role === "viewer");
+  return {
+    spaceDb: await initDbStore(spaceDBConfig(spaceId, userId)),
+    userDb,
+    role,
+  };
 }
 
 function RouteComponent() {
-  const newStore = Route.useLoaderData();
+  const { spaceDb: newStore, userDb, role } = Route.useLoaderData();
   const { spaceId } = Route.useParams();
 
   useEffect(() => {
@@ -72,22 +95,24 @@ function RouteComponent() {
   }, [spaceId]);
 
   return (
-    <DBProvider value={newStore as SubscribableDB}>
-      <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
-        <InitialSyncGate showProgress>
-          <KeyPressedCtxProvider>
-            <div className="relative h-full">
-              <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-10 [app-region:drag]" />
+    <SpaceRoleProvider userDb={userDb} spaceId={spaceId} initialRole={role}>
+      <DBProvider value={newStore as SubscribableDB}>
+        <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
+          <InitialSyncGate showProgress>
+            <KeyPressedCtxProvider>
+              <div className="relative h-full">
+                <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-10 [app-region:drag]" />
 
-              <GlobalListener />
-              <ResetFocusOnNavigate />
+                <GlobalListener />
+                <ResetFocusOnNavigate />
 
-              <Outlet />
-            </div>
-          </KeyPressedCtxProvider>
-        </InitialSyncGate>
-      </ThemeProvider>
-    </DBProvider>
+                <Outlet />
+              </div>
+            </KeyPressedCtxProvider>
+          </InitialSyncGate>
+        </ThemeProvider>
+      </DBProvider>
+    </SpaceRoleProvider>
   );
 }
 

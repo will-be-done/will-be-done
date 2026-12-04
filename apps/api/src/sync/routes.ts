@@ -1,10 +1,15 @@
-import type { DB } from "@will-be-done/hyperdb";
+import { asyncDispatch, type DB } from "@will-be-done/hyperdb";
 import type { FastifyPluginAsync } from "fastify";
 import { ZodError } from "zod";
+import { SyncCommitRequestSchema } from "@will-be-done/slices/common";
+import { recordMemberProfile } from "@will-be-done/slices/space";
 import { dbConfigByType } from "../db/configs";
 import { getHyperDB } from "../db/db";
 import { authenticateRequest } from "../services/authentication";
-import { ensureDatabaseAccessOrCreate } from "../services/databaseAccess";
+import {
+  ensureDatabaseAccessOrCreate,
+  SpaceReadOnlyError,
+} from "../services/databaseAccess";
 import {
   SyncClockSkewError,
   SyncClientCursorAdvancedError,
@@ -33,15 +38,24 @@ const prepare = async (
   request: Parameters<typeof authenticateRequest>[0],
   params: DatabaseParams,
   mainDB?: DB,
+  { write = false, recordMember = false } = {},
 ) => {
   if (params.dbType !== "user" && params.dbType !== "space") {
     throw new SyncInvalidRequestError("Invalid database type");
   }
   const user = await authenticateRequest(request, undefined, mainDB);
   if (!user) return null;
-  await ensureDatabaseAccessOrCreate({ ...params, userId: user.id }, mainDB);
+  await ensureDatabaseAccessOrCreate(
+    { ...params, userId: user.id, write },
+    mainDB,
+  );
   const config = dbConfigByType(params.dbType, params.dbId);
   const hyper = await getHyperDB(config);
+  if (recordMember && params.dbType === "space")
+    await asyncDispatch(
+      hyper.db,
+      recordMemberProfile({ userId: user.id, email: user.email }),
+    );
   return createServerSyncV4({
     db: hyper.db,
     dbConfig: config,
@@ -92,6 +106,11 @@ export const syncV4Routes: FastifyPluginAsync<{ mainDB?: DB }> = async (
     }
     const knownError =
       error instanceof Error ? error : new Error(String(error));
+    if (knownError instanceof SpaceReadOnlyError) {
+      return reply
+        .code(403)
+        .send({ error: knownError.message, code: knownError.code });
+    }
     if (knownError.name === "DatabaseAccessDeniedError") {
       return reply.code(403).send({ error: "Forbidden" });
     }
@@ -126,7 +145,10 @@ export const syncV4Routes: FastifyPluginAsync<{ mainDB?: DB }> = async (
     "/:dbType/:dbId/sessions",
     { bodyLimit: SYNC_V4_SMALL_BODY_LIMIT },
     async (request, reply) => {
-      const sync = await prepare(request, request.params, options.mainDB);
+      // Once per session: keeps the member's email current for other members.
+      const sync = await prepare(request, request.params, options.mainDB, {
+        recordMember: true,
+      });
       if (!sync) return reply.code(401).send({ error: "Unauthorized" });
       return await sync.createSession(request.body);
     },
@@ -136,7 +158,10 @@ export const syncV4Routes: FastifyPluginAsync<{ mainDB?: DB }> = async (
     "/:dbType/:dbId/sessions/:uploadId/chunks/:sequence",
     { bodyLimit: SYNC_V4_CHUNK_BODY_LIMIT },
     async (request, reply) => {
-      const sync = await prepare(request, request.params, options.mainDB);
+      // Viewers sync with empty uploads; any staged change is a write.
+      const sync = await prepare(request, request.params, options.mainDB, {
+        write: true,
+      });
       if (!sync) return reply.code(401).send({ error: "Unauthorized" });
       return await sync.putChunk(
         request.params.uploadId,
@@ -150,7 +175,11 @@ export const syncV4Routes: FastifyPluginAsync<{ mainDB?: DB }> = async (
     "/:dbType/:dbId/sessions/:uploadId/commit",
     { bodyLimit: SYNC_V4_SMALL_BODY_LIMIT },
     async (request, reply) => {
-      const sync = await prepare(request, request.params, options.mainDB);
+      // Recheck: the member may have lost write access since staging chunks.
+      const { chunkCount } = SyncCommitRequestSchema.parse(request.body);
+      const sync = await prepare(request, request.params, options.mainDB, {
+        write: chunkCount > 0,
+      });
       if (!sync) return reply.code(401).send({ error: "Unauthorized" });
       return await sync.commit(request.params.uploadId, request.body);
     },

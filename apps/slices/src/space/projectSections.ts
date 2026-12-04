@@ -30,7 +30,7 @@ import { updateTemplate } from "./taskTemplates";
 import { updateNote } from "./notes";
 import { defaultProject } from "./projects";
 import { generateJitteredKeyBetween } from "fractional-indexing-jittered";
-import { genUUIDV5 } from "../traits";
+import { createdByField, genUUIDV5 } from "../traits";
 import {
   projectSectionType,
   projectSectionsTable,
@@ -337,6 +337,7 @@ export const createProjectSection = action({
       projectId: sectionDraft.projectId,
       orderToken: orderToken,
       createdAt: Date.now(),
+      ...(yield* createdByField()),
     };
 
     yield* insert(projectSectionsTable, [section]);
@@ -406,6 +407,7 @@ export const createNoteInSection = action({
       id: uuidv7(),
       title: "",
       createdAt: Date.now(),
+      ...(yield* createdByField()),
       ...noteAttrs,
       orderToken,
       projectSectionId,

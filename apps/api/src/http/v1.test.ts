@@ -25,6 +25,7 @@ import * as databases from "../db/db";
 import { createServer } from "../server";
 import { register, tokensTable, usersTable } from "../slices/authSlice";
 import { dbsTable } from "../slices/dbSlice";
+import { sharingTables } from "../sharing/tables";
 import type { BackendAnalyticsEvent } from "../analytics";
 import { getEnvConfig } from "../env";
 
@@ -37,7 +38,9 @@ const startApi = (templates: TaskTemplate[]) => {
   const spaceDB = new DB(new BptreeInmemDriver(), {
     traits: [dbIdTrait("space", "a0000000-0000-4000-8000-000000000001")],
   });
-  execSync(mainDB.loadTables([usersTable, tokensTable, dbsTable]));
+  execSync(
+    mainDB.loadTables([usersTable, tokensTable, dbsTable, ...sharingTables]),
+  );
   execSync(userDB.loadTables([spacesTable]));
   execSync(spaceDB.loadTables(registeredSpaceSyncableTables));
 

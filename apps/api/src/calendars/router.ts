@@ -19,7 +19,12 @@ import {
 import { calendarSourceById, calendarSourcesBySpace } from "./sources";
 import { calendarSyncWindows } from "./tables";
 
-type CheckSpaceAccess = (spaceId: string, userId: string) => Promise<void>;
+// Mirrored events are written into the space, so connecting needs write access.
+type CheckSpaceAccess = (
+  spaceId: string,
+  userId: string,
+  write: boolean,
+) => Promise<void>;
 
 const httpUrl = z
   .string()
@@ -32,7 +37,11 @@ export function calendarsRouter(
   calendars: Context.Context<CalendarServices> | undefined,
   checkSpaceAccess: CheckSpaceAccess,
 ) {
-  const ownedSource = async (sourceId: string, userId: string) => {
+  const ownedSource = async (
+    sourceId: string,
+    userId: string,
+    write = true,
+  ) => {
     const source = await selectAsync(mainDB, {
       selector: calendarSourceById,
       args: { id: sourceId },
@@ -40,7 +49,7 @@ export function calendarsRouter(
     if (!source || source.userId !== userId) {
       throw new TRPCError({ code: "NOT_FOUND", message: "Calendar not found" });
     }
-    await checkSpaceAccess(source.spaceId, userId);
+    await checkSpaceAccess(source.spaceId, userId, write);
     return source;
   };
 
@@ -79,7 +88,7 @@ export function calendarsRouter(
     list: protectedProcedure
       .input(z.object({ spaceId: z.string() }))
       .query(async ({ ctx, input }) => {
-        await checkSpaceAccess(input.spaceId, ctx.user.id);
+        await checkSpaceAccess(input.spaceId, ctx.user.id, false);
         const sources = await selectAsync(mainDB, {
           selector: calendarSourcesBySpace,
           args: { spaceId: input.spaceId },
@@ -106,7 +115,7 @@ export function calendarsRouter(
       )
       .use(enforceRateLimit("calendarConnect"))
       .mutation(async ({ ctx, input }) => {
-        await checkSpaceAccess(input.spaceId, ctx.user.id);
+        await checkSpaceAccess(input.spaceId, ctx.user.id, true);
         const id = await connect({
           userId: ctx.user.id,
           spaceId: input.spaceId,
@@ -124,7 +133,7 @@ export function calendarsRouter(
       .input(z.object({ spaceId: z.string(), url: httpUrl }))
       .use(enforceRateLimit("calendarConnect"))
       .mutation(async ({ ctx, input }) => {
-        await checkSpaceAccess(input.spaceId, ctx.user.id);
+        await checkSpaceAccess(input.spaceId, ctx.user.id, true);
         const id = await connect({
           userId: ctx.user.id,
           spaceId: input.spaceId,
@@ -178,7 +187,7 @@ export function calendarsRouter(
       .input(z.object({ spaceId: z.string() }))
       .use(enforceRateLimit("calendarRefresh"))
       .mutation(async ({ ctx, input }) => {
-        await checkSpaceAccess(input.spaceId, ctx.user.id);
+        await checkSpaceAccess(input.spaceId, ctx.user.id, true);
         const failed = await run(
           refreshSpaceCalendarSources({
             spaceId: input.spaceId,
@@ -192,7 +201,8 @@ export function calendarsRouter(
     remove: protectedProcedure
       .input(z.object({ sourceId: z.string() }))
       .mutation(async ({ ctx, input }) => {
-        const source = await ownedSource(input.sourceId, ctx.user.id);
+        // A member demoted to viewer can still disconnect their calendar.
+        const source = await ownedSource(input.sourceId, ctx.user.id, false);
         await Effect.runPromise(
           removeCalendarSource(source).pipe(
             Effect.provideService(MainDatabase, mainDB),

@@ -16,6 +16,7 @@ import {
   Paperclip,
   SlidersHorizontal,
   UserRound,
+  Users,
 } from "lucide-react";
 import { GlobalLayout } from "@/components/Layout/GlobalLayout";
 import { authUtils } from "@/lib/auth";
@@ -30,6 +31,11 @@ const SECTIONS = [
     to: "/spaces/$spaceId/settings/general",
     label: "General",
     icon: SlidersHorizontal,
+  },
+  {
+    to: "/spaces/$spaceId/settings/members",
+    label: "Members",
+    icon: Users,
   },
   {
     to: "/spaces/$spaceId/settings/account",
@@ -73,7 +79,8 @@ export function SettingsLayout() {
     (section) =>
       (section.label !== "Account" || showAccount) &&
       // Calendars are fetched by the server, which demo mode does not have.
-      (section.label !== "Calendars" || !isDemoMode()),
+      (section.label !== "Calendars" || !isDemoMode()) &&
+      (section.label !== "Members" || !isDemoMode()),
   );
   const current = SECTIONS.find((section) => section.to === childRouteId);
   const spaceName = isDemoMode()

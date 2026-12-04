@@ -1,12 +1,5 @@
 import { useState, useCallback } from "react";
-import {
-  Calendar,
-  CalendarDays,
-  Clock,
-  RefreshCw,
-  Repeat2,
-  StickyNote,
-} from "lucide-react";
+import { Calendar, Clock, RefreshCw, Repeat2, StickyNote } from "lucide-react";
 import { format } from "date-fns";
 import { uuidv7 } from "uuidv7";
 import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
@@ -36,6 +29,7 @@ import { RepeatModal } from "@/components/RepeatModal/RepeatModal.tsx";
 import { TaskDatePicker } from "@/components/Task/TaskDatePicker.tsx";
 import {
   EditableTitle,
+  CreatedDetailRows,
   DetailRow,
   detailValueClass,
   ProjectDetailRow,
@@ -292,12 +286,10 @@ export function TaskBody({
 
           <ItemMindmapsRow itemId={taskId} />
 
-          <DetailRow
-            icon={<CalendarDays className="h-3 w-3 shrink-0" />}
-            label="Created"
-          >
-            {format(new Date(task.createdAt), "MMM d, yyyy, h:mm a")}
-          </DetailRow>
+          <CreatedDetailRows
+            createdAt={task.createdAt}
+            createdBy={task.createdBy}
+          />
 
           {!!task.lastToggledAt && (
             <DetailRow
