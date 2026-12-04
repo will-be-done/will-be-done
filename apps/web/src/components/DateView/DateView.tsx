@@ -13,6 +13,7 @@ import {
   inboxProjectId,
   parseDMY,
   type TaskTemplateOccurrence,
+  timelineBackgroundParentId,
 } from "@will-be-done/slices/space";
 
 import { cn } from "@/lib/utils.ts";
@@ -52,6 +53,15 @@ import { captureWebAnalytics } from "@/lib/analytics";
 import { DayEventsStrip } from "@/components/ExternalEvents/ExternalEventChip.tsx";
 import { useDayExternalEvents } from "@/components/ExternalEvents/useExternalEvents.ts";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  BackgroundButton,
+  pillClass,
+  SurfaceBackground,
+} from "@/components/Background/Background.tsx";
+import {
+  backdropProps,
+  useBackground,
+} from "@/components/Background/useBackground.ts";
 
 const ChevronLeft = () => (
   <svg
@@ -156,15 +166,13 @@ const SingleDayColumn = ({
       data-drop-active={isOver || undefined}
       data-column-model-id={dailyList.id}
       data-column-model-type={dailyList.type}
-      className="flex flex-col w-full mt-6"
+      className={cn(
+        "mt-6 flex w-full flex-col rounded-xl bg-column-panel p-3 shadow-lg sm:mt-[calc(1.5rem+var(--tabs-inset,0px))]",
+        isOver && "ring-2 ring-inset ring-accent",
+      )}
     >
       {/* Date header with navigation arrows */}
-      <div
-        className={cn(
-          "flex items-center justify-between mb-5 rounded-md",
-          isOver && "ring-2 ring-accent",
-        )}
-      >
+      <div className="flex items-center justify-between mb-5">
         <Link
           to="/spaces/$spaceId/dates/$date"
           params={{
@@ -325,6 +333,8 @@ export const DateView = ({ selectedDate }: { selectedDate: Date }) => {
     args: {},
   });
   const stashOffset = useStashDesktopOffset();
+  // The day shares the timeline's background.
+  const background = useBackground(timelineBackgroundParentId);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -376,8 +386,23 @@ export const DateView = ({ selectedDate }: { selectedDate: Date }) => {
   );
 
   return (
-    <div className="relative h-full min-w-0 overflow-hidden">
+    <div
+      {...backdropProps(background)}
+      className="relative isolate h-full min-w-0 overflow-hidden"
+    >
+      <SurfaceBackground current={background} coverWindow />
       <Stash belowViewTabs />
+      <div
+        className={cn(
+          "absolute right-2 top-2 z-10 flex items-center [app-region:no-drag]",
+          pillClass,
+        )}
+      >
+        <BackgroundButton
+          parentId={timelineBackgroundParentId}
+          current={background}
+        />
+      </div>
       <ScrollArea
         ref={scrollRef}
         data-scroll-restoration-id={scrollRestorationId}
