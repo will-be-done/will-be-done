@@ -1,10 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
 import {
   setBackground,
   setBackgroundPanelOpacity,
 } from "@will-be-done/slices/space";
-import { ImageIcon, ImagePlus, Trash2 } from "lucide-react";
+import { Check, ImageIcon, ImagePlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   addAttachmentFiles,
@@ -18,13 +18,27 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover.tsx";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Slider } from "@/components/ui/slider.tsx";
+import {
+  type PresetBackground,
+  presetBackgrounds,
+  presetByFileName,
+  presetFileName,
+  unsplashAuthorUrl,
+  unsplashUrl,
+} from "./presetBackgrounds.ts";
 import {
   defaultPanelOpacity,
   usePanelOpacityDrafts,
   type Background,
 } from "./useBackground.ts";
 import { cn } from "@/lib/utils.ts";
+
+const presetUrl = (preset: PresetBackground, thumb = false) =>
+  `${import.meta.env.BASE_URL}backgrounds/${thumb ? "thumbs/" : ""}${preset.id}.webp`;
+
+const linkClass = "underline underline-offset-2 hover:text-content";
 
 const actionClass =
   "flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs text-content-tinted transition-colors hover:bg-white/10 hover:text-content";
@@ -69,6 +83,25 @@ export const BackgroundPicker = ({
     await dispatch(setBackground({ parentId, attachmentId: attachment.id }));
   };
 
+  const [pendingPresetId, setPendingPresetId] = useState<string>();
+  const pickPreset = async (preset: PresetBackground) => {
+    setPendingPresetId(preset.id);
+    try {
+      const response = await fetch(presetUrl(preset));
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const blob = await response.blob();
+      await upload(
+        new File([blob], presetFileName(preset), { type: "image/webp" }),
+      );
+    } catch (error) {
+      toast("Couldn't load that photo");
+      console.error("Couldn't load preset background", error);
+    } finally {
+      setPendingPresetId(undefined);
+    }
+  };
+  const currentPreset = current && presetByFileName(current.attachment.name);
+
   return (
     <div className="flex flex-col gap-2">
       <span className="text-xs font-medium text-content-tinted">
@@ -79,6 +112,28 @@ export const BackgroundPicker = ({
           attachment={current.attachment}
           className="aspect-[16/9] h-auto w-full rounded-md"
         />
+      )}
+      {currentPreset && (
+        <span className="text-[11px] text-content-tinted">
+          Photo by{" "}
+          <a
+            href={unsplashAuthorUrl(currentPreset)}
+            target="_blank"
+            rel="noreferrer"
+            className={linkClass}
+          >
+            {currentPreset.author}
+          </a>{" "}
+          on{" "}
+          <a
+            href={unsplashUrl}
+            target="_blank"
+            rel="noreferrer"
+            className={linkClass}
+          >
+            Unsplash
+          </a>
+        </span>
       )}
       <div className="flex items-center gap-1">
         <button
@@ -136,6 +191,61 @@ export const BackgroundPicker = ({
           />
         </div>
       )}
+      <span className="pt-1 text-xs font-medium text-content-tinted">
+        Photos
+      </span>
+      <ScrollArea rootClassName="max-h-44" className="max-h-44">
+        <div className="grid grid-cols-3 gap-1.5 pr-2">
+          {presetBackgrounds.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              title={`${preset.alt}. Photo by ${preset.author}`}
+              aria-label={`${preset.alt}, photo by ${preset.author}`}
+              aria-pressed={currentPreset?.id === preset.id}
+              disabled={pendingPresetId !== undefined}
+              onClick={() => void pickPreset(preset)}
+              className={cn(
+                "relative aspect-[16/9] cursor-pointer overflow-hidden rounded-md bg-white/5 transition hover:brightness-110 disabled:cursor-wait",
+                pendingPresetId === preset.id && "animate-pulse",
+                currentPreset?.id === preset.id &&
+                  "ring-2 ring-accent ring-inset",
+              )}
+            >
+              <img
+                src={presetUrl(preset, true)}
+                alt=""
+                loading="lazy"
+                className="size-full object-cover"
+              />
+              {currentPreset?.id === preset.id && (
+                <Check className="absolute right-1 top-1 size-3.5 rounded-full bg-accent p-0.5 text-white" />
+              )}
+            </button>
+          ))}
+        </div>
+      </ScrollArea>
+      <p className="text-[11px] leading-snug text-content-tinted/70">
+        By using images from Unsplash, you agree to their{" "}
+        <a
+          href="https://unsplash.com/terms"
+          target="_blank"
+          rel="noreferrer"
+          className={linkClass}
+        >
+          Terms of Use
+        </a>{" "}
+        and{" "}
+        <a
+          href="https://unsplash.com/license"
+          target="_blank"
+          rel="noreferrer"
+          className={linkClass}
+        >
+          License
+        </a>
+        .
+      </p>
       <input
         ref={inputRef}
         type="file"
