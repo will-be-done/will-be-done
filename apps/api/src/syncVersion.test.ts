@@ -10,11 +10,11 @@ import { publicProcedure, router } from "./trpc";
 import { assertSupportedSyncVersion } from "./syncVersion";
 
 describe("sync version enforcement", () => {
-  it("accepts version 10", () => {
-    expect(() => assertSupportedSyncVersion(10)).not.toThrow();
+  it("accepts version 11", () => {
+    expect(() => assertSupportedSyncVersion(11)).not.toThrow();
   });
 
-  it.each([undefined, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9])(
+  it.each([undefined, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])(
     "rejects unsupported version %s",
     (version) => {
       try {
@@ -62,8 +62,8 @@ describe("sync version enforcement", () => {
     expect(body.error.data.syncVersion).toEqual({
       code: SYNC_VERSION_UNSUPPORTED,
       received: 1,
-      minimum: 10,
-      maximum: 10,
+      minimum: 11,
+      maximum: 11,
     });
   });
 });

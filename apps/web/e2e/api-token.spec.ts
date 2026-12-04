@@ -266,7 +266,7 @@ test("resends newer client state after server history loss and retries commit id
     {
       headers: authorization,
       data: {
-        syncVersion: 10,
+        syncVersion: 11,
         dbId: userId,
         dbType: "user",
         clientId,

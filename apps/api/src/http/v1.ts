@@ -7,6 +7,7 @@ import { dailyListRoutes } from "./v1/dailyLists";
 import { taskTemplateRoutes } from "./v1/taskTemplates";
 import { noteRoutes } from "./v1/notes";
 import { checklistItemRoutes } from "./v1/checklistItems";
+import { commentRoutes } from "./v1/comments";
 import { stashRoutes } from "./v1/stash";
 import { mindmapRoutes } from "./v1/mindmaps";
 import { searchRoutes } from "./v1/search";
@@ -143,6 +144,7 @@ export const v1Routes: FastifyPluginAsyncZod<V1RoutesOptions> = async (
   server.register(taskTemplateRoutes);
   server.register(noteRoutes);
   server.register(checklistItemRoutes, { analytics });
+  server.register(commentRoutes);
   server.register(stashRoutes);
   server.register(mindmapRoutes);
   server.register(searchRoutes);

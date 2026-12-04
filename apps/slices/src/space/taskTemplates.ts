@@ -37,6 +37,7 @@ import {
   ensureInlineAttachmentLinks,
   withAutoCoverAttachment,
 } from "./attachments";
+import { deleteItemComments, moveItemComments } from "./comments";
 import { genUUIDV5 } from "../traits/";
 import {
   assertValidTaskDuration,
@@ -575,6 +576,7 @@ export const deleteTemplates = action({
     });
     yield* deleteRows(taskTemplatesTable, taskTemplateIds);
     yield* deleteItemAttachmentLinks(taskTemplateType, taskTemplateIds);
+    yield* deleteItemComments(taskTemplateType, taskTemplateIds);
   },
 });
 
@@ -602,6 +604,10 @@ export const createTaskTemplateFromTask = action({
       toParentType: taskTemplateType,
     });
     yield* moveItemAttachments(
+      { parentType: taskType, parentId: task.id },
+      { parentType: taskTemplateType, parentId: newId },
+    );
+    yield* moveItemComments(
       { parentType: taskType, parentId: task.id },
       { parentType: taskTemplateType, parentId: newId },
     );

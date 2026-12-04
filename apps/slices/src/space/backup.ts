@@ -30,6 +30,11 @@ import {
   attachmentType,
   type ItemAttachment,
   itemAttachmentsTable,
+  type Comment,
+  commentParentType,
+  type CommentParentType,
+  commentsTable,
+  commentType,
   itemAttachmentType,
   ChecklistItem,
   checklistItemType,
@@ -195,6 +200,14 @@ interface ItemAttachmentBackup {
   createdAt: number;
 }
 
+interface CommentBackup {
+  id: string;
+  parentType: CommentParentType;
+  parentId: string;
+  content: string;
+  createdAt: number;
+}
+
 interface TrashedTaskBackup {
   id: string;
   trashedAt: number;
@@ -216,6 +229,7 @@ export interface Backup {
   // File bytes travel next to the backup, in the export archive.
   attachments?: AttachmentBackup[];
   itemAttachments?: ItemAttachmentBackup[];
+  comments?: CommentBackup[];
 }
 
 interface LegacyEntryBackupFields {
@@ -423,6 +437,17 @@ const backupSchema = v.object({
           v.literal(attachmentBackgroundType),
         ),
         orderToken: v.string(),
+        createdAt: v.number(),
+      }),
+    ),
+  ),
+  comments: v.optional(
+    v.array(
+      v.object({
+        id: v.string(),
+        parentType: commentParentType,
+        parentId: v.string(),
+        content: v.string(),
         createdAt: v.number(),
       }),
     ),
@@ -983,6 +1008,14 @@ const getNewModels = action({
       }
       itemAttachments.push({ type: itemAttachmentType, ...link });
     }
+    const comments: Comment[] = [];
+    for (const comment of backup.comments || []) {
+      if (!parentIds.has(`${comment.parentType}:${comment.parentId}`)) {
+        console.warn(`Comment ${comment.id} omitted: item not found`);
+        continue;
+      }
+      comments.push({ type: commentType, ...comment });
+    }
 
     return {
       models,
@@ -991,6 +1024,7 @@ const getNewModels = action({
       mindmapNodes,
       attachments,
       itemAttachments,
+      comments,
     };
   },
 });
@@ -1018,6 +1052,7 @@ export const loadSpaceBackup = action({
       mindmapNodes,
       attachments,
       itemAttachments,
+      comments,
     } = yield* getNewModels({
       backup: normalizeSpaceBackup(backup),
     });
@@ -1049,6 +1084,7 @@ export const loadSpaceBackup = action({
     if (itemAttachments.length > 0) {
       yield* insert(itemAttachmentsTable, itemAttachments);
     }
+    if (comments.length > 0) yield* insert(commentsTable, comments);
   },
 });
 
@@ -1066,6 +1102,7 @@ export const getSpaceBackup = selector({
     const mindmapNodes = yield* selectFrom(mindmapNodesTable, "byIds");
     const attachments = yield* selectFrom(attachmentsTable, "byIds");
     const itemAttachments = yield* selectFrom(itemAttachmentsTable, "byIds");
+    const comments = yield* selectFrom(commentsTable, "byIds");
     const dailyLists: DailyList[] = [];
 
     // Get all daily lists
@@ -1199,6 +1236,9 @@ export const getSpaceBackup = selector({
       itemAttachments: itemAttachments.map(({ type: _type, ...link }) => ({
         ...link,
       })),
+      comments: comments.map(
+        ({ type: _type, contentDoc: _contentDoc, ...comment }) => comment,
+      ),
     } satisfies Backup;
   },
 });

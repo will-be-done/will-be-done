@@ -7,6 +7,7 @@ import {
   updateMindmapNode,
 } from "@will-be-done/slices/space";
 import { ItemAttachments } from "@/components/Attachments/ItemAttachments.tsx";
+import { ItemComments } from "@/components/Comments/ItemComments.tsx";
 import { EditableDescription, EditableTitle } from "./shared.tsx";
 import { ItemDetailsLayout } from "./layout.tsx";
 
@@ -77,6 +78,7 @@ export function TopicBody({
           coverAttachmentId={node.coverAttachmentId}
         />
       }
+      comments={<ItemComments {...attachmentParent} />}
       actions={null}
     />
   );

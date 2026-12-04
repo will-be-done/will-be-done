@@ -208,6 +208,15 @@ Click the project name itself to move the item to another project.
 Completing a task changes its state wherever it appears. Completing a checklist
 item changes that checklist row.
 
+## Comments
+
+Tasks, notes, repeating tasks, and mindmap topics take comments: dated
+remarks listed oldest first under the item's details. Type in **Add a comment**
+and select **Comment** or press `Shift+Enter`; comments take the same
+formatting as descriptions. Click a comment to edit it, or use its trash button
+to delete it. Comments stay with an item when it turns into a note, a task, or
+a repeating task, and a topic's comments move to the task or note it becomes.
+
 ## Attachments
 
 Paste or drop a file into a task, template, or note title or description to
@@ -296,5 +305,6 @@ empty space, or export a backup before importing.
 **Space Settings → Backup** exports the selected space as a ZIP archive.
 Restoring that archive, or a JSON backup from an older version, replaces the
 space's existing data. A space export contains its tasks, projects, notes,
-templates, checklists, schedules, Stash entries, and attached files. It does not
+templates, checklists, comments, schedules, Stash entries, and attached files.
+It does not
 back up your server's accounts or API tokens.

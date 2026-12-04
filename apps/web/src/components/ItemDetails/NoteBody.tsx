@@ -27,6 +27,7 @@ import { useOpenProject } from "@/hooks/useOpenProject.ts";
 import { ItemMindmapsRow } from "@/components/Mindmap/ItemMindmapsRow.tsx";
 import { DetailsAction, ItemDetailsLayout } from "./layout.tsx";
 import { ItemAttachments } from "@/components/Attachments/ItemAttachments.tsx";
+import { ItemComments } from "@/components/Comments/ItemComments.tsx";
 
 export function NoteBody({
   note,
@@ -139,6 +140,7 @@ export function NoteBody({
           coverAttachmentId={note.coverAttachmentId}
         />
       }
+      comments={<ItemComments parentType="note" parentId={noteId} />}
       actions={
         <>
           <DetailsAction

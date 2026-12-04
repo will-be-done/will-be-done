@@ -7671,6 +7671,562 @@ export type MoveChecklistItem500 = {
   message: string;
 };
 
+export type ListCommentsParams = {
+  /**
+   * Kind of item the comment is on; a mindmapNode must be a topic
+   */
+  parentType: ListCommentsParentType;
+  /**
+   * @minLength 1
+   */
+  parentId: string;
+};
+
+export type ListCommentsParentType =
+  (typeof ListCommentsParentType)[keyof typeof ListCommentsParentType];
+
+export const ListCommentsParentType = {
+  task: "task",
+  template: "template",
+  note: "note",
+  mindmapNode: "mindmapNode",
+} as const;
+
+/**
+ * Kind of item the comment is on; a mindmapNode must be a topic
+ */
+export type ListComments200CommentsItemParentType =
+  (typeof ListComments200CommentsItemParentType)[keyof typeof ListComments200CommentsItemParentType];
+
+export const ListComments200CommentsItemParentType = {
+  task: "task",
+  template: "template",
+  note: "note",
+  mindmapNode: "mindmapNode",
+} as const;
+
+export type ListComments200CommentsItem = {
+  /** Comment identifier */
+  id: string;
+  /** Kind of item the comment is on; a mindmapNode must be a topic */
+  parentType: ListComments200CommentsItemParentType;
+  parentId: string;
+  /** Comment text as Markdown */
+  content: string;
+  /**
+   * Creation time as Unix milliseconds
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  createdAt: number;
+};
+
+/**
+ * An item's comments, oldest first
+ */
+export type ListComments200 = {
+  comments: ListComments200CommentsItem[];
+};
+
+export type ListComments400Code =
+  (typeof ListComments400Code)[keyof typeof ListComments400Code];
+
+export const ListComments400Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type ListComments400 = {
+  code: ListComments400Code;
+  message: string;
+};
+
+export type ListComments401Code =
+  (typeof ListComments401Code)[keyof typeof ListComments401Code];
+
+export const ListComments401Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type ListComments401 = {
+  code: ListComments401Code;
+  message: string;
+};
+
+export type ListComments403Code =
+  (typeof ListComments403Code)[keyof typeof ListComments403Code];
+
+export const ListComments403Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type ListComments403 = {
+  code: ListComments403Code;
+  message: string;
+};
+
+export type ListComments404Code =
+  (typeof ListComments404Code)[keyof typeof ListComments404Code];
+
+export const ListComments404Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type ListComments404 = {
+  code: ListComments404Code;
+  message: string;
+};
+
+export type ListComments500Code =
+  (typeof ListComments500Code)[keyof typeof ListComments500Code];
+
+export const ListComments500Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type ListComments500 = {
+  code: ListComments500Code;
+  message: string;
+};
+
+/**
+ * Kind of item the comment is on; a mindmapNode must be a topic
+ */
+export type CreateCommentBodyParentType =
+  (typeof CreateCommentBodyParentType)[keyof typeof CreateCommentBodyParentType];
+
+export const CreateCommentBodyParentType = {
+  task: "task",
+  template: "template",
+  note: "note",
+  mindmapNode: "mindmapNode",
+} as const;
+
+export type CreateCommentBody = {
+  /** Kind of item the comment is on; a mindmapNode must be a topic */
+  parentType: CreateCommentBodyParentType;
+  /** @minLength 1 */
+  parentId: string;
+  /**
+   * Comment text as Markdown
+   * @minLength 1
+   */
+  content: string;
+};
+
+/**
+ * Kind of item the comment is on; a mindmapNode must be a topic
+ */
+export type CreateComment201CommentParentType =
+  (typeof CreateComment201CommentParentType)[keyof typeof CreateComment201CommentParentType];
+
+export const CreateComment201CommentParentType = {
+  task: "task",
+  template: "template",
+  note: "note",
+  mindmapNode: "mindmapNode",
+} as const;
+
+export type CreateComment201Comment = {
+  /** Comment identifier */
+  id: string;
+  /** Kind of item the comment is on; a mindmapNode must be a topic */
+  parentType: CreateComment201CommentParentType;
+  parentId: string;
+  /** Comment text as Markdown */
+  content: string;
+  /**
+   * Creation time as Unix milliseconds
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  createdAt: number;
+};
+
+export type CreateComment201 = {
+  comment: CreateComment201Comment;
+};
+
+export type CreateComment400Code =
+  (typeof CreateComment400Code)[keyof typeof CreateComment400Code];
+
+export const CreateComment400Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type CreateComment400 = {
+  code: CreateComment400Code;
+  message: string;
+};
+
+export type CreateComment401Code =
+  (typeof CreateComment401Code)[keyof typeof CreateComment401Code];
+
+export const CreateComment401Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type CreateComment401 = {
+  code: CreateComment401Code;
+  message: string;
+};
+
+export type CreateComment403Code =
+  (typeof CreateComment403Code)[keyof typeof CreateComment403Code];
+
+export const CreateComment403Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type CreateComment403 = {
+  code: CreateComment403Code;
+  message: string;
+};
+
+export type CreateComment404Code =
+  (typeof CreateComment404Code)[keyof typeof CreateComment404Code];
+
+export const CreateComment404Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type CreateComment404 = {
+  code: CreateComment404Code;
+  message: string;
+};
+
+export type CreateComment500Code =
+  (typeof CreateComment500Code)[keyof typeof CreateComment500Code];
+
+export const CreateComment500Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type CreateComment500 = {
+  code: CreateComment500Code;
+  message: string;
+};
+
+export type UpdateCommentBody = {
+  /**
+   * Comment text as Markdown
+   * @minLength 1
+   */
+  content: string;
+};
+
+/**
+ * Kind of item the comment is on; a mindmapNode must be a topic
+ */
+export type UpdateComment200CommentParentType =
+  (typeof UpdateComment200CommentParentType)[keyof typeof UpdateComment200CommentParentType];
+
+export const UpdateComment200CommentParentType = {
+  task: "task",
+  template: "template",
+  note: "note",
+  mindmapNode: "mindmapNode",
+} as const;
+
+export type UpdateComment200Comment = {
+  /** Comment identifier */
+  id: string;
+  /** Kind of item the comment is on; a mindmapNode must be a topic */
+  parentType: UpdateComment200CommentParentType;
+  parentId: string;
+  /** Comment text as Markdown */
+  content: string;
+  /**
+   * Creation time as Unix milliseconds
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  createdAt: number;
+};
+
+export type UpdateComment200 = {
+  comment: UpdateComment200Comment;
+};
+
+export type UpdateComment400Code =
+  (typeof UpdateComment400Code)[keyof typeof UpdateComment400Code];
+
+export const UpdateComment400Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type UpdateComment400 = {
+  code: UpdateComment400Code;
+  message: string;
+};
+
+export type UpdateComment401Code =
+  (typeof UpdateComment401Code)[keyof typeof UpdateComment401Code];
+
+export const UpdateComment401Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type UpdateComment401 = {
+  code: UpdateComment401Code;
+  message: string;
+};
+
+export type UpdateComment403Code =
+  (typeof UpdateComment403Code)[keyof typeof UpdateComment403Code];
+
+export const UpdateComment403Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type UpdateComment403 = {
+  code: UpdateComment403Code;
+  message: string;
+};
+
+export type UpdateComment404Code =
+  (typeof UpdateComment404Code)[keyof typeof UpdateComment404Code];
+
+export const UpdateComment404Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type UpdateComment404 = {
+  code: UpdateComment404Code;
+  message: string;
+};
+
+export type UpdateComment500Code =
+  (typeof UpdateComment500Code)[keyof typeof UpdateComment500Code];
+
+export const UpdateComment500Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type UpdateComment500 = {
+  code: UpdateComment500Code;
+  message: string;
+};
+
+export type DeleteComment400Code =
+  (typeof DeleteComment400Code)[keyof typeof DeleteComment400Code];
+
+export const DeleteComment400Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type DeleteComment400 = {
+  code: DeleteComment400Code;
+  message: string;
+};
+
+export type DeleteComment401Code =
+  (typeof DeleteComment401Code)[keyof typeof DeleteComment401Code];
+
+export const DeleteComment401Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type DeleteComment401 = {
+  code: DeleteComment401Code;
+  message: string;
+};
+
+export type DeleteComment403Code =
+  (typeof DeleteComment403Code)[keyof typeof DeleteComment403Code];
+
+export const DeleteComment403Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type DeleteComment403 = {
+  code: DeleteComment403Code;
+  message: string;
+};
+
+export type DeleteComment404Code =
+  (typeof DeleteComment404Code)[keyof typeof DeleteComment404Code];
+
+export const DeleteComment404Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type DeleteComment404 = {
+  code: DeleteComment404Code;
+  message: string;
+};
+
+export type DeleteComment500Code =
+  (typeof DeleteComment500Code)[keyof typeof DeleteComment500Code];
+
+export const DeleteComment500Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type DeleteComment500 = {
+  code: DeleteComment500Code;
+  message: string;
+};
+
 export type ListStashTasksParams = {
   state?: ListStashTasksState;
 };
@@ -15546,6 +16102,324 @@ export const moveChecklistItem = async (
     status: res.status,
     headers: res.headers,
   } as moveChecklistItemResponse;
+};
+
+export type listCommentsResponse200 = {
+  data: ListComments200;
+  status: 200;
+};
+
+export type listCommentsResponse400 = {
+  data: ListComments400;
+  status: 400;
+};
+
+export type listCommentsResponse401 = {
+  data: ListComments401;
+  status: 401;
+};
+
+export type listCommentsResponse403 = {
+  data: ListComments403;
+  status: 403;
+};
+
+export type listCommentsResponse404 = {
+  data: ListComments404;
+  status: 404;
+};
+
+export type listCommentsResponse500 = {
+  data: ListComments500;
+  status: 500;
+};
+
+export type listCommentsResponseSuccess = listCommentsResponse200 & {
+  headers: Headers;
+};
+export type listCommentsResponseError = (
+  | listCommentsResponse400
+  | listCommentsResponse401
+  | listCommentsResponse403
+  | listCommentsResponse404
+  | listCommentsResponse500
+) & {
+  headers: Headers;
+};
+
+export type listCommentsResponse =
+  | listCommentsResponseSuccess
+  | listCommentsResponseError;
+
+export const getListCommentsUrl = (
+  spaceId: string,
+  params: ListCommentsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `${process.env.WBD_API_BASE_URL ?? ""}/api/v1/spaces/${spaceId}/comments?${stringifiedParams}`
+    : `${process.env.WBD_API_BASE_URL ?? ""}/api/v1/spaces/${spaceId}/comments`;
+};
+
+/**
+ * @summary List the comments on a task, template, note, or topic
+ */
+export const listComments = async (
+  spaceId: string,
+  params: ListCommentsParams,
+  options?: RequestInit,
+): Promise<listCommentsResponse> => {
+  const res = await fetch(getListCommentsUrl(spaceId, params), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listCommentsResponse["data"] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as listCommentsResponse;
+};
+
+export type createCommentResponse201 = {
+  data: CreateComment201;
+  status: 201;
+};
+
+export type createCommentResponse400 = {
+  data: CreateComment400;
+  status: 400;
+};
+
+export type createCommentResponse401 = {
+  data: CreateComment401;
+  status: 401;
+};
+
+export type createCommentResponse403 = {
+  data: CreateComment403;
+  status: 403;
+};
+
+export type createCommentResponse404 = {
+  data: CreateComment404;
+  status: 404;
+};
+
+export type createCommentResponse500 = {
+  data: CreateComment500;
+  status: 500;
+};
+
+export type createCommentResponseSuccess = createCommentResponse201 & {
+  headers: Headers;
+};
+export type createCommentResponseError = (
+  | createCommentResponse400
+  | createCommentResponse401
+  | createCommentResponse403
+  | createCommentResponse404
+  | createCommentResponse500
+) & {
+  headers: Headers;
+};
+
+export type createCommentResponse =
+  | createCommentResponseSuccess
+  | createCommentResponseError;
+
+export const getCreateCommentUrl = (spaceId: string) => {
+  return `${process.env.WBD_API_BASE_URL ?? ""}/api/v1/spaces/${spaceId}/comments`;
+};
+
+/**
+ * @summary Comment on a task, template, note, or topic
+ */
+export const createComment = async (
+  spaceId: string,
+  createCommentBody: CreateCommentBody,
+  options?: RequestInit,
+): Promise<createCommentResponse> => {
+  const res = await fetch(getCreateCommentUrl(spaceId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createCommentBody),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: createCommentResponse["data"] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as createCommentResponse;
+};
+
+export type updateCommentResponse200 = {
+  data: UpdateComment200;
+  status: 200;
+};
+
+export type updateCommentResponse400 = {
+  data: UpdateComment400;
+  status: 400;
+};
+
+export type updateCommentResponse401 = {
+  data: UpdateComment401;
+  status: 401;
+};
+
+export type updateCommentResponse403 = {
+  data: UpdateComment403;
+  status: 403;
+};
+
+export type updateCommentResponse404 = {
+  data: UpdateComment404;
+  status: 404;
+};
+
+export type updateCommentResponse500 = {
+  data: UpdateComment500;
+  status: 500;
+};
+
+export type updateCommentResponseSuccess = updateCommentResponse200 & {
+  headers: Headers;
+};
+export type updateCommentResponseError = (
+  | updateCommentResponse400
+  | updateCommentResponse401
+  | updateCommentResponse403
+  | updateCommentResponse404
+  | updateCommentResponse500
+) & {
+  headers: Headers;
+};
+
+export type updateCommentResponse =
+  | updateCommentResponseSuccess
+  | updateCommentResponseError;
+
+export const getUpdateCommentUrl = (spaceId: string, commentId: string) => {
+  return `${process.env.WBD_API_BASE_URL ?? ""}/api/v1/spaces/${spaceId}/comments/${commentId}`;
+};
+
+/**
+ * @summary Edit a comment
+ */
+export const updateComment = async (
+  spaceId: string,
+  commentId: string,
+  updateCommentBody: UpdateCommentBody,
+  options?: RequestInit,
+): Promise<updateCommentResponse> => {
+  const res = await fetch(getUpdateCommentUrl(spaceId, commentId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateCommentBody),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: updateCommentResponse["data"] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as updateCommentResponse;
+};
+
+export type deleteCommentResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteCommentResponse400 = {
+  data: DeleteComment400;
+  status: 400;
+};
+
+export type deleteCommentResponse401 = {
+  data: DeleteComment401;
+  status: 401;
+};
+
+export type deleteCommentResponse403 = {
+  data: DeleteComment403;
+  status: 403;
+};
+
+export type deleteCommentResponse404 = {
+  data: DeleteComment404;
+  status: 404;
+};
+
+export type deleteCommentResponse500 = {
+  data: DeleteComment500;
+  status: 500;
+};
+
+export type deleteCommentResponseSuccess = deleteCommentResponse204 & {
+  headers: Headers;
+};
+export type deleteCommentResponseError = (
+  | deleteCommentResponse400
+  | deleteCommentResponse401
+  | deleteCommentResponse403
+  | deleteCommentResponse404
+  | deleteCommentResponse500
+) & {
+  headers: Headers;
+};
+
+export type deleteCommentResponse =
+  | deleteCommentResponseSuccess
+  | deleteCommentResponseError;
+
+export const getDeleteCommentUrl = (spaceId: string, commentId: string) => {
+  return `${process.env.WBD_API_BASE_URL ?? ""}/api/v1/spaces/${spaceId}/comments/${commentId}`;
+};
+
+/**
+ * @summary Delete a comment
+ */
+export const deleteComment = async (
+  spaceId: string,
+  commentId: string,
+  options?: RequestInit,
+): Promise<deleteCommentResponse> => {
+  const res = await fetch(getDeleteCommentUrl(spaceId, commentId), {
+    ...options,
+    method: "DELETE",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteCommentResponse["data"] = body
+    ? JSON.parse(body)
+    : undefined;
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as deleteCommentResponse;
 };
 
 export type listStashTasksResponse200 = {
