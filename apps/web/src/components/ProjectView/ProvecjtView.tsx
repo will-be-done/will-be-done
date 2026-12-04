@@ -35,6 +35,7 @@ import {
 import {
   createProject,
   deleteProjects,
+  projectBackgroundParentId,
   projectsWithTaskStats,
   type Project,
   updateProject,
@@ -62,9 +63,17 @@ import { useOpenProject } from "@/hooks/useOpenProject.ts";
 import { ProjectIcon } from "@/components/ui/emoji";
 import { useUndoToast } from "@/store/undo";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { SurfaceBackground } from "@/components/Background/Background.tsx";
+import {
+  useBackground,
+  backdropProps,
+} from "@/components/Background/useBackground.ts";
 
-const MIN_PROJECTS_LIST_WIDTH = 160;
+// The list itself needs 160px, inside the floating panel's 8px margins.
+const MIN_PROJECTS_LIST_WIDTH = 176;
 const MAX_PROJECTS_LIST_WIDTH = 520;
+const clampProjectsListWidth = (value: number) =>
+  Math.max(MIN_PROJECTS_LIST_WIDTH, Math.min(MAX_PROJECTS_LIST_WIDTH, value));
 
 type ProjectsListSize = {
   width: number;
@@ -82,14 +91,8 @@ const useProjectsListSize = create<ProjectsListSize>()(
       // load starts from the screen it is on.
       collapsed: typeof window !== "undefined" && getIsMobile(),
       setCollapsed: (value: boolean) => set({ collapsed: value }),
-      setWidth: (value: number) => {
-        set({
-          width: Math.max(
-            MIN_PROJECTS_LIST_WIDTH,
-            Math.min(MAX_PROJECTS_LIST_WIDTH, value),
-          ),
-        });
-      },
+      setWidth: (value: number) =>
+        set({ width: clampProjectsListWidth(value) }),
     }),
     {
       name: "projects-list-size",
@@ -525,7 +528,10 @@ export const ProjectView = ({
   // const [selectedProjectId, setSelectedProjectId] = useState(inboxId);
 
   const dispatch = useAsyncDispatch();
-  const projectsListWidth = useProjectsListSize((s) => s.width);
+  // Clamped here too: a saved width may predate the current bounds.
+  const projectsListWidth = useProjectsListSize((s) =>
+    clampProjectsListWidth(s.width),
+  );
   const openProject = useOpenProject();
   const setProjectsListWidth = useProjectsListSize((s) => s.setWidth);
   const isProjectsListCollapsed = useProjectsListSize((s) => s.collapsed);
@@ -540,6 +546,10 @@ export const ProjectView = ({
     selector: selectedProject,
     args: { selectedProjectId },
   });
+
+  const background = useBackground(
+    projectBackgroundParentId(project?.id ?? ""),
+  );
 
   const today = useCurrentDate();
   const currentDate = startOfDay(today).getTime();
@@ -577,25 +587,38 @@ export const ProjectView = ({
     [setProjectsListWidth],
   );
 
+  const projectsListInset = isProjectsListCollapsed ? 56 : projectsListWidth;
+
   if (!project || !inboxProject) {
     return <div>Project not found</div>;
   }
 
   return (
-    <div className="flex h-full w-full shrink-0">
-      <ScrollArea
-        rootClassName={cn("min-w-0", {
-          "mt-10": marginTop,
-          "-mt-1": !marginTop,
-        })}
-        className={cn({ "pt-1": !marginTop })}
+    <div className="relative flex h-full w-full shrink-0">
+      <div
+        {...backdropProps(background)}
+        className="relative isolate flex min-w-0 flex-1"
       >
-        <ProjectItemsList project={project} timelineDays={timelineDays} />
-      </ScrollArea>
+        <SurfaceBackground current={background} />
+        <ScrollArea
+          rootClassName={cn("min-w-0", {
+            "mt-10": marginTop,
+            "-mt-1": !marginTop,
+          })}
+          className={cn({ "pt-1": !marginTop })}
+        >
+          <ProjectItemsList
+            project={project}
+            timelineDays={timelineDays}
+            paddingRight={projectsListInset}
+          />
+        </ScrollArea>
+      </div>
       <div
         ref={projectsListRef}
         className={cn(
-          "relative ml-auto h-full shrink-0 bg-surface-elevated ring-1 ring-ring",
+          // Floats over the columns, which scroll on beneath it.
+          "absolute inset-y-0 right-0",
           !isResizingProjectsList &&
             "transition-[width] duration-200 ease-linear",
         )}
@@ -607,7 +630,7 @@ export const ProjectView = ({
         }}
         // The tasks beside it keep some room on narrow screens.
         style={{
-          width: isProjectsListCollapsed ? "2.5rem" : `${projectsListWidth}px`,
+          width: `${projectsListInset}px`,
           maxWidth: "calc(100% - 3rem)",
         }}
       >
@@ -620,8 +643,8 @@ export const ProjectView = ({
             className="left-0 top-0 "
           />
         )}
-        {/* Clips the list, pinned to the right edge, while the width animates. */}
-        <div className="absolute inset-0 overflow-hidden">
+        {/* Clips the list while its width animates. */}
+        <div className="absolute inset-2 overflow-hidden rounded-xl bg-panel-tinted ring-1 ring-ring">
           {isProjectsListCollapsed ? (
             <button
               type="button"
@@ -657,7 +680,7 @@ export const ProjectView = ({
               </div>
               <ScrollArea
                 rootClassName="min-h-0 flex-1"
-                className="flex flex-col gap-1 px-3 py-2 text-sm overflow-x-hidden text-ellipsis"
+                className="flex flex-col gap-1 px-3 pt-2 pb-5 text-sm overflow-x-hidden text-ellipsis [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]"
                 // Runs before the link's own click, which skips a prevented one.
                 onClickCapture={(e) => {
                   const link =

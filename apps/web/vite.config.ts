@@ -129,6 +129,15 @@ export default defineConfig({
             },
           },
           {
+            // Preset background photos and their thumbs, kept once seen.
+            urlPattern: /\/backgrounds\/(?:thumbs\/)?[^/]+\.webp$/,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "preset-backgrounds",
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
             urlPattern: /^https:\/\/rsms\.me\/.*/i,
             handler: "CacheFirst",
             options: {

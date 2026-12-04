@@ -1,5 +1,6 @@
 import { selectFrom, v } from "@will-be-done/hyperdb";
 import { selector } from "../builders";
+import { richTextMarkdownToPlainText } from "../common/richText";
 import {
   type Mindmap,
   type MindmapNode,
@@ -7,6 +8,14 @@ import {
   mindmapNodeType,
   mindmapsTable,
 } from "./tables";
+
+/** A map without a name goes by its center topic. */
+export const mindmapDisplayTitle = (
+  mindmap: Pick<Mindmap, "title">,
+  root: Pick<MindmapNode, "title"> | undefined,
+) =>
+  mindmap.title.trim() ||
+  richTextMarkdownToPlainText(root?.title ?? "", "title");
 
 // Written with the map, but stood in for while its row has not synced yet.
 export const mindmapRootNode = (

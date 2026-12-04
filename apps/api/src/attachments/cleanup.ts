@@ -14,12 +14,16 @@ import {
 } from "@will-be-done/slices/common";
 import {
   allAttachments,
+  attachmentBackgroundType,
   attachmentRowStates,
   deleteAttachments,
   itemAttachmentsTable,
   mindmapNodesTable,
   mindmapNodeType,
+  mindmapBackgroundParentId,
   mindmapsTable,
+  projectBackgroundParentId,
+  projectsTable,
   unlinkedAttachmentIds,
 } from "@will-be-done/slices/space";
 import { Clock, Effect, Schedule } from "effect";
@@ -115,6 +119,47 @@ export const deleteRemovedTopicLinks = action({
   },
 });
 
+// Deleting a project or mindmap deletes its background links, but one set
+// meanwhile on another device survives the merge, as with topics above.
+export const deleteRemovedBackgroundLinks = action({
+  name: "deleteRemovedBackgroundLinks",
+  args: {},
+  handler: function* deleteRemovedBackgroundLinks() {
+    const links = yield* selectFrom(
+      itemAttachmentsTable,
+      "byParentOrder",
+    ).where((q) => q.eq("parentType", attachmentBackgroundType));
+    const ownerChangeIdOf = new Map(
+      links.flatMap((link) => {
+        for (const [table, parentIdOf] of [
+          [projectsTable, projectBackgroundParentId],
+          [mindmapsTable, mindmapBackgroundParentId],
+        ] as const) {
+          const id = link.parentId.slice(link.parentId.indexOf(":") + 1);
+          if (link.parentId === parentIdOf(id)) {
+            return [[link.id, changeId(table.tableName, id)] as const];
+          }
+        }
+        return [];
+      }),
+    );
+    const changeIds = [...new Set(ownerChangeIdOf.values())];
+    if (changeIds.length === 0) return [];
+    const removed = new Set(
+      (yield* selectFrom(changesTable, "byId").where((q) =>
+        changeIds.map((id) => q.eq("id", id)),
+      ))
+        .filter(isDeletedChange)
+        .map((change) => change.id),
+    );
+    const orphans = links
+      .filter((link) => removed.has(ownerChangeIdOf.get(link.id) ?? ""))
+      .map((link) => link.id);
+    if (orphans.length > 0) yield* deleteRows(itemAttachmentsTable, orphans);
+    return orphans;
+  },
+});
+
 const saveSweepMarks = action({
   name: "saveAttachmentSweepMarks",
   args: {
@@ -152,6 +197,9 @@ export const sweepSpaceAttachments = (
     };
 
     yield* Effect.promise(() => asyncDispatch(db, deleteRemovedTopicLinks({})));
+    yield* Effect.promise(() =>
+      asyncDispatch(db, deleteRemovedBackgroundLinks({})),
+    );
     const rows = yield* Effect.promise(() =>
       selectAsync(db, { selector: allAttachments, args: {} }),
     );

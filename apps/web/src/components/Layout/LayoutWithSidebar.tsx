@@ -4,10 +4,52 @@ import {
   SidebarInset,
   SidebarProvider,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar.tsx";
+import { SpaceNavLinks } from "@/components/SpaceNavLinks.tsx";
+import { Route } from "@/routes/spaces.$spaceId.tsx";
+import { cn } from "@/lib/utils.ts";
 
-// The view switcher's four tabs need this much.
-const WIDTH_WITH_MAPS_TAB = 272;
+const triggerClass =
+  "size-8 cursor-pointer rounded-lg bg-panel-tinted text-content-tinted ring-1 ring-ring hover:text-primary";
+
+// The view tabs and the sidebar's toggle stay at the window's corner, where
+// the other views keep the tabs, whether the sidebar is open or not. Phones
+// switch views from the sidebar instead.
+const FloatingViewTabs = () => {
+  const spaceId = Route.useParams().spaceId;
+  const { isMobile } = useSidebar();
+
+  return (
+    <div className="absolute left-2 top-0 z-40 hidden items-start gap-1 sm:flex desktop-macos:flex [app-region:no-drag]">
+      <SpaceNavLinks spaceId={spaceId} withSearch />
+      {/* On a phone, PhoneSidebarTrigger opens the sidebar instead. */}
+      <SidebarTrigger
+        className={cn(
+          "mt-2",
+          triggerClass,
+          isMobile && "hidden desktop-macos:inline-flex",
+        )}
+      />
+    </div>
+  );
+};
+
+const PhoneSidebarTrigger = () => {
+  const { isMobile } = useSidebar();
+  if (!isMobile) return null;
+
+  return (
+    <SidebarTrigger
+      className={cn(
+        triggerClass,
+        "absolute left-2 top-2 z-30 backdrop-blur-md safari:backdrop-blur-none desktop-macos:hidden [app-region:no-drag]",
+      )}
+    />
+  );
+};
+
+const MIN_SIDEBAR_WIDTH = 272;
 
 export const LayoutWithSidebar = ({
   children,
@@ -15,20 +57,26 @@ export const LayoutWithSidebar = ({
   children: React.ReactNode;
 }) => {
   const storedWidth = useSidebarStore((s) => s.width);
-  const sidebarWidth = Math.max(storedWidth, WIDTH_WITH_MAPS_TAB);
+  const sidebarWidth = Math.max(storedWidth, MIN_SIDEBAR_WIDTH);
   const setSidebarWidth = useSidebarStore((s) => s.setWidth);
 
   return (
     <SidebarProvider
       defaultOpen={true}
-      className="min-h-0 h-full w-full"
+      className={cn(
+        "relative min-h-0 h-full w-full",
+        // --tabs-inset: how far the view tabs reach down into the page while
+        // the sidebar is closed, for pages without a header beside them.
+        "sm:has-[[data-collapsible=offcanvas]]:[--tabs-inset:2.5rem] desktop-macos:max-sm:[--tabs-inset:2.5rem]",
+      )}
       width={sidebarWidth}
       onWidthChange={setSidebarWidth}
     >
       <AppSidebar />
+      <FloatingViewTabs />
       <SidebarInset className="min-h-0 bg-transparent">
         <div className="relative h-full">
-          <SidebarTrigger className="absolute left-2 top-2 z-30 cursor-pointer text-content-tinted backdrop-blur-md hover:text-primary safari:backdrop-blur-none desktop-macos:data-[open=false]:ml-20 desktop-macos:top-2.5 [app-region:no-drag]" />
+          <PhoneSidebarTrigger />
           {children}
           {/* {!isDemoMode() && ( */}
           {/*   <div className="absolute right-0 top-0"> */}

@@ -229,6 +229,7 @@ describe("space backup compatibility", () => {
               id: "project-1",
               title: "Project",
               icon: "",
+              color: "teal",
               isInbox: false,
               orderToken: "a",
               createdAt: 1,
@@ -301,6 +302,9 @@ describe("space backup compatibility", () => {
 
     const restored = selectSync(db, { selector: getSpaceBackup, args: {} });
 
+    expect(restored.projects).toEqual([
+      expect.objectContaining({ id: "project-1", color: "teal" }),
+    ]);
     expect(restored.dailyEntries).toEqual([
       expect.objectContaining({
         taskId: "task-1",

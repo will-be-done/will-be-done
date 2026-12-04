@@ -18,6 +18,7 @@ import {
   taskType,
 } from "@will-be-done/slices/space";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Search } from "lucide-react";
 
 export const MoveModal = ({
   setIsOpen,
@@ -114,15 +115,15 @@ export const MoveModal = ({
       onClose={() => setIsOpen(false)}
       onKeyDown={handleKeyDown}
     >
-      <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-        <DialogPanel className="mx-auto flex h-[70vh] w-full max-w-3xl flex-col rounded-lg bg-popover p-5 ring-1 ring-ring backdrop-blur-xl">
-          <DialogTitle
-            className="mb-3 border-b border-ring pb-3 text-lg font-medium leading-6 text-primary"
-            as="h3"
-          >
-            Choose project
-          </DialogTitle>
-          <div className="mb-4">
+      <div
+        aria-hidden
+        className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-sm"
+      />
+      <div className="fixed inset-0 z-[10000] flex items-start justify-center p-4 pt-[12vh]">
+        <DialogPanel className="flex max-h-[min(70vh,560px)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-dialog-border bg-dialog-bg shadow-[0_32px_90px_rgba(0,0,0,0.8)]">
+          <DialogTitle className="sr-only">Choose project</DialogTitle>
+          <div className="flex items-center gap-3 px-4">
+            <Search className="size-4 shrink-0 text-content-tinted" />
             <input
               ref={inputRef}
               type="text"
@@ -130,21 +131,19 @@ export const MoveModal = ({
               onChange={(e) => updateSearchQuery(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="Search projects..."
-              className="w-full rounded bg-surface-elevated px-3 py-2.5 text-content placeholder-content-tinted-2 border border-ring transition-all focus:outline-none focus:border-accent"
+              className="h-13 w-full bg-transparent text-[15px] text-content outline-none placeholder:text-content-tinted/60"
               autoFocus
             />
           </div>
-          <ScrollArea rootClassName="min-h-0 flex-1">
-            <Description className="grid gap-1 text-content" as="div">
+          <ScrollArea rootClassName="min-h-0 flex-1 border-t border-white/10">
+            <Description className="grid gap-0.5 p-1.5" as="div">
               {projects.map((pr, index) => (
                 <button
                   key={pr.id}
                   type="button"
-                  className={`cursor-pointer rounded px-3 py-2.5 text-left transition-colors ${
-                    index === selectedIndex
-                      ? "bg-accent/20 text-primary border border-accent"
-                      : "border border-transparent hover:bg-panel-hover"
-                  }`}
+                  data-selected={index === selectedIndex}
+                  onPointerMove={() => setSelectedIndex(index)}
+                  className="cursor-pointer rounded-lg px-3 py-2 text-left text-sm text-calendar-day data-[selected=true]:bg-panel-tinted data-[selected=true]:text-content"
                   onClick={() => moveToProject(pr.id)}
                 >
                   {pr.title}

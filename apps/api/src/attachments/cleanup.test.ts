@@ -28,6 +28,7 @@ import {
   mindmapNodeType,
   mindmapsTable,
   mindmapType,
+  projectsTable,
   registeredSpaceSyncableTables,
 } from "@will-be-done/slices/space";
 import { Effect } from "effect";
@@ -128,6 +129,40 @@ const addBackgroundLink = action({
         parentId: "project:p1",
       },
     ]);
+  },
+});
+
+// Set on another device while this one deleted the project or mindmap.
+const addDeletedOwnerBackgrounds = action({
+  name: "addDeletedOwnerBackgroundsAttachmentCleanupTest",
+  args: {},
+  handler: function* () {
+    const owners = [
+      [projectsTable, "project"],
+      [mindmapsTable, "mindmap"],
+    ] as const;
+    yield* insert(
+      itemAttachmentsTable,
+      owners.map(([, kind]) => ({
+        ...link("unlisted"),
+        id: `link-gone-${kind}`,
+        parentType: attachmentBackgroundType,
+        parentId: `${kind}:gone`,
+      })),
+    );
+    yield* insert(
+      changesTable,
+      owners.map(([table]) => ({
+        id: changeId(table.tableName, "gone"),
+        entityId: "gone",
+        tableName: table.tableName,
+        createdAt: hlc(now - 1000),
+        updatedAt: hlc(now - 500),
+        deletedAt: hlc(now - 500),
+        clientId: "client",
+        changes: {},
+      })),
+    );
   },
 });
 
@@ -337,6 +372,19 @@ describe("attachment storage cleanup", () => {
     await sweep(now);
     await sweep(now + UNLINKED_ATTACHMENT_GRACE_MS);
 
+    expect(syncDispatch(db, rowIds({}))).toEqual(["live"]);
+  });
+
+  test("unlists backgrounds of deleted projects and mindmaps", async () => {
+    const { db, sweep } = await setup([]);
+    syncDispatch(db, setLink({ attachmentId: "live", linked: false }));
+    syncDispatch(db, addBackgroundLink({ attachmentId: "live" }));
+    syncDispatch(db, addDeletedOwnerBackgrounds({}));
+
+    await sweep(now);
+    expect(syncDispatch(db, linkIds({}))).toEqual(["link-live"]);
+
+    await sweep(now + UNLINKED_ATTACHMENT_GRACE_MS);
     expect(syncDispatch(db, rowIds({}))).toEqual(["live"]);
   });
 

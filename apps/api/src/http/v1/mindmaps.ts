@@ -91,7 +91,7 @@ export const mindmapRoutes: FastifyPluginAsyncZod = async (server) => {
         const mindmap = await createMindmap({
           spaceId: request.params.spaceId,
           userId: user.id,
-          title: request.body.title,
+          ...request.body,
         });
         return reply.code(201).send({ mindmap });
       } catch (error) {
@@ -134,7 +134,7 @@ export const mindmapRoutes: FastifyPluginAsyncZod = async (server) => {
       schema: {
         ...common,
         operationId: "updateMindmap",
-        summary: "Rename a mindmap",
+        summary: "Update a mindmap",
         params: MindmapParamsSchema,
         body: UpdateMindmapBodySchema,
         response: { 200: MindmapResponseSchema, ...errorResponses },
@@ -149,7 +149,7 @@ export const mindmapRoutes: FastifyPluginAsyncZod = async (server) => {
           spaceId: request.params.spaceId,
           userId: user.id,
           mindmapId: request.params.mindmapId,
-          title: request.body.title,
+          ...request.body,
         });
         return reply.code(200).send({ mindmap });
       } catch (error) {

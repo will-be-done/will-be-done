@@ -2,7 +2,9 @@ import { Readable } from "node:stream";
 import { z } from "zod";
 import {
   isValidTaskTemplateRule,
+  customProjectColorPattern,
   maxTaskDurationMinutes,
+  projectColors,
   taskTimePattern,
 } from "@will-be-done/slices/space";
 
@@ -66,10 +68,25 @@ export const PlacementSchema = z
   ])
   .describe("Position within an ordered collection");
 
+export const ProjectColorSchema = z
+  .union([
+    z.enum(projectColors),
+    // The pattern guarantees the leading "#" the type promises.
+    z.string().regex(customProjectColorPattern) as z.ZodType<`#${string}`>,
+  ])
+  .describe(
+    "Tints the project's task cards in timeline, calendar, and mindmap views: a preset name or a #rrggbb color",
+  );
+
 export const ProjectSchema = z.object({
   id: z.string().describe("Project identifier"),
   title: z.string(),
   icon: z.string(),
+  color: ProjectColorSchema.nullable(),
+  backgroundAttachmentId: z
+    .string()
+    .nullable()
+    .describe("Image attachment shown behind the project's board"),
   isInbox: z.boolean(),
   createdAt: z
     .number()
@@ -97,6 +114,13 @@ export const CreateProjectBodySchema = z
   .object({
     title: z.string().trim().min(1),
     icon: z.string().optional(),
+    color: ProjectColorSchema.nullable().optional(),
+    backgroundAttachmentId: z
+      .string()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe("An image attachment's ID to show behind the board"),
     placement: PlacementSchema.optional(),
   })
   .strict();
@@ -109,6 +133,13 @@ export const UpdateProjectBodySchema = z
   .object({
     title: z.string().trim().min(1).optional(),
     icon: z.string().optional(),
+    color: ProjectColorSchema.nullable().optional(),
+    backgroundAttachmentId: z
+      .string()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe("An image attachment's ID, or null to remove the background"),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, {
@@ -638,6 +669,10 @@ export const MindmapSchema = z.object({
     .describe(
       "Name, plain text. Apps show the central topic's text while it is empty",
     ),
+  backgroundAttachmentId: z
+    .string()
+    .nullable()
+    .describe("Image attachment shown behind the map"),
   createdAt: z.number().int().nonnegative(),
 });
 
@@ -698,7 +733,15 @@ export const MindmapNodeResponseSchema = z.object({
 });
 
 export const CreateMindmapBodySchema = z
-  .object({ title: z.string().trim().min(1) })
+  .object({
+    title: z.string().trim().min(1),
+    backgroundAttachmentId: z
+      .string()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe("An image attachment's ID to show behind the map"),
+  })
   .strict();
 
 export const UpdateMindmapBodySchema = z
@@ -706,9 +749,19 @@ export const UpdateMindmapBodySchema = z
     title: z
       .string()
       .trim()
+      .optional()
       .describe("Empty clears the name, so apps show the central topic's text"),
+    backgroundAttachmentId: z
+      .string()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe("An image attachment's ID, or null to remove the background"),
   })
-  .strict();
+  .strict()
+  .refine((body) => Object.keys(body).length > 0, {
+    message: "At least one field must be provided",
+  });
 
 export const CreateMindmapNodeBodySchema = z
   .object({

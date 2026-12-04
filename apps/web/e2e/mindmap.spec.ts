@@ -179,7 +179,8 @@ test("builds and reshapes a map from the keyboard", async ({ page }) => {
   await expect(page.getByLabel("Edit topic")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByLabel("Edit topic")).toHaveCount(0);
-  expect(await outlineOf(page, "A")).toBe("A\n  A1\n  A2\n  A0");
+  // The editor closes before the discarded topic leaves the map.
+  await expect.poll(() => outlineOf(page, "A")).toBe("A\n  A1\n  A2\n  A0");
 
   await node(page, "A").click();
   await page.keyboard.press("Period");

@@ -17,19 +17,24 @@ import { action, selector } from "../builders";
 import {
   normalizeRichTextMarkdown,
   plainTextToRichTextMarkdown,
-  richTextMarkdownToPlainText,
 } from "../common/richText";
 import {
   copyAttachmentsToItemCopies,
   copyItemAttachments,
   coverAttachmentProblem,
+  deleteBackgroundLinks,
   deleteItemAttachmentLinks,
   ensureInlineAttachmentLinks,
   itemAttachmentLinks,
   moveItemAttachments,
+  mindmapBackgroundParentId,
   withAutoCoverAttachment,
 } from "./attachments";
-import { mindmapNodeOrRootById, mindmapRootNode } from "./mindmapTopics";
+import {
+  mindmapDisplayTitle,
+  mindmapNodeOrRootById,
+  mindmapRootNode,
+} from "./mindmapTopics";
 import { convertNoteToTask, convertTaskToNote, noteById } from "./notes";
 import {
   createNoteInSection,
@@ -91,14 +96,6 @@ export const newMindmapRootNode = (
   ...mindmapRootNode(mindmap),
   title: plainTextToRichTextMarkdown(mindmap.title, "title"),
 });
-
-/** A map without a name goes by its center topic. */
-export const mindmapDisplayTitle = (
-  mindmap: Pick<Mindmap, "title">,
-  root: Pick<MindmapNode, "title"> | undefined,
-) =>
-  mindmap.title.trim() ||
-  richTextMarkdownToPlainText(root?.title ?? "", "title");
 
 export type MindmapListItem = { mindmap: Mindmap; title: string };
 
@@ -628,6 +625,7 @@ export const deleteMindmap = action({
     yield* deleteItemAttachmentLinks(mindmapNodeType, [
       ...new Set([id, ...nodeIds]),
     ]);
+    yield* deleteBackgroundLinks([mindmapBackgroundParentId(id)]);
     yield* deleteRows(mindmapsTable, [id]);
   },
 });
