@@ -355,7 +355,6 @@ export const AppSidebar = () => {
       // LayoutWithSidebar).
       className="top-12 h-auto pb-2 pl-2 group-data-[side=left]:border-r-0 [&_[data-slot=sidebar-inner]]:overflow-hidden [&_[data-slot=sidebar-inner]]:rounded-xl [&_[data-slot=sidebar-inner]]:bg-panel-tinted [&_[data-slot=sidebar-inner]]:ring-1 [&_[data-slot=sidebar-inner]]:ring-ring"
     >
-      {/* Its hover line stops short of the rounded corners. */}
       <SidebarRail className="mb-2 after:inset-y-3" />
       <SidebarHeader className="px-2 pt-2 pb-0 gap-0">
         <SearchNavItem />

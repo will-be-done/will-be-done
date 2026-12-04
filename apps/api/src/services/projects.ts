@@ -5,7 +5,6 @@ import {
   deleteProjects,
   orderPositionArg,
   isProjectColor,
-  projectBackgroundAttachmentIds,
   projectBackgroundParentId,
   projectById,
   projectsTable,
@@ -15,12 +14,9 @@ import {
   type ProjectColor,
 } from "@will-be-done/slices/space";
 import { action } from "../builders";
+import { backgroundIdsOf, withBackgroundCheck } from "./backgrounds";
 import { getSpaceDatabase } from "./databaseAccess";
-import {
-  BadRequestError,
-  ConflictError,
-  ResourceNotFoundError,
-} from "./errors";
+import { ConflictError, ResourceNotFoundError } from "./errors";
 import {
   resolveCreatePosition,
   resolveOrderToken,
@@ -43,16 +39,17 @@ async function toPublicProjects(
   db: SpaceDatabase,
   projects: Project[],
 ): Promise<PublicProject[]> {
-  const backgrounds = await selectAsync(db, {
-    selector: projectBackgroundAttachmentIds,
-    args: { projectIds: projects.map((project) => project.id) },
-  });
+  const backgroundOf = await backgroundIdsOf(
+    db,
+    projects.map((project) => project.id),
+    projectBackgroundParentId,
+  );
   return projects.map(({ id, title, icon, color, isInbox, createdAt }) => ({
     id,
     title,
     icon,
     color: isProjectColor(color) ? color : null,
-    backgroundAttachmentId: backgrounds[id] ?? null,
+    backgroundAttachmentId: backgroundOf(id),
     isInbox,
     createdAt,
   }));
@@ -97,21 +94,6 @@ const createApiProject = action({
     return created;
   },
 });
-
-// The slices throw this for a background that isn't an image attachment.
-async function withBackgroundCheck<T>(run: () => Promise<T>) {
-  try {
-    return await run();
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message === "Background must be an image attachment"
-    ) {
-      throw new BadRequestError(error.message);
-    }
-    throw error;
-  }
-}
 
 export async function listSpaceProjects({
   spaceId,

@@ -318,7 +318,6 @@ export const Stash = ({
         )}
         style={{ width: `${panelWidth}px` }}
       >
-        {/* Slides out of the left edge, its free corners rounded like the sidebar. */}
         <div
           aria-hidden={!isOpen}
           inert={!isOpen}

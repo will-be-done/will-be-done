@@ -26,8 +26,6 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useHorizontalDragAutoScroll } from "./useHorizontalDragAutoScroll.ts";
 import { COLUMN_WIDTH } from "./columnWidth.ts";
 
-// A column's header and cards share one panel, as tall as its content up to
-// the board's height.
 export const columnPanelClass =
   "flex min-w-0 flex-1 max-h-[calc(100%-0.5rem)] self-start rounded-xl bg-column-panel p-1.5 shadow-lg";
 

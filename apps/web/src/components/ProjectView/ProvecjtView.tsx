@@ -72,6 +72,8 @@ import {
 // The list itself needs 160px, inside the floating panel's 8px margins.
 const MIN_PROJECTS_LIST_WIDTH = 176;
 const MAX_PROJECTS_LIST_WIDTH = 520;
+const clampProjectsListWidth = (value: number) =>
+  Math.max(MIN_PROJECTS_LIST_WIDTH, Math.min(MAX_PROJECTS_LIST_WIDTH, value));
 
 type ProjectsListSize = {
   width: number;
@@ -89,14 +91,8 @@ const useProjectsListSize = create<ProjectsListSize>()(
       // load starts from the screen it is on.
       collapsed: typeof window !== "undefined" && getIsMobile(),
       setCollapsed: (value: boolean) => set({ collapsed: value }),
-      setWidth: (value: number) => {
-        set({
-          width: Math.max(
-            MIN_PROJECTS_LIST_WIDTH,
-            Math.min(MAX_PROJECTS_LIST_WIDTH, value),
-          ),
-        });
-      },
+      setWidth: (value: number) =>
+        set({ width: clampProjectsListWidth(value) }),
     }),
     {
       name: "projects-list-size",
@@ -532,7 +528,10 @@ export const ProjectView = ({
   // const [selectedProjectId, setSelectedProjectId] = useState(inboxId);
 
   const dispatch = useAsyncDispatch();
-  const projectsListWidth = useProjectsListSize((s) => s.width);
+  // Clamped here too: a saved width may predate the current bounds.
+  const projectsListWidth = useProjectsListSize((s) =>
+    clampProjectsListWidth(s.width),
+  );
   const openProject = useOpenProject();
   const setProjectsListWidth = useProjectsListSize((s) => s.setWidth);
   const isProjectsListCollapsed = useProjectsListSize((s) => s.collapsed);
@@ -644,8 +643,7 @@ export const ProjectView = ({
             className="left-0 top-0 "
           />
         )}
-        {/* A floating panel, rounded like the sidebar; clips the list, pinned
-            to the right edge, while the width animates. */}
+        {/* Clips the list while its width animates. */}
         <div className="absolute inset-2 overflow-hidden rounded-xl bg-panel-tinted ring-1 ring-ring">
           {isProjectsListCollapsed ? (
             <button
@@ -682,7 +680,6 @@ export const ProjectView = ({
               </div>
               <ScrollArea
                 rootClassName="min-h-0 flex-1"
-                // Rows fade out into the footer instead of being cut by it.
                 className="flex flex-col gap-1 px-3 pt-2 pb-5 text-sm overflow-x-hidden text-ellipsis [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]"
                 // Runs before the link's own click, which skips a prevented one.
                 onClickCapture={(e) => {

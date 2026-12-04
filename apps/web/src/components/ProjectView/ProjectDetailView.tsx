@@ -123,10 +123,9 @@ const ProjectDetailContent = ({
     >
       <div className="pointer-events-none absolute top-0 left-0 right-0 z-0 h-4" />
       {/* Header */}
-      <div className="sm:flex-shrink-0 w-full pt-11 sm:pt-5 mb-6">
+      <div className="sm:flex-shrink-0 w-full pt-11 sm:pt-[calc(1.25rem+var(--tabs-inset,0px))] mb-6">
         <div className="max-w-lg mx-auto px-4">
           <div className="flex items-start gap-3">
-            {/* The name sits on a chip sized to it. */}
             <div className="flex min-w-0 items-start gap-3 rounded-xl bg-panel-tinted px-3 py-1.5 shadow-lg">
               <Popover>
                 <PopoverTrigger asChild>

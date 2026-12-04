@@ -10,7 +10,6 @@ import { SpaceNavLinks } from "@/components/SpaceNavLinks.tsx";
 import { Route } from "@/routes/spaces.$spaceId.tsx";
 import { cn } from "@/lib/utils.ts";
 
-// Pills like the view tabs beside them.
 const triggerClass =
   "size-8 cursor-pointer rounded-lg bg-panel-tinted text-content-tinted ring-1 ring-ring hover:text-primary";
 
@@ -24,7 +23,14 @@ const FloatingViewTabs = () => {
   return (
     <div className="absolute left-2 top-0 z-40 hidden items-start gap-1 sm:flex desktop-macos:flex [app-region:no-drag]">
       <SpaceNavLinks spaceId={spaceId} withSearch />
-      {!isMobile && <SidebarTrigger className={cn("mt-2", triggerClass)} />}
+      {/* On a phone, PhoneSidebarTrigger opens the sidebar instead. */}
+      <SidebarTrigger
+        className={cn(
+          "mt-2",
+          triggerClass,
+          isMobile && "hidden desktop-macos:inline-flex",
+        )}
+      />
     </div>
   );
 };
@@ -37,7 +43,7 @@ const PhoneSidebarTrigger = () => {
     <SidebarTrigger
       className={cn(
         triggerClass,
-        "absolute left-2 top-2 z-30 backdrop-blur-md safari:backdrop-blur-none [app-region:no-drag]",
+        "absolute left-2 top-2 z-30 backdrop-blur-md safari:backdrop-blur-none desktop-macos:hidden [app-region:no-drag]",
       )}
     />
   );
@@ -57,7 +63,12 @@ export const LayoutWithSidebar = ({
   return (
     <SidebarProvider
       defaultOpen={true}
-      className="group/layout relative min-h-0 h-full w-full"
+      className={cn(
+        "relative min-h-0 h-full w-full",
+        // --tabs-inset: how far the view tabs reach down into the page while
+        // the sidebar is closed, for pages without a header beside them.
+        "sm:has-[[data-collapsible=offcanvas]]:[--tabs-inset:2.5rem] desktop-macos:max-sm:[--tabs-inset:2.5rem]",
+      )}
       width={sidebarWidth}
       onWidthChange={setSidebarWidth}
     >

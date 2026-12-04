@@ -1,8 +1,13 @@
-import type { CSSProperties } from "react";
+import { useMemo, type CSSProperties } from "react";
+import { create } from "zustand";
 import { useAsyncSelector } from "@will-be-done/hyperdb/react";
 import { background } from "@will-be-done/slices/space";
 
 export type Background = NonNullable<ReturnType<typeof useBackground>>;
+
+// The opacity slider previews here while it's dragged and saves on release,
+// so one drag doesn't write and sync every step.
+export const usePanelOpacityDrafts = create<Record<string, number>>(() => ({}));
 
 // Panels over an image are solid until the background says otherwise.
 export const defaultPanelOpacity = 1;
@@ -19,5 +24,17 @@ export const backdropProps = (current: Background | undefined) =>
 
 // Read once per surface and pass the result down: a second subscription to
 // the same selector mounted later can miss the update that sets it.
-export const useBackground = (parentId: string) =>
-  useAsyncSelector({ selector: background, args: { parentId } }).data;
+export const useBackground = (parentId: string) => {
+  const current = useAsyncSelector({
+    selector: background,
+    args: { parentId },
+  }).data;
+  const draft = usePanelOpacityDrafts((drafts) => drafts[parentId]);
+  return useMemo(
+    () =>
+      current && draft !== undefined
+        ? { ...current, panelOpacity: draft }
+        : current,
+    [current, draft],
+  );
+};

@@ -19,13 +19,27 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover.tsx";
 import { Slider } from "@/components/ui/slider.tsx";
-import { defaultPanelOpacity, type Background } from "./useBackground.ts";
+import {
+  defaultPanelOpacity,
+  usePanelOpacityDrafts,
+  type Background,
+} from "./useBackground.ts";
 import { cn } from "@/lib/utils.ts";
 
 const actionClass =
   "flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs text-content-tinted transition-colors hover:bg-white/10 hover:text-content";
 
-// Upload, replace, or remove the background of the surface named by parentId.
+// Per surface, not per picker: an upload outlives the popover that started it.
+const latestChoice = new Map<string, number>();
+
+const setPanelOpacityDraft = (parentId: string, panelOpacity?: number) =>
+  usePanelOpacityDrafts.setState((drafts) => {
+    const { [parentId]: _, ...rest } = drafts;
+    return panelOpacity === undefined
+      ? rest
+      : { ...rest, [parentId]: panelOpacity };
+  }, true);
+
 export const BackgroundPicker = ({
   parentId,
   current,
@@ -38,16 +52,20 @@ export const BackgroundPicker = ({
   const inputRef = useRef<HTMLInputElement>(null);
   // Bumped by each choice, so a slower earlier upload can't override a later
   // upload or Remove when it finishes.
-  const choice = useRef(0);
+  const nextChoice = () => {
+    const choice = (latestChoice.get(parentId) ?? 0) + 1;
+    latestChoice.set(parentId, choice);
+    return choice;
+  };
 
   const upload = async (file: File) => {
-    const thisChoice = ++choice.current;
+    const thisChoice = nextChoice();
     if (!isImageAttachment(file.type)) {
       toast(`${file.name} isn't an image type a background can use`);
       return;
     }
     const [attachment] = await addAttachmentFiles(transfers, [file]);
-    if (!attachment || thisChoice !== choice.current) return;
+    if (!attachment || thisChoice !== latestChoice.get(parentId)) return;
     await dispatch(setBackground({ parentId, attachmentId: attachment.id }));
   };
 
@@ -76,7 +94,7 @@ export const BackgroundPicker = ({
             type="button"
             className={actionClass}
             onClick={() => {
-              choice.current++;
+              nextChoice();
               void dispatch(setBackground({ parentId, attachmentId: null }));
             }}
           >
@@ -102,13 +120,18 @@ export const BackgroundPicker = ({
               Math.round((current.panelOpacity ?? defaultPanelOpacity) * 100),
             ]}
             onValueChange={([percent]) => {
+              if (percent !== undefined) {
+                setPanelOpacityDraft(parentId, percent / 100);
+              }
+            }}
+            onValueCommit={([percent]) => {
               if (percent === undefined) return;
               void dispatch(
                 setBackgroundPanelOpacity({
                   parentId,
                   panelOpacity: percent / 100,
                 }),
-              );
+              ).finally(() => setPanelOpacityDraft(parentId));
             }}
           />
         </div>
@@ -194,6 +217,5 @@ export const SurfaceBackground = ({
   );
 };
 
-// A floating group of controls, shaped like the view tabs pill.
 export const pillClass =
   "h-8 rounded-lg bg-panel-tinted px-1.5 ring-1 ring-ring";

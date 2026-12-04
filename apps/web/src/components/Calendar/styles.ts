@@ -3,7 +3,8 @@ import { isProjectColor } from "@will-be-done/slices/space";
 import { projectTintStyle } from "@/components/ProjectView/projectColor.ts";
 import { type CalendarEvent } from "./calendarModel";
 
-// The stripe shows the nature; a project color, when set, takes the fill.
+// The stripe shows the nature; a project color, when set, takes the fill of
+// tasks still to do, as on cards.
 const natureClass = (event: CalendarEvent) =>
   cn(
     event.nature === "red"
@@ -11,7 +12,7 @@ const natureClass = (event: CalendarEvent) =>
       : event.nature === "green"
         ? "border-l-emerald-400"
         : "border-l-slate-500",
-    isProjectColor(event.projectColor)
+    !event.isDone && isProjectColor(event.projectColor)
       ? "bg-project-tint"
       : event.nature === "red"
         ? "bg-nature-red"
@@ -21,7 +22,9 @@ const natureClass = (event: CalendarEvent) =>
   );
 
 export const cardStyle = (event: CalendarEvent) =>
-  event.isProjected ? undefined : projectTintStyle(event.projectColor);
+  event.isProjected || event.isDone
+    ? undefined
+    : projectTintStyle(event.projectColor);
 
 export const cardClass = (
   event: CalendarEvent,

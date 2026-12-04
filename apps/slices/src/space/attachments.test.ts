@@ -43,6 +43,7 @@ import {
   deleteAttachments,
   itemAttachments,
   background,
+  backgroundAttachmentIds,
   mindmapBackgroundParentId,
   projectBackgroundParentId,
   timelineBackgroundParentId,
@@ -1111,6 +1112,33 @@ describe("attachments", () => {
     expect(read(db).links).toEqual([]);
   });
 
+  test("a background ID is the image its surface shows", () => {
+    const db = createDB();
+    const idOf = () =>
+      selectSync(db, {
+        selector: backgroundAttachmentIds,
+        args: { parentIds: ["project:p1"] },
+      })["project:p1"];
+
+    // A link can outlive its file when another device deleted it.
+    syncDispatch(db, insertBackgroundLink({ attachmentId: "gone" }));
+    expect(idOf()).toBeNull();
+
+    syncDispatch(
+      db,
+      createAttachment({
+        attachment: {
+          id: "gone",
+          name: "gone.txt",
+          mimeType: "text/plain",
+          size: 3,
+          sha256,
+        },
+      }),
+    );
+    expect(idOf()).toBeNull();
+  });
+
   test("a surface's background is its last background link", () => {
     const db = createDB();
     const project = syncDispatch(
@@ -1204,6 +1232,13 @@ describe("attachments", () => {
       mindmapBackgroundParentId(mindmap.id),
       timelineBackgroundParentId,
     ];
+    // An unnamed map goes by its center topic, as everywhere else.
+    const unnamed = syncDispatch(db, createMindmap({}));
+    syncDispatch(
+      db,
+      updateMindmapNode({ id: unnamed.id, node: { title: "Roadmap" } }),
+    );
+    parentIds.push(mindmapBackgroundParentId(unnamed.id));
     for (const parentId of parentIds) {
       syncDispatch(db, setBackground({ parentId, attachmentId: "f1" }));
     }
@@ -1219,6 +1254,7 @@ describe("attachments", () => {
           [parentIds[0], "P"],
           [parentIds[1], "M"],
           [parentIds[2], "Timeline"],
+          [parentIds[3], "Roadmap"],
         ].map(([parentId, title]) => ({
           parentType: attachmentBackgroundType,
           parentId,
@@ -1230,6 +1266,7 @@ describe("attachments", () => {
 
     syncDispatch(db, deleteProjects({ ids: [project.id] }));
     syncDispatch(db, deleteMindmap({ id: mindmap.id }));
+    syncDispatch(db, deleteMindmap({ id: unnamed.id }));
     expect(read(db).links.map((link) => link.parentId)).toEqual([
       timelineBackgroundParentId,
     ]);

@@ -13843,13 +13843,23 @@
                             "type": "string",
                             "description": "Name, plain text. Apps show the central topic's text while it is empty"
                           },
+                          "backgroundAttachmentId": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "Image attachment shown behind the map"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991
                           }
                         },
-                        "required": ["type", "id", "title", "createdAt"],
+                        "required": [
+                          "type",
+                          "id",
+                          "title",
+                          "backgroundAttachmentId",
+                          "createdAt"
+                        ],
                         "additionalProperties": false
                       }
                     }
@@ -14034,7 +14044,16 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": { "title": { "type": "string", "minLength": 1 } },
+                "properties": {
+                  "title": { "type": "string", "minLength": 1 },
+                  "backgroundAttachmentId": {
+                    "description": "An image attachment's ID to show behind the map",
+                    "anyOf": [
+                      { "type": "string", "minLength": 1 },
+                      { "type": "null" }
+                    ]
+                  }
+                },
                 "required": ["title"],
                 "additionalProperties": false
               }
@@ -14071,13 +14090,23 @@
                           "type": "string",
                           "description": "Name, plain text. Apps show the central topic's text while it is empty"
                         },
+                        "backgroundAttachmentId": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "Image attachment shown behind the map"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991
                         }
                       },
-                      "required": ["type", "id", "title", "createdAt"],
+                      "required": [
+                        "type",
+                        "id",
+                        "title",
+                        "backgroundAttachmentId",
+                        "createdAt"
+                      ],
                       "additionalProperties": false
                     }
                   },
@@ -14294,13 +14323,23 @@
                           "type": "string",
                           "description": "Name, plain text. Apps show the central topic's text while it is empty"
                         },
+                        "backgroundAttachmentId": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "Image attachment shown behind the map"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991
                         }
                       },
-                      "required": ["type", "id", "title", "createdAt"],
+                      "required": [
+                        "type",
+                        "id",
+                        "title",
+                        "backgroundAttachmentId",
+                        "createdAt"
+                      ],
                       "additionalProperties": false
                     },
                     "nodes": {
@@ -14562,7 +14601,7 @@
       },
       "patch": {
         "operationId": "updateMindmap",
-        "summary": "Rename a mindmap",
+        "summary": "Update a mindmap",
         "tags": ["Mindmaps"],
         "requestBody": {
           "required": true,
@@ -14572,11 +14611,17 @@
                 "type": "object",
                 "properties": {
                   "title": {
-                    "type": "string",
-                    "description": "Empty clears the name, so apps show the central topic's text"
+                    "description": "Empty clears the name, so apps show the central topic's text",
+                    "type": "string"
+                  },
+                  "backgroundAttachmentId": {
+                    "description": "An image attachment's ID, or null to remove the background",
+                    "anyOf": [
+                      { "type": "string", "minLength": 1 },
+                      { "type": "null" }
+                    ]
                   }
                 },
-                "required": ["title"],
                 "additionalProperties": false
               }
             }
@@ -14619,13 +14664,23 @@
                           "type": "string",
                           "description": "Name, plain text. Apps show the central topic's text while it is empty"
                         },
+                        "backgroundAttachmentId": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "Image attachment shown behind the map"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991
                         }
                       },
-                      "required": ["type", "id", "title", "createdAt"],
+                      "required": [
+                        "type",
+                        "id",
+                        "title",
+                        "backgroundAttachmentId",
+                        "createdAt"
+                      ],
                       "additionalProperties": false
                     }
                   },

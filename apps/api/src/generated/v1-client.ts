@@ -8496,6 +8496,8 @@ export type ListMindmaps200MindmapsItem = {
   id: string;
   /** Name, plain text. Apps show the central topic's text while it is empty */
   title: string;
+  /** Image attachment shown behind the map */
+  backgroundAttachmentId: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -8630,6 +8632,8 @@ export type ListMindmaps500 = {
 export type CreateMindmapBody = {
   /** @minLength 1 */
   title: string;
+  /** An image attachment's ID to show behind the map */
+  backgroundAttachmentId?: string | null;
 };
 
 export type CreateMindmap201MindmapType =
@@ -8645,6 +8649,8 @@ export type CreateMindmap201Mindmap = {
   id: string;
   /** Name, plain text. Apps show the central topic's text while it is empty */
   title: string;
+  /** Image attachment shown behind the map */
+  backgroundAttachmentId: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -8789,6 +8795,8 @@ export type GetMindmap200Mindmap = {
   id: string;
   /** Name, plain text. Apps show the central topic's text while it is empty */
   title: string;
+  /** Image attachment shown behind the map */
+  backgroundAttachmentId: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -8991,7 +8999,9 @@ export type GetMindmap500 = {
 
 export type UpdateMindmapBody = {
   /** Empty clears the name, so apps show the central topic's text */
-  title: string;
+  title?: string;
+  /** An image attachment's ID, or null to remove the background */
+  backgroundAttachmentId?: string | null;
 };
 
 export type UpdateMindmap200MindmapType =
@@ -9007,6 +9017,8 @@ export type UpdateMindmap200Mindmap = {
   id: string;
   /** Name, plain text. Apps show the central topic's text while it is empty */
   title: string;
+  /** Image attachment shown behind the map */
+  backgroundAttachmentId: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -16273,7 +16285,7 @@ export const getUpdateMindmapUrl = (spaceId: string, mindmapId: string) => {
 };
 
 /**
- * @summary Rename a mindmap
+ * @summary Update a mindmap
  */
 export const updateMindmap = async (
   spaceId: string,

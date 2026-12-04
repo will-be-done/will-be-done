@@ -669,6 +669,10 @@ export const MindmapSchema = z.object({
     .describe(
       "Name, plain text. Apps show the central topic's text while it is empty",
     ),
+  backgroundAttachmentId: z
+    .string()
+    .nullable()
+    .describe("Image attachment shown behind the map"),
   createdAt: z.number().int().nonnegative(),
 });
 
@@ -729,7 +733,15 @@ export const MindmapNodeResponseSchema = z.object({
 });
 
 export const CreateMindmapBodySchema = z
-  .object({ title: z.string().trim().min(1) })
+  .object({
+    title: z.string().trim().min(1),
+    backgroundAttachmentId: z
+      .string()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe("An image attachment's ID to show behind the map"),
+  })
   .strict();
 
 export const UpdateMindmapBodySchema = z
@@ -737,9 +749,19 @@ export const UpdateMindmapBodySchema = z
     title: z
       .string()
       .trim()
+      .optional()
       .describe("Empty clears the name, so apps show the central topic's text"),
+    backgroundAttachmentId: z
+      .string()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe("An image attachment's ID, or null to remove the background"),
   })
-  .strict();
+  .strict()
+  .refine((body) => Object.keys(body).length > 0, {
+    message: "At least one field must be provided",
+  });
 
 export const CreateMindmapNodeBodySchema = z
   .object({

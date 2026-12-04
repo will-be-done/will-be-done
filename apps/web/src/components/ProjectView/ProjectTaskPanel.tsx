@@ -177,7 +177,6 @@ const SectionSection = ({
   if (!section) return null;
 
   return (
-    // A section's header and cards share one panel, as columns do on desktop.
     <div className="mb-3 rounded-xl bg-column-panel p-1.5 shadow-lg">
       {/* Section header */}
       <div

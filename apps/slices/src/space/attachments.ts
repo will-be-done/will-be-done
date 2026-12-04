@@ -16,7 +16,7 @@ import {
   removeRichTextDocAttachments,
   seedRichTextDoc,
 } from "../common/richText";
-import { mindmapNodeOrRootById } from "./mindmapTopics";
+import { mindmapDisplayTitle, mindmapNodeOrRootById } from "./mindmapTopics";
 import { syncItemRichText } from "./richTextItems";
 import {
   type Attachment,
@@ -354,12 +354,18 @@ export const attachmentUsages = selector({
     }
     const backgroundMindmapIds = backgroundIds("mindmap");
     if (backgroundMindmapIds.length > 0) {
+      // A map's center topic shares its ID.
+      const roots = new Map(
+        (yield* selectFrom(mindmapNodesTable, "byId").where((q) =>
+          backgroundMindmapIds.map((id) => q.eq("id", id)),
+        )).map((root) => [root.id, root]),
+      );
       for (const mindmap of yield* selectFrom(mindmapsTable, "byId").where(
         (q) => backgroundMindmapIds.map((id) => q.eq("id", id)),
       )) {
         backgroundTitle(
           mindmapBackgroundParentId(mindmap.id),
-          mindmap.title.trim() || "Mindmap",
+          mindmapDisplayTitle(mindmap, roots.get(mindmap.id)) || "Mindmap",
         );
       }
     }
@@ -1007,20 +1013,33 @@ export const background = selector({
   },
 });
 
-export const projectBackgroundAttachmentIds = selector({
-  name: "projectBackgroundAttachmentIds",
-  args: { projectIds: v.array(v.string()) },
-  handler: function* projectBackgroundAttachmentIds({ projectIds }) {
+// Each surface's background image, by background parent ID (see
+// projectBackgroundParentId), or null.
+export const backgroundAttachmentIds = selector({
+  name: "backgroundAttachmentIds",
+  args: { parentIds: v.array(v.string()) },
+  handler: function* backgroundAttachmentIds({ parentIds }) {
+    // Later links win, as in background().
     const byParentId = new Map(
-      (yield* backgroundLinks(projectIds.map(projectBackgroundParentId))).map(
-        (link) => [link.parentId, link.attachmentId],
-      ),
+      (yield* backgroundLinks(parentIds)).map((link) => [
+        link.parentId,
+        link.attachmentId,
+      ]),
+    );
+    // Only what background() would show: the file may be gone or not an image.
+    const images = new Set(
+      (yield* attachmentsByIds({ ids: [...new Set(byParentId.values())] }))
+        .filter((attachment) => isImageAttachmentType(attachment.mimeType))
+        .map((attachment) => attachment.id),
     );
     return Object.fromEntries(
-      projectIds.map((id) => [
-        id,
-        byParentId.get(projectBackgroundParentId(id)) ?? null,
-      ]),
+      parentIds.map((parentId) => {
+        const attachmentId = byParentId.get(parentId);
+        return [
+          parentId,
+          attachmentId && images.has(attachmentId) ? attachmentId : null,
+        ];
+      }),
     );
   },
 });

@@ -126,7 +126,8 @@ export function ItemView({
       <header
         className={cn(
           "flex h-12 shrink-0 items-center gap-2 border-b border-task-panel-divider pr-3",
-          isPopup ? "pl-3" : "pl-12",
+          // Below the floating view tabs, which reach past an open sidebar.
+          isPopup ? "pl-3" : "pl-12 sm:mt-10 sm:pl-3 desktop-macos:mt-10",
         )}
       >
         {item && <Breadcrumb item={item} />}

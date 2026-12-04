@@ -115,7 +115,6 @@ export const MoveModal = ({
       onClose={() => setIsOpen(false)}
       onKeyDown={handleKeyDown}
     >
-      {/* Shaped like the search panel. */}
       <div
         aria-hidden
         className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-sm"
