@@ -15,7 +15,7 @@ import {
 import type { MindmapNodeActions } from "./MindmapNodeCard.tsx";
 
 const placeButtonClass =
-  "min-w-0 cursor-pointer truncate rounded px-0.5 -mx-0.5 transition-colors hover:bg-white/10 hover:text-content";
+  "min-w-0 cursor-pointer truncate rounded px-0.5 -mx-0.5 transition-colors hover:bg-ink/10 hover:text-content";
 
 // "Project · Section · date" under a task or note; project and section open
 // pickers to change them.

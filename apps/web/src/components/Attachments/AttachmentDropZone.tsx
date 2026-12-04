@@ -65,7 +65,7 @@ export function AttachmentDropZone({
           data-testid="attachment-drop-overlay"
           className="pointer-events-none absolute inset-1.5 z-20 flex items-end justify-center rounded-xl border-2 border-dashed border-accent/70 bg-accent/10 pb-8"
         >
-          <span className="flex items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-xs font-medium text-white shadow-lg">
+          <span className="flex items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground shadow-lg">
             <Paperclip className="h-3.5 w-3.5" />
             Drop to attach
           </span>

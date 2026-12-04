@@ -13,6 +13,7 @@ import {
   CalendarDays,
   HardDrive,
   KeyRound,
+  Palette,
   Paperclip,
   SlidersHorizontal,
   UserRound,
@@ -30,6 +31,11 @@ const SECTIONS = [
     to: "/spaces/$spaceId/settings/general",
     label: "General",
     icon: SlidersHorizontal,
+  },
+  {
+    to: "/spaces/$spaceId/settings/appearance",
+    label: "Appearance",
+    icon: Palette,
   },
   {
     to: "/spaces/$spaceId/settings/account",
@@ -114,7 +120,7 @@ export function SettingsLayout() {
         leave();
       }}
       className={cn(
-        "items-center gap-2.5 rounded-lg text-[14px] text-content-tinted/70 transition-colors hover:bg-white/[0.04] hover:text-content [app-region:no-drag]",
+        "items-center gap-2.5 rounded-lg text-[14px] text-content-tinted/70 transition-colors hover:bg-ink/[0.04] hover:text-content [app-region:no-drag]",
         className,
       )}
     >
@@ -126,7 +132,7 @@ export function SettingsLayout() {
   return (
     <GlobalLayout>
       <div className="flex h-full w-full flex-col sm:flex-row">
-        <aside className="flex shrink-0 flex-col gap-4 border-b border-white/[0.06] bg-black/20 px-3 py-3 sm:w-60 sm:border-b-0 sm:border-r desktop-macos:pt-12">
+        <aside className="flex shrink-0 flex-col gap-4 border-b border-ink/[0.06] bg-ink/[0.03] px-3 py-3 sm:w-60 sm:border-b-0 sm:border-r desktop-macos:pt-12">
           <div className="flex items-center gap-2.5 px-1 sm:px-2 sm:pt-2">
             {backLink("flex p-1.5 sm:hidden")}
             <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-accent/15 ring-1 ring-accent/20">
@@ -154,7 +160,7 @@ export function SettingsLayout() {
                 to={to}
                 params={{ spaceId }}
                 replace
-                className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] sm:gap-2.5 sm:px-3 sm:py-2 sm:text-[14px] text-content-tinted/70 transition-colors hover:bg-white/[0.04] hover:text-content data-[status=active]:bg-white/[0.07] data-[status=active]:text-content"
+                className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] sm:gap-2.5 sm:px-3 sm:py-2 sm:text-[14px] text-content-tinted/70 transition-colors hover:bg-ink/[0.04] hover:text-content data-[status=active]:bg-ink/[0.07] data-[status=active]:text-content"
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
                 {label}

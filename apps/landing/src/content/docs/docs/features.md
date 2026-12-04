@@ -287,6 +287,18 @@ Stash; if its project is gone, it returns to the Inbox. Tasks are deleted foreve
 30 days after they enter Trash. Deleted notes go to Trash the same way.
 Deleting a project deletes its tasks and notes without moving them to Trash.
 
+## Themes
+
+**Settings → Appearance** sets the color scheme to System, Light, or Dark and
+picks a theme. Every theme has a light and a dark variant, and System follows
+your device. Your theme and scheme sync to every device on your account.
+
+Select the copy icon on a theme, or **Create theme**, to make your own. Pick a
+background and an accent for each variant, or turn on **Advanced** to set every
+color. The app previews your changes while you edit. A theme can also carry
+custom CSS; rules that load files from other sites are ignored. The download
+icon copies a theme as JSON, and **Import theme** adds one from JSON.
+
 ## Imports and space backups
 
 **Space Settings → Import** accepts a TickTick CSV export or a Todoist API

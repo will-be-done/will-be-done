@@ -58,12 +58,12 @@ function Reminder() {
   return (
     <aside
       aria-label="Email verification"
-      className="fixed top-12 left-1/2 z-[60] w-[calc(100%_-_2rem)] max-w-lg -translate-x-1/2 rounded-lg border border-blue-400/20 bg-[#151d30] px-4 py-3 text-sm text-slate-200 shadow-lg"
+      className="fixed top-12 left-1/2 z-[60] w-[calc(100%_-_2rem)] max-w-lg -translate-x-1/2 rounded-lg border border-accent/20 bg-task-dropdown px-4 py-3 text-sm text-content shadow-lg"
     >
       <button
         type="button"
         aria-label="Dismiss email reminder"
-        className="float-right ml-2 cursor-pointer text-slate-400 hover:text-white"
+        className="float-right ml-2 cursor-pointer text-content-secondary hover:text-primary"
         onClick={() => setDismissed(true)}
       >
         ×
@@ -73,10 +73,12 @@ function Reminder() {
         <span className="break-all font-medium">{account.data.email}</span>
       </p>
       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <p className="text-xs text-slate-400">You can keep using the app.</p>
+        <p className="text-xs text-content-secondary">
+          You can keep using the app.
+        </p>
         <button
           type="button"
-          className="cursor-pointer text-blue-300 hover:text-blue-200 disabled:cursor-not-allowed disabled:opacity-60"
+          className="cursor-pointer text-accent hover:text-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
           disabled={resend.isPending || remaining > 0}
           onClick={handleResend}
         >
@@ -97,7 +99,7 @@ function Reminder() {
         </p>
       )}
       {resend.error && (
-        <p role="alert" className="mt-1 text-xs text-red-300">
+        <p role="alert" className="mt-1 text-xs text-danger">
           {resend.error.message}
         </p>
       )}

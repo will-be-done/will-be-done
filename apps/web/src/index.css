@@ -68,6 +68,16 @@
   --color-subheader: var(--color-slate-300);
   --color-notice: var(--color-amber-400);
 
+  /* Theme-aware basics; src/lib/theme/tokens.ts sets every color token at
+     runtime, these defaults match the default dark theme. */
+  --color-ink: var(--color-white);
+  --color-accent-foreground: var(--color-white);
+  --color-primary-foreground: #0a0a0f;
+  --color-popover-foreground: var(--color-slate-100);
+  --color-danger: var(--color-red-400);
+  --color-warning: var(--color-amber-400);
+  --color-success: var(--color-emerald-400);
+
   /* Popover/calendar - semi-transparent with blur */
   --color-popover: oklch(27.9% 0.037 260 / 0.05);
   --color-popover-calendar: oklch(27.9% 0.037 260 / 0.05);

@@ -148,7 +148,7 @@ export function ItemAttachments({
                     "group/cover relative aspect-[4/3] cursor-pointer overflow-hidden rounded-md ring-1 transition",
                     selected
                       ? "ring-2 ring-accent"
-                      : "ring-white/10 hover:ring-white/35",
+                      : "ring-ink/10 hover:ring-ink/35",
                   )}
                 >
                   <AttachmentThumb
@@ -157,7 +157,7 @@ export function ItemAttachments({
                     className="h-full w-full rounded-none transition-transform group-hover/cover:scale-105 motion-reduce:transform-none"
                   />
                   {selected && (
-                    <span className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-accent text-white shadow-sm">
+                    <span className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-sm">
                       <Check className="size-3" strokeWidth={3} />
                     </span>
                   )}
@@ -244,7 +244,7 @@ export function ItemAttachments({
                 type="button"
                 aria-label={`Open ${attachment.name}`}
                 onClick={() => setPreviewing(attachment)}
-                className="block h-full w-full cursor-zoom-in overflow-hidden rounded-md ring-1 ring-white/10 transition hover:ring-white/30"
+                className="block h-full w-full cursor-zoom-in overflow-hidden rounded-md ring-1 ring-ink/10 transition hover:ring-ink/30"
               >
                 <AttachmentThumb
                   attachment={attachment}

@@ -40,9 +40,9 @@ const isSyncWindow = (value: string): value is SyncWindow =>
   value in syncWindowLabels;
 
 const inputClass =
-  "w-full min-w-0 rounded-lg bg-white/[0.05] px-3 py-2 text-[13px] text-content placeholder:text-content-tinted/40 ring-1 ring-white/10 outline-none focus:ring-white/20 transition-all";
+  "w-full min-w-0 rounded-lg bg-ink/[0.05] px-3 py-2 text-[13px] text-content placeholder:text-content-tinted/40 ring-1 ring-ink/10 outline-none focus:ring-ink/20 transition-all";
 const iconButtonClass =
-  "cursor-pointer rounded-lg p-2 text-content-tinted/60 transition-colors hover:bg-white/8 hover:text-content disabled:cursor-not-allowed disabled:opacity-50";
+  "cursor-pointer rounded-lg p-2 text-content-tinted/60 transition-colors hover:bg-ink/8 hover:text-content disabled:cursor-not-allowed disabled:opacity-50";
 
 export function CalendarSection() {
   const trpc = useTRPC();
@@ -137,7 +137,7 @@ export function CalendarSection() {
           </p>
 
           {!enabled ? (
-            <div className="mt-3 flex items-start gap-1.5 text-[12px] text-amber-400/80">
+            <div className="mt-3 flex items-start gap-1.5 text-[12px] text-warning/80">
               <AlertTriangle className="mt-0.5 h-3 w-3 flex-shrink-0" />
               <span>
                 Calendar connections are turned off on this server. The server
@@ -149,7 +149,7 @@ export function CalendarSection() {
               <div
                 role="tablist"
                 aria-label="Calendar type"
-                className="flex self-start rounded-lg p-0.5 ring-1 ring-white/10"
+                className="flex self-start rounded-lg p-0.5 ring-1 ring-ink/10"
               >
                 {(
                   [
@@ -168,7 +168,7 @@ export function CalendarSection() {
                     className={cn(
                       "cursor-pointer rounded-md px-3 py-1 text-[13px] transition-colors",
                       kind === value
-                        ? "bg-white/10 font-medium text-content"
+                        ? "bg-ink/10 font-medium text-content"
                         : "text-content-tinted hover:text-content",
                     )}
                   >
@@ -238,13 +238,13 @@ export function CalendarSection() {
                   </button>
                 </div>
                 {addError && (
-                  <p className="text-[12px] text-red-400">{addError}</p>
+                  <p className="text-[12px] text-danger">{addError}</p>
                 )}
               </form>
             </div>
           )}
 
-          {error && <p className="mt-3 text-[12px] text-red-400">{error}</p>}
+          {error && <p className="mt-3 text-[12px] text-danger">{error}</p>}
         </div>
       </SettingsGroup>
 
@@ -271,7 +271,7 @@ export function CalendarSection() {
                       className={cn(
                         "mt-1 text-[12px]",
                         source.status === "error"
-                          ? "text-red-400"
+                          ? "text-danger"
                           : "text-content-tinted/60",
                       )}
                     >
@@ -308,7 +308,7 @@ export function CalendarSection() {
                     disabled={isRemoving}
                     className={cn(
                       iconButtonClass,
-                      "hover:bg-red-500/10 hover:text-red-400",
+                      "hover:bg-danger/10 hover:text-danger",
                     )}
                   >
                     {isRemoving ? (
@@ -324,7 +324,7 @@ export function CalendarSection() {
                   <DropdownMenu>
                     <DropdownMenuTrigger
                       disabled={pendingSyncWindow !== null || !enabled}
-                      className="flex cursor-pointer items-center gap-0.5 rounded px-1 py-0.5 text-content-tinted transition-colors hover:bg-white/8 hover:text-content disabled:cursor-not-allowed disabled:opacity-50"
+                      className="flex cursor-pointer items-center gap-0.5 rounded px-1 py-0.5 text-content-tinted transition-colors hover:bg-ink/8 hover:text-content disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {syncWindowLabels[pendingSyncWindow ?? source.syncWindow]}
                       {pendingSyncWindow ? (

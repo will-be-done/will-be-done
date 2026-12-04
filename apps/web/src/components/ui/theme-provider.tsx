@@ -1,67 +1,40 @@
-import { createContext, useEffect, useMemo, useState } from "react";
+import { useEffect } from "react";
+import type { SubscribableDB } from "@will-be-done/hyperdb";
+import { DBProvider } from "@will-be-done/hyperdb/react";
+import { applyTheme, cacheTheme } from "@/lib/theme/runtime";
+import { UserDBContext } from "@/lib/theme/userDb";
+import { useAppearance, useThemePreview } from "@/lib/theme/useThemes";
 
-type Theme = "dark" | "light" | "system";
-
-type ThemeProviderProps = {
-  children: React.ReactNode;
-  defaultTheme?: Theme;
-  storageKey?: string;
-};
-
-type ThemeProviderState = {
-  theme: Theme;
-  setTheme: (theme: Theme) => void;
-};
-
-const initialState: ThemeProviderState = {
-  theme: "system",
-  setTheme: () => null,
-};
-
-const ThemeProviderContext = createContext<ThemeProviderState>(initialState);
-
-export function ThemeProvider({
-  children,
-  defaultTheme = "system",
-  storageKey = "vite-ui-theme",
-  ...props
-}: ThemeProviderProps) {
-  const [theme, setTheme] = useState<Theme>(
-    () => (localStorage.getItem(storageKey) as Theme) || defaultTheme,
-  );
+function ThemeSync() {
+  const { loaded, colorScheme, scheme, activeTheme } = useAppearance();
+  const draft = useThemePreview((state) => state.draft);
 
   useEffect(() => {
-    const root = window.document.documentElement;
-
-    root.classList.remove("light", "dark");
-
-    if (theme === "system") {
-      const systemTheme = window.matchMedia("(prefers-color-scheme: dark)")
-        .matches
-        ? "dark"
-        : "light";
-
-      root.classList.add(systemTheme);
+    if (!loaded) return;
+    if (draft) {
+      applyTheme(draft.theme, draft.scheme);
       return;
     }
+    applyTheme(activeTheme, scheme);
+    cacheTheme(activeTheme, colorScheme);
+  }, [loaded, draft, activeTheme, scheme, colorScheme]);
 
-    root.classList.add(theme);
-  }, [theme]);
+  return null;
+}
 
-  const value = useMemo(
-    () => ({
-      theme,
-      setTheme: (theme: Theme) => {
-        localStorage.setItem(storageKey, theme);
-        setTheme(theme);
-      },
-    }),
-    [storageKey, theme],
-  );
-
+export function ThemeProvider({
+  userDb,
+  children,
+}: {
+  userDb: SubscribableDB;
+  children: React.ReactNode;
+}) {
   return (
-    <ThemeProviderContext {...props} value={value}>
+    <UserDBContext value={userDb}>
+      <DBProvider value={userDb}>
+        <ThemeSync />
+      </DBProvider>
       {children}
-    </ThemeProviderContext>
+    </UserDBContext>
   );
 }

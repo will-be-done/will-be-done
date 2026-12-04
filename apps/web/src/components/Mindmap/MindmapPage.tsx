@@ -157,7 +157,7 @@ export const MindmapPage = ({
           </div>
           <div className="mt-2 flex h-8 min-w-fit flex-1 items-center gap-4 pl-1.5">
             <DropdownMenu>
-              <DropdownMenuTrigger className="flex min-w-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-lg font-semibold text-content outline-none hover:bg-white/5 [app-region:no-drag]">
+              <DropdownMenuTrigger className="flex min-w-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-lg font-semibold text-content outline-none hover:bg-ink/5 [app-region:no-drag]">
                 <span className="truncate">
                   {tree
                     ? mindmapTitle(mindmapDisplayTitle(tree.mindmap, tree.root))
@@ -206,7 +206,7 @@ export const MindmapPage = ({
                 title="Rename mindmap"
                 aria-label="Rename mindmap"
                 onClick={() => void handleRename()}
-                className="-ml-3 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-content-tinted transition-colors hover:bg-white/5 hover:text-content [app-region:no-drag]"
+                className="-ml-3 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-content-tinted transition-colors hover:bg-ink/5 hover:text-content [app-region:no-drag]"
               >
                 <Pencil className="size-3.5" />
               </button>

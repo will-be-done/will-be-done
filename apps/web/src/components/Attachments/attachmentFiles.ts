@@ -200,6 +200,12 @@ export async function downloadAttachment(
   revokeLater(url);
 }
 
+// The tab is a separate document, so it gets the theme's resolved values.
+const themeColor = (name: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(
+    `--color-${name}`,
+  );
+
 // A blob: URL carries no name, so the file opens in a page of its own that
 // is titled with the name and downloads under it.
 function showInTab(tab: Window, blob: Blob, name: string) {
@@ -207,11 +213,9 @@ function showInTab(tab: Window, blob: Blob, name: string) {
   doc.title = name;
   // Created in the tab, so it lives exactly as long as the tab.
   const url = (tab as Window & typeof globalThis).URL.createObjectURL(blob);
-  doc.body.style.cssText =
-    "margin:0;height:100vh;display:flex;flex-direction:column;background:#0f1115;color:#e5e7eb;font:13px system-ui,sans-serif";
+  doc.body.style.cssText = `margin:0;height:100vh;display:flex;flex-direction:column;background:${themeColor("surface")};color:${themeColor("content")};font:13px system-ui,sans-serif`;
   const bar = doc.createElement("div");
-  bar.style.cssText =
-    "display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid #262a33";
+  bar.style.cssText = `display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid ${themeColor("border")}`;
   const label = doc.createElement("span");
   label.textContent = name;
   label.style.cssText =
@@ -220,8 +224,7 @@ function showInTab(tab: Window, blob: Blob, name: string) {
   download.href = url;
   download.download = name;
   download.textContent = "Download";
-  download.style.cssText =
-    "color:#fff;text-decoration:none;padding:5px 10px;border-radius:6px;background:#ffffff1a";
+  download.style.cssText = `color:${themeColor("primary")};text-decoration:none;padding:5px 10px;border-radius:6px;background:color-mix(in oklab, ${themeColor("ink")} 10%, transparent)`;
   const frame = doc.createElement("iframe");
   frame.src = url;
   frame.title = name;
@@ -275,8 +278,7 @@ export async function openAttachment(
   }
   tab.opener = null;
   tab.document.title = attachment.name;
-  tab.document.body.style.cssText =
-    "margin:0;padding:16px;background:#0f1115;color:#9ca3af;font:13px system-ui,sans-serif";
+  tab.document.body.style.cssText = `margin:0;padding:16px;background:${themeColor("surface")};color:${themeColor("content-tinted")};font:13px system-ui,sans-serif`;
   tab.document.body.textContent = `Downloading ${attachment.name}…`;
   const stored = await blobWhenStored(
     transfers,

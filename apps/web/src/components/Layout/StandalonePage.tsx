@@ -3,7 +3,7 @@ import { BackgroundOrbs } from "./BackgroundOrbs";
 
 export function StandalonePage({ children }: { children: ReactNode }) {
   return (
-    <div className="relative min-h-screen bg-[#0a0a0f] text-slate-100 antialiased">
+    <div className="relative min-h-screen bg-surface text-content antialiased">
       <div className="absolute inset-x-0 top-0 z-50 h-10 [app-region:drag]" />
       <BackgroundOrbs />
       <div

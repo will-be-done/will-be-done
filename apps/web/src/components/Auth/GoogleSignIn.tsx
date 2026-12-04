@@ -44,13 +44,13 @@ export function GoogleSignIn({
         type="button"
         disabled={google.busy}
         onClick={() => void google.start()}
-        className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-[#747775] bg-[#131314] px-4 py-3 text-sm font-medium text-[#e3e3e3] hover:bg-[#252628] disabled:opacity-60"
+        className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-[#747775] bg-white px-4 py-3 text-sm font-medium text-[#1f1f1f] hover:bg-[#f2f2f2] dark:bg-[#131314] dark:text-[#e3e3e3] dark:hover:bg-[#252628] disabled:opacity-60"
       >
         <GoogleMark />
         Continue with Google
       </button>
       {google.busy && (
-        <div className="text-center text-sm text-slate-300">
+        <div className="text-center text-sm text-content-tinted">
           <p role="status">Finish signing in with Google in your browser.</p>
           <button
             type="button"
@@ -62,11 +62,11 @@ export function GoogleSignIn({
         </div>
       )}
       {google.error && (
-        <p role="alert" className="text-sm text-red-300">
+        <p role="alert" className="text-sm text-danger">
           {google.error}
         </p>
       )}
-      <p className="text-center text-xs text-slate-400">
+      <p className="text-center text-xs text-content-secondary">
         or continue with email
       </p>
     </div>

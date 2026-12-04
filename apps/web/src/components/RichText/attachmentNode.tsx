@@ -197,7 +197,7 @@ export function InlineAttachment({
             aria-label={name}
             style={placeholder}
             className={cn(
-              "inline-block max-w-full rounded bg-white/10 align-bottom",
+              "inline-block max-w-full rounded bg-ink/10 align-bottom",
               !placeholder?.aspectRatio && "h-32",
               !placeholder && "w-48",
             )}
@@ -225,7 +225,7 @@ export function InlineAttachment({
               className="h-4 w-4 shrink-0 rounded-sm object-cover"
             />
           ) : image ? (
-            <span className="h-4 w-4 shrink-0 rounded-sm bg-white/10" />
+            <span className="h-4 w-4 shrink-0 rounded-sm bg-ink/10" />
           ) : (
             <FileText className="h-3 w-3 shrink-0" />
           )}

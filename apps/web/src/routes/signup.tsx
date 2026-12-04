@@ -145,14 +145,11 @@ function SignupPage() {
   };
 
   return (
-    <div className="relative min-h-screen bg-[#0a0a0f] text-slate-100 antialiased">
+    <div className="relative min-h-screen bg-surface text-content antialiased">
       <div className="absolute inset-x-0 top-0 z-50 h-10 [app-region:drag]" />
 
       {/* Gradient orbs */}
-      <BackgroundOrbs
-        topOrbFill="rgb(37 99 235 / 0.08)"
-        bottomOrbFill="rgb(99 102 241 / 0.06)"
-      />
+      <BackgroundOrbs />
 
       {/* Noise texture overlay */}
       <div
@@ -167,22 +164,22 @@ function SignupPage() {
           {/* Logo and title */}
           <div className="mb-8 flex flex-col items-center">
             <Logo size={48} />
-            <h1 className="mt-4 text-2xl font-bold tracking-tight text-white">
+            <h1 className="mt-4 text-2xl font-bold tracking-tight text-primary">
               Create your account
             </h1>
-            <p className="mt-2 text-[14px] text-slate-400">
+            <p className="mt-2 text-[14px] text-content-secondary">
               Start organizing your week with Will Be Done
             </p>
           </div>
 
           {/* Form card */}
-          <div className="rounded-lg bg-white/[0.03] p-8 ring-1 ring-white/[0.06] backdrop-blur-sm safari:bg-white/[0.08] safari:backdrop-blur-none">
+          <div className="rounded-lg bg-ink/[0.03] p-8 ring-1 ring-ink/[0.06] backdrop-blur-sm safari:bg-ink/[0.08] safari:backdrop-blur-none">
             <GoogleSignIn source="signup" />
             <form onSubmit={handleSubmit} className="space-y-5">
               <div>
                 <label
                   htmlFor="email"
-                  className="mb-2 block text-[13px] font-medium text-slate-300"
+                  className="mb-2 block text-[13px] font-medium text-content-tinted"
                 >
                   Email address
                 </label>
@@ -194,7 +191,7 @@ function SignupPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="block w-full rounded-md bg-white/[0.05] px-4 py-3 text-[14px] text-white placeholder-slate-500 ring-1 ring-white/[0.08] transition-all focus:bg-white/[0.07] focus:outline-none focus:ring-blue-500/50"
+                  className="block w-full rounded-md bg-ink/[0.05] px-4 py-3 text-[14px] text-primary placeholder-content-tinted-2 ring-1 ring-ink/[0.08] transition-all focus:bg-ink/[0.07] focus:outline-none focus:ring-accent/50"
                   placeholder="you@example.com"
                 />
               </div>
@@ -202,7 +199,7 @@ function SignupPage() {
               <div>
                 <label
                   htmlFor="password"
-                  className="mb-2 block text-[13px] font-medium text-slate-300"
+                  className="mb-2 block text-[13px] font-medium text-content-tinted"
                 >
                   Password
                 </label>
@@ -215,7 +212,7 @@ function SignupPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="block w-full rounded-md bg-white/[0.05] px-4 py-3 text-[14px] text-white placeholder-slate-500 ring-1 ring-white/[0.08] transition-all focus:bg-white/[0.07] focus:outline-none focus:ring-blue-500/50"
+                  className="block w-full rounded-md bg-ink/[0.05] px-4 py-3 text-[14px] text-primary placeholder-content-tinted-2 ring-1 ring-ink/[0.08] transition-all focus:bg-ink/[0.07] focus:outline-none focus:ring-accent/50"
                   placeholder="Min. 8 characters"
                 />
               </div>
@@ -223,7 +220,7 @@ function SignupPage() {
               <div>
                 <label
                   htmlFor="confirm-password"
-                  className="mb-2 block text-[13px] font-medium text-slate-300"
+                  className="mb-2 block text-[13px] font-medium text-content-tinted"
                 >
                   Confirm password
                 </label>
@@ -236,7 +233,7 @@ function SignupPage() {
                   required
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="block w-full rounded-md bg-white/[0.05] px-4 py-3 text-[14px] text-white placeholder-slate-500 ring-1 ring-white/[0.08] transition-all focus:bg-white/[0.07] focus:outline-none focus:ring-blue-500/50"
+                  className="block w-full rounded-md bg-ink/[0.05] px-4 py-3 text-[14px] text-primary placeholder-content-tinted-2 ring-1 ring-ink/[0.08] transition-all focus:bg-ink/[0.07] focus:outline-none focus:ring-accent/50"
                   placeholder="Confirm your password"
                 />
               </div>
@@ -252,7 +249,7 @@ function SignupPage() {
               )}
 
               {(error || registerMutation.error) && (
-                <div className="rounded-md bg-red-500/10 px-4 py-3 text-[13px] text-red-400 ring-1 ring-red-500/20">
+                <div className="rounded-md bg-danger/10 px-4 py-3 text-[13px] text-danger ring-1 ring-danger/20">
                   {error ||
                     (registerMutation.error instanceof Error
                       ? registerMutation.error.message
@@ -266,7 +263,7 @@ function SignupPage() {
                   registerMutation.isPending ||
                   (captchaEnabled && !captchaToken)
                 }
-                className="group mt-2 w-full cursor-pointer rounded-lg bg-blue-500 px-5 py-3 text-[14px] font-semibold text-white shadow-lg shadow-blue-500/25 transition-all hover:bg-blue-400 hover:shadow-blue-500/30 disabled:cursor-not-allowed disabled:opacity-50"
+                className="group mt-2 w-full cursor-pointer rounded-lg bg-accent px-5 py-3 text-[14px] font-semibold text-accent-foreground shadow-lg shadow-accent/25 transition-all hover:bg-accent-hover hover:shadow-accent/30 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {registerMutation.isPending ? (
                   <span className="flex items-center justify-center gap-2">
@@ -314,11 +311,11 @@ function SignupPage() {
           </div>
 
           {/* Sign in link */}
-          <p className="mt-6 text-center text-[14px] text-slate-400">
+          <p className="mt-6 text-center text-[14px] text-content-secondary">
             Already have an account?{" "}
             <Link
               to="/login"
-              className="font-medium text-blue-400 transition-colors hover:text-blue-300"
+              className="font-medium text-accent transition-colors hover:text-accent-hover"
             >
               Sign in
             </Link>
@@ -329,7 +326,7 @@ function SignupPage() {
               <div className="mt-8 flex justify-center">
                 <a
                   href="https://will-be-done.app"
-                  className="flex items-center gap-2 text-[13px] text-slate-500 transition-colors hover:text-slate-300"
+                  className="flex items-center gap-2 text-[13px] text-content-tinted-2 transition-colors hover:text-content-tinted"
                 >
                   <svg
                     className="h-4 w-4"

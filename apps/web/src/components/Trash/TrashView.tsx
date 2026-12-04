@@ -67,7 +67,7 @@ const TrashRow = ({ row, now }: { row: TrashedTask; now: number }) => {
       <button
         type="button"
         onClick={handleDelete}
-        className="cursor-pointer rounded-md px-2.5 py-1 text-[12px] font-medium text-content-tinted transition-colors hover:bg-white/[0.05] hover:text-notice"
+        className="cursor-pointer rounded-md px-2.5 py-1 text-[12px] font-medium text-content-tinted transition-colors hover:bg-ink/[0.05] hover:text-notice"
       >
         Delete forever
       </button>
@@ -104,7 +104,7 @@ export const TrashView = () => {
             <button
               type="button"
               onClick={handleEmpty}
-              className="cursor-pointer rounded-md px-2.5 py-1 text-[12px] font-medium text-content-tinted transition-colors hover:bg-white/[0.05] hover:text-notice"
+              className="cursor-pointer rounded-md px-2.5 py-1 text-[12px] font-medium text-content-tinted transition-colors hover:bg-ink/[0.05] hover:text-notice"
             >
               Empty trash
             </button>

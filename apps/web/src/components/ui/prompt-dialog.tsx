@@ -115,7 +115,7 @@ export function PromptDialogHost() {
             <button
               type="button"
               onClick={handleCancel}
-              className="cursor-pointer rounded-md px-3.5 py-1.5 text-[13px] font-medium text-content-tinted transition-colors hover:text-content hover:bg-white/[0.05]"
+              className="cursor-pointer rounded-md px-3.5 py-1.5 text-[13px] font-medium text-content-tinted transition-colors hover:text-content hover:bg-ink/[0.05]"
             >
               Cancel
             </button>
@@ -123,10 +123,10 @@ export function PromptDialogHost() {
               ref={confirmRef}
               type="submit"
               className={cn(
-                "cursor-pointer rounded-md px-3.5 py-1.5 text-[13px] font-semibold text-white shadow-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-white/40",
+                "cursor-pointer rounded-md px-3.5 py-1.5 text-[13px] font-semibold shadow-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ink/40",
                 isConfirm
-                  ? "bg-red-600 hover:bg-red-600/85"
-                  : "bg-accent hover:bg-accent/85",
+                  ? "bg-danger text-white hover:bg-danger/85"
+                  : "bg-accent text-accent-foreground hover:bg-accent/85",
               )}
             >
               {shown?.kind === "confirm" ? shown.confirmLabel : "Confirm"}

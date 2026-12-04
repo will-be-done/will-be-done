@@ -119,7 +119,7 @@ export function TokenSection() {
               </a>
               .
               {error && (
-                <p className="mt-2 text-[12px] text-red-400">{error}</p>
+                <p className="mt-2 text-[12px] text-danger">{error}</p>
               )}
             </>
           }
@@ -211,7 +211,7 @@ export function TokenSection() {
                     aria-label={isRevealed ? "Hide token" : "Show token"}
                     title={isRevealed ? "Hide token" : "Show token"}
                     onClick={() => toggleToken(token.id)}
-                    className="cursor-pointer rounded-lg p-2 text-content-tinted/60 transition-colors hover:bg-white/8 hover:text-content"
+                    className="cursor-pointer rounded-lg p-2 text-content-tinted/60 transition-colors hover:bg-ink/8 hover:text-content"
                   >
                     {isRevealed ? (
                       <EyeOff className="h-3.5 w-3.5" />
@@ -224,10 +224,10 @@ export function TokenSection() {
                     aria-label="Copy token"
                     title="Copy token"
                     onClick={() => void copyToken(token.id)}
-                    className="cursor-pointer rounded-lg p-2 text-content-tinted/60 transition-colors hover:bg-white/8 hover:text-content"
+                    className="cursor-pointer rounded-lg p-2 text-content-tinted/60 transition-colors hover:bg-ink/8 hover:text-content"
                   >
                     {copiedToken === token.id ? (
-                      <Check className="h-3.5 w-3.5 text-green-400" />
+                      <Check className="h-3.5 w-3.5 text-success" />
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
@@ -238,7 +238,7 @@ export function TokenSection() {
                     title="Delete token"
                     onClick={() => deleteToken(token.id)}
                     disabled={isDeleting}
-                    className="cursor-pointer rounded-lg p-2 text-content-tinted/60 transition-colors hover:bg-red-500/10 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="cursor-pointer rounded-lg p-2 text-content-tinted/60 transition-colors hover:bg-danger/10 hover:text-danger disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isDeleting ? (
                       <LoaderCircle className="h-3.5 w-3.5 animate-spin" />

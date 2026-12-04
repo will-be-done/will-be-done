@@ -204,7 +204,7 @@ export const TasksColumn = ({
           {actions}
           {header != null && onAddClick && (
             <button
-              className="cursor-pointer text-white mb-2"
+              className="cursor-pointer text-primary mb-2"
               onClick={onAddClick}
               type="button"
               aria-label="Add task"

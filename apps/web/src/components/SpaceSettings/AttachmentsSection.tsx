@@ -85,7 +85,7 @@ export function AttachmentsSection() {
       </p>
 
       {files.length > 0 && (
-        <ul className="divide-y divide-white/[0.06] overflow-hidden rounded-2xl bg-white/[0.025] ring-1 ring-white/[0.07]">
+        <ul className="divide-y divide-ink/[0.06] overflow-hidden rounded-2xl bg-ink/[0.025] ring-1 ring-ink/[0.07]">
           {files.map((file) => {
             const fileUsages = usages[file.id] ?? [];
             return (
@@ -166,7 +166,7 @@ export function AttachmentsSection() {
                   title="Delete file"
                   aria-label={`Delete ${file.name}`}
                   onClick={() => void confirmDelete(file)}
-                  className="cursor-pointer rounded-lg p-1.5 text-content-tinted/60 transition-colors hover:bg-white/8 hover:text-red-400"
+                  className="cursor-pointer rounded-lg p-1.5 text-content-tinted/60 transition-colors hover:bg-ink/8 hover:text-danger"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

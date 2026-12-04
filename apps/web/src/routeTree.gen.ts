@@ -39,6 +39,7 @@ import { Route as SpacesSpaceIdSettingsGeneralRouteImport } from './routes/space
 import { Route as SpacesSpaceIdSettingsFilesRouteImport } from './routes/spaces.$spaceId.settings.files'
 import { Route as SpacesSpaceIdSettingsCalendarsRouteImport } from './routes/spaces.$spaceId.settings.calendars'
 import { Route as SpacesSpaceIdSettingsBackupRouteImport } from './routes/spaces.$spaceId.settings.backup'
+import { Route as SpacesSpaceIdSettingsAppearanceRouteImport } from './routes/spaces.$spaceId.settings.appearance'
 import { Route as SpacesSpaceIdSettingsAccountRouteImport } from './routes/spaces.$spaceId.settings.account'
 import { Route as SpacesSpaceIdNotesNoteIdRouteImport } from './routes/spaces.$spaceId.notes.$noteId'
 import { Route as SpacesSpaceIdMindmapsMindmapIdRouteImport } from './routes/spaces.$spaceId.mindmaps.$mindmapId'
@@ -212,6 +213,12 @@ const SpacesSpaceIdSettingsBackupRoute =
     path: '/backup',
     getParentRoute: () => SpacesSpaceIdSettingsRoute,
   } as any)
+const SpacesSpaceIdSettingsAppearanceRoute =
+  SpacesSpaceIdSettingsAppearanceRouteImport.update({
+    id: '/appearance',
+    path: '/appearance',
+    getParentRoute: () => SpacesSpaceIdSettingsRoute,
+  } as any)
 const SpacesSpaceIdSettingsAccountRoute =
   SpacesSpaceIdSettingsAccountRouteImport.update({
     id: '/account',
@@ -282,6 +289,7 @@ export interface FileRoutesByFullPath {
   '/spaces/$spaceId/mindmaps/$mindmapId': typeof SpacesSpaceIdMindmapsMindmapIdRoute
   '/spaces/$spaceId/notes/$noteId': typeof SpacesSpaceIdNotesNoteIdRoute
   '/spaces/$spaceId/settings/account': typeof SpacesSpaceIdSettingsAccountRoute
+  '/spaces/$spaceId/settings/appearance': typeof SpacesSpaceIdSettingsAppearanceRoute
   '/spaces/$spaceId/settings/backup': typeof SpacesSpaceIdSettingsBackupRoute
   '/spaces/$spaceId/settings/calendars': typeof SpacesSpaceIdSettingsCalendarsRoute
   '/spaces/$spaceId/settings/files': typeof SpacesSpaceIdSettingsFilesRoute
@@ -318,6 +326,7 @@ export interface FileRoutesByTo {
   '/spaces/$spaceId/mindmaps/$mindmapId': typeof SpacesSpaceIdMindmapsMindmapIdRoute
   '/spaces/$spaceId/notes/$noteId': typeof SpacesSpaceIdNotesNoteIdRoute
   '/spaces/$spaceId/settings/account': typeof SpacesSpaceIdSettingsAccountRoute
+  '/spaces/$spaceId/settings/appearance': typeof SpacesSpaceIdSettingsAppearanceRoute
   '/spaces/$spaceId/settings/backup': typeof SpacesSpaceIdSettingsBackupRoute
   '/spaces/$spaceId/settings/calendars': typeof SpacesSpaceIdSettingsCalendarsRoute
   '/spaces/$spaceId/settings/files': typeof SpacesSpaceIdSettingsFilesRoute
@@ -359,6 +368,7 @@ export interface FileRoutesById {
   '/spaces/$spaceId/mindmaps/$mindmapId': typeof SpacesSpaceIdMindmapsMindmapIdRoute
   '/spaces/$spaceId/notes/$noteId': typeof SpacesSpaceIdNotesNoteIdRoute
   '/spaces/$spaceId/settings/account': typeof SpacesSpaceIdSettingsAccountRoute
+  '/spaces/$spaceId/settings/appearance': typeof SpacesSpaceIdSettingsAppearanceRoute
   '/spaces/$spaceId/settings/backup': typeof SpacesSpaceIdSettingsBackupRoute
   '/spaces/$spaceId/settings/calendars': typeof SpacesSpaceIdSettingsCalendarsRoute
   '/spaces/$spaceId/settings/files': typeof SpacesSpaceIdSettingsFilesRoute
@@ -400,6 +410,7 @@ export interface FileRouteTypes {
     | '/spaces/$spaceId/mindmaps/$mindmapId'
     | '/spaces/$spaceId/notes/$noteId'
     | '/spaces/$spaceId/settings/account'
+    | '/spaces/$spaceId/settings/appearance'
     | '/spaces/$spaceId/settings/backup'
     | '/spaces/$spaceId/settings/calendars'
     | '/spaces/$spaceId/settings/files'
@@ -436,6 +447,7 @@ export interface FileRouteTypes {
     | '/spaces/$spaceId/mindmaps/$mindmapId'
     | '/spaces/$spaceId/notes/$noteId'
     | '/spaces/$spaceId/settings/account'
+    | '/spaces/$spaceId/settings/appearance'
     | '/spaces/$spaceId/settings/backup'
     | '/spaces/$spaceId/settings/calendars'
     | '/spaces/$spaceId/settings/files'
@@ -476,6 +488,7 @@ export interface FileRouteTypes {
     | '/spaces/$spaceId/mindmaps/$mindmapId'
     | '/spaces/$spaceId/notes/$noteId'
     | '/spaces/$spaceId/settings/account'
+    | '/spaces/$spaceId/settings/appearance'
     | '/spaces/$spaceId/settings/backup'
     | '/spaces/$spaceId/settings/calendars'
     | '/spaces/$spaceId/settings/files'
@@ -720,6 +733,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SpacesSpaceIdSettingsBackupRouteImport
       parentRoute: typeof SpacesSpaceIdSettingsRoute
     }
+    '/spaces/$spaceId/settings/appearance': {
+      id: '/spaces/$spaceId/settings/appearance'
+      path: '/appearance'
+      fullPath: '/spaces/$spaceId/settings/appearance'
+      preLoaderRoute: typeof SpacesSpaceIdSettingsAppearanceRouteImport
+      parentRoute: typeof SpacesSpaceIdSettingsRoute
+    }
     '/spaces/$spaceId/settings/account': {
       id: '/spaces/$spaceId/settings/account'
       path: '/account'
@@ -801,6 +821,7 @@ const SpacesSpaceIdWithSidebarRouteWithChildren =
 
 interface SpacesSpaceIdSettingsRouteChildren {
   SpacesSpaceIdSettingsAccountRoute: typeof SpacesSpaceIdSettingsAccountRoute
+  SpacesSpaceIdSettingsAppearanceRoute: typeof SpacesSpaceIdSettingsAppearanceRoute
   SpacesSpaceIdSettingsBackupRoute: typeof SpacesSpaceIdSettingsBackupRoute
   SpacesSpaceIdSettingsCalendarsRoute: typeof SpacesSpaceIdSettingsCalendarsRoute
   SpacesSpaceIdSettingsFilesRoute: typeof SpacesSpaceIdSettingsFilesRoute
@@ -812,6 +833,7 @@ interface SpacesSpaceIdSettingsRouteChildren {
 
 const SpacesSpaceIdSettingsRouteChildren: SpacesSpaceIdSettingsRouteChildren = {
   SpacesSpaceIdSettingsAccountRoute: SpacesSpaceIdSettingsAccountRoute,
+  SpacesSpaceIdSettingsAppearanceRoute: SpacesSpaceIdSettingsAppearanceRoute,
   SpacesSpaceIdSettingsBackupRoute: SpacesSpaceIdSettingsBackupRoute,
   SpacesSpaceIdSettingsCalendarsRoute: SpacesSpaceIdSettingsCalendarsRoute,
   SpacesSpaceIdSettingsFilesRoute: SpacesSpaceIdSettingsFilesRoute,

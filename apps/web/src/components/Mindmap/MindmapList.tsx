@@ -18,7 +18,7 @@ import { mindmapTitle, useCreateMindmap } from "./useCreateMindmap.ts";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 const rowButtonClass =
-  "flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-content-tinted transition-colors hover:bg-white/10 hover:text-content";
+  "flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-content-tinted transition-colors hover:bg-ink/10 hover:text-content";
 
 function MindmapRow({ item: { mindmap, title } }: { item: MindmapListItem }) {
   const { spaceId } = Route.useParams();
@@ -36,7 +36,7 @@ function MindmapRow({ item: { mindmap, title } }: { item: MindmapListItem }) {
   };
 
   return (
-    <li className="group/row flex items-center gap-1 rounded-lg bg-surface pr-1.5 ring-1 ring-ring/40 transition-colors hover:bg-white/[0.04]">
+    <li className="group/row flex items-center gap-1 rounded-lg bg-surface pr-1.5 ring-1 ring-ring/40 transition-colors hover:bg-ink/[0.04]">
       {draft !== null ? (
         <input
           autoFocus

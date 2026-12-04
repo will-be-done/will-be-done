@@ -426,7 +426,7 @@ export function RepeatModal({
                             className={cn(
                               "flex-1 py-1.5 rounded-lg text-xs font-medium transition-colors border cursor-pointer",
                               active
-                                ? "bg-accent border-accent/40 text-white"
+                                ? "bg-accent border-accent/40 text-accent-foreground"
                                 : "bg-transparent border-border text-content-tinted hover:text-primary",
                             )}
                           >
@@ -580,7 +580,7 @@ export function RepeatModal({
             </button>
             <button
               onClick={() => onConfirm(rule.toString())}
-              className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white bg-accent hover:bg-accent-hover transition-colors cursor-pointer"
+              className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-accent-foreground bg-accent hover:bg-accent-hover transition-colors cursor-pointer"
             >
               Ok
             </button>
