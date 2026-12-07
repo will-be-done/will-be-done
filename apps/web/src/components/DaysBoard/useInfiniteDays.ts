@@ -238,7 +238,9 @@ class InfiniteDays {
     // Days may have resized since the last layout check; re-anchoring before
     // compensating would lose that shift.
     this.keepAnchor();
-    const left = scroller.scrollLeft + this.insets.left;
+    // Day offsets are from the row, which starts after the left inset's
+    // padding, so scrollLeft is already where the uncovered days begin.
+    const left = scroller.scrollLeft;
     const right = left + width;
     let first: HTMLElement | undefined;
     let last: HTMLElement | undefined;
