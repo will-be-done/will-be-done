@@ -37,6 +37,7 @@ import {
 } from "./tables";
 import {
   BackgroundOwnerNotFoundError,
+  InvalidBackgroundError,
   attachmentSiblings,
   attachmentUsages,
   attachToItem,
@@ -45,6 +46,7 @@ import {
   itemAttachments,
   background,
   backgroundAttachmentIds,
+  dailyBackgroundAttachmentId,
   mindmapBackgroundParentId,
   projectBackgroundParentId,
   timelineBackgroundParentId,
@@ -257,6 +259,10 @@ function addFile(db: HyperDB, id: string, parentId?: string) {
     }),
   );
 }
+
+const attachmentIdOf = (
+  current: { kind: string; attachment?: { id: string } } | undefined,
+) => current?.attachment?.id;
 
 describe("attachments", () => {
   test.each([
@@ -1148,8 +1154,9 @@ describe("attachments", () => {
     );
     const parentId = projectBackgroundParentId(project.id);
     const backgroundOf = (target: HyperDB, id: string) =>
-      selectSync(target, { selector: background, args: { parentId: id } })
-        ?.attachment.id;
+      attachmentIdOf(
+        selectSync(target, { selector: background, args: { parentId: id } }),
+      );
     const set = (id: string, attachmentId: string | null) =>
       syncDispatch(db, setBackground({ parentId: id, attachmentId }));
     addFile(db, "f1");
@@ -1174,6 +1181,65 @@ describe("attachments", () => {
       BackgroundOwnerNotFoundError,
     );
     expect(() => set("calendar", "f1")).toThrow(BackgroundOwnerNotFoundError);
+  });
+
+  test("the timeline can show the photo of the day, and only the timeline", () => {
+    const db = createDB();
+    const project = syncDispatch(
+      db,
+      createProject({ project: { title: "P" }, position: "append" }),
+    );
+    const timeline = () =>
+      selectSync(db, {
+        selector: background,
+        args: { parentId: timelineBackgroundParentId },
+      });
+    const set = (attachmentId: string | null) =>
+      syncDispatch(
+        db,
+        setBackground({ parentId: timelineBackgroundParentId, attachmentId }),
+      );
+    addFile(db, "f1");
+
+    set(dailyBackgroundAttachmentId);
+    expect(timeline()).toEqual({ kind: "daily", panelOpacity: undefined });
+    syncDispatch(
+      db,
+      setBackgroundPanelOpacity({
+        parentId: timelineBackgroundParentId,
+        panelOpacity: 0.5,
+      }),
+    );
+    set("f1");
+    expect(attachmentIdOf(timeline())).toBe("f1");
+    expect(timeline()?.panelOpacity).toBe(0.5);
+    set(dailyBackgroundAttachmentId);
+    expect(timeline()).toEqual({ kind: "daily", panelOpacity: 0.5 });
+
+    const backup = selectSync(db, { selector: getSpaceBackup, args: {} });
+    const restored = new DB(new BptreeInmemDriver(), {
+      traits: [dbIdTrait("space", "b0000000-0000-4000-8000-000000000003")],
+    });
+    execSync(restored.loadTables(registeredSpaceSyncableTables));
+    syncDispatch(restored, loadSpaceBackup({ backup }));
+    expect(
+      selectSync(restored, {
+        selector: background,
+        args: { parentId: timelineBackgroundParentId },
+      }),
+    ).toEqual({ kind: "daily", panelOpacity: 0.5 });
+
+    set(null);
+    expect(timeline()).toBeUndefined();
+    expect(() =>
+      syncDispatch(
+        db,
+        setBackground({
+          parentId: projectBackgroundParentId(project.id),
+          attachmentId: dailyBackgroundAttachmentId,
+        }),
+      ),
+    ).toThrow(InvalidBackgroundError);
   });
 
   test("a background keeps its panel opacity when its image is replaced", () => {
@@ -1309,7 +1375,7 @@ describe("attachments", () => {
         selector: background,
         args: { parentId },
       });
-      expect(restoredBackground?.attachment.id).toBe("f1");
+      expect(attachmentIdOf(restoredBackground)).toBe("f1");
       expect(restoredBackground?.panelOpacity).toBe(0.4);
     }
   });

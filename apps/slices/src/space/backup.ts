@@ -67,6 +67,7 @@ import {
   imageSizeProblem,
   mindmapBackgroundParentId,
   projectBackgroundParentId,
+  dailyBackgroundAttachmentId,
   timelineBackgroundParentId,
 } from "./attachments";
 
@@ -1005,8 +1006,12 @@ const getNewModels = action({
               parentId: projectBackgroundParentId(inboxProjectId),
             }
           : backupLink;
+      const isDaily =
+        link.parentType === attachmentBackgroundType &&
+        link.parentId === timelineBackgroundParentId &&
+        link.attachmentId === dailyBackgroundAttachmentId;
       if (
-        !attachmentIds.has(link.attachmentId) ||
+        (!isDaily && !attachmentIds.has(link.attachmentId)) ||
         !parentIds.has(`${link.parentType}:${link.parentId}`)
       ) {
         console.warn(`Attachment link ${link.id} omitted: target not found`);

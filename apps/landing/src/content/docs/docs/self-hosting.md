@@ -85,6 +85,49 @@ CalDAV server on your own network, such as Radicale or Nextcloud, also set
 user of the server, since it lets them make the server request internal
 addresses.
 
+## Photo of the day
+
+The timeline and Today can show a new background photo from Unsplash every
+day. The server picks one photo a day for all users, and each device keeps its
+last photo so it still shows offline. The option stays hidden until you give
+the server an Unsplash access key:
+
+1. Sign in at [unsplash.com/developers](https://unsplash.com/developers) and
+   choose **New Application**.
+2. Accept the API guidelines, name the app, and create it.
+3. Copy the **Access Key** from the app's page. The Secret Key isn't needed.
+4. Pass the access key to the container. A restart doesn't pick up a new
+   variable, so recreate the container.
+
+   With the Docker command, add this to the `docker run` command and recreate
+   the container as in [Update the server](#update-the-server), with the same
+   volume:
+
+   ```sh
+   -e WBD_UNSPLASH_ACCESS_KEY=<your access key>
+   ```
+
+   With Docker Compose, add it under `environment:`:
+
+   ```yaml title="docker-compose.yml"
+   services:
+     will-be-done:
+       environment:
+         WBD_UNSPLASH_ACCESS_KEY: <your access key>
+   ```
+
+   Then recreate the service from the directory containing
+   `docker-compose.yml`:
+
+   ```sh
+   docker compose up -d
+   ```
+
+The server fetches the first photo when it starts. Then open the background
+button in the timeline header and choose **Photo of the day**. The server makes
+about one Unsplash request a day, well within the limits of a new (demo)
+Unsplash app, so you don't need to apply for production access.
+
 ## Keep persistent storage
 
 The named Docker volume `will_be_done_storage` holds the server's storage at

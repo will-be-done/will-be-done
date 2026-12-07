@@ -1,3 +1,4 @@
+import { dailyBackgroundTable } from "../dailyBackground/tables";
 import { Database } from "bun:sqlite";
 import { AsyncSqlDriver } from "@will-be-done/hyperdb/drivers/sqlite";
 import {
@@ -175,6 +176,7 @@ export const getMainHyperDB = async () => {
         backupStateTable,
         backupTierStateTable,
         backupFileTable,
+        dailyBackgroundTable,
       ]),
     );
     let after = await asyncDispatch(db, backfillUserEmails({}));

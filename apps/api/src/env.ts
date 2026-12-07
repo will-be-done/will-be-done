@@ -73,6 +73,7 @@ const EnvConfigSchema = Schema.Struct({
   WBD_ATTACHMENTS_S3_BUCKET_NAME: optionalNonEmptyTrimmed,
   WBD_ATTACHMENTS_S3_REGION: withDefault(nonEmptyTrimmed, "us-east-1"),
   WBD_ATTACHMENTS_S3_PREFIX: withDefault(Schema.String, "attachments/"),
+  WBD_UNSPLASH_ACCESS_KEY: optionalNonEmptyTrimmed,
   PORT: withDefault(intFromString(0), "3000"),
 });
 

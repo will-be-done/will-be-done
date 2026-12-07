@@ -988,6 +988,9 @@ export const projectBackgroundParentId = (projectId: string) =>
   `project:${projectId}`;
 export const mindmapBackgroundParentId = (mindmapId: string) =>
   `mindmap:${mindmapId}`;
+// Stands for the server's photo of the day in a timeline background link. The
+// colon keeps it out of ATTACHMENT_ID, so no real file can share it.
+export const dailyBackgroundAttachmentId = "unsplash:daily";
 
 function* backgroundLinks(parentIds: readonly string[]) {
   if (parentIds.length === 0) return [];
@@ -1006,9 +1009,19 @@ export const background = selector({
   handler: function* background({ parentId }) {
     const link = (yield* backgroundLinks([parentId])).at(-1);
     if (!link) return undefined;
+    if (
+      link.attachmentId === dailyBackgroundAttachmentId &&
+      parentId === timelineBackgroundParentId
+    ) {
+      return { kind: "daily" as const, panelOpacity: link.panelOpacity };
+    }
     const attachment = yield* attachmentById({ id: link.attachmentId });
     return attachment && isImageAttachmentType(attachment.mimeType)
-      ? { attachment, panelOpacity: link.panelOpacity }
+      ? {
+          kind: "attachment" as const,
+          attachment,
+          panelOpacity: link.panelOpacity,
+        }
       : undefined;
   },
 });
@@ -1085,7 +1098,11 @@ export const setBackground = action({
     if (!(yield* backgroundOwnerExists(parentId))) {
       throw new BackgroundOwnerNotFoundError();
     }
-    if (attachmentId !== null) {
+    if (attachmentId === dailyBackgroundAttachmentId) {
+      if (parentId !== timelineBackgroundParentId) {
+        throw new InvalidBackgroundError();
+      }
+    } else if (attachmentId !== null) {
       const attachment = yield* attachmentById({ id: attachmentId });
       if (!attachment || !isImageAttachmentType(attachment.mimeType)) {
         throw new InvalidBackgroundError();
