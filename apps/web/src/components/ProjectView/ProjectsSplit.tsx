@@ -6,6 +6,10 @@ import { useGlobalListener } from "@/components/GlobalListener/hooks.tsx";
 import { ResizableDivider } from "@/components/DaysBoard/ResizableDivider.tsx";
 import { ProjectView } from "./ProvecjtView.tsx";
 import { useProjectsViewSize } from "./ProjectsViewStore.ts";
+import {
+  detailsInsetStyle,
+  useItemDetailsInset,
+} from "@/components/ItemDetails/ItemDetailsStore.ts";
 import type { DayRange } from "@/components/ProjectItemsList/ProjectItemList.tsx";
 
 // Page content on top, a resizable and hideable ProjectView below. P toggles
@@ -67,12 +71,21 @@ export const ProjectsSplit = ({
     }
   });
 
+  // The details panel floats over the split's right side. The split's
+  // content runs on beneath it; its controls read --details-inset to stay
+  // clear.
+  const detailsInset = useItemDetailsInset();
+
   const heightTransitionClass = isResizing
     ? "transition-none"
     : "transition-[height] duration-300 ease-out";
 
   return (
-    <div ref={rootRef} className="flex h-full min-w-0 flex-1 flex-col">
+    <div
+      ref={rootRef}
+      className="relative flex h-full min-w-0 flex-1 flex-col"
+      style={detailsInsetStyle(detailsInset)}
+    >
       <div
         className={cn(topClassName, heightTransitionClass)}
         style={{
@@ -87,13 +100,18 @@ export const ProjectsSplit = ({
           height: projectsViewHidden ? "0" : `${projectsViewHeight}%`,
         }}
       >
-        <ResizableDivider
-          onResizePosition={handleResize}
-          onResizeStart={() => setIsResizing(true)}
-          onResizeEnd={() => setIsResizing(false)}
-          onHideClick={() => setProjectsViewHidden(!projectsViewHidden)}
-          isHidden={projectsViewHidden}
-        />
+        <div
+          className="absolute left-0 top-0 z-30"
+          style={{ right: `${detailsInset}px` }}
+        >
+          <ResizableDivider
+            onResizePosition={handleResize}
+            onResizeStart={() => setIsResizing(true)}
+            onResizeEnd={() => setIsResizing(false)}
+            onHideClick={() => setProjectsViewHidden(!projectsViewHidden)}
+            isHidden={projectsViewHidden}
+          />
+        </div>
 
         <div className="absolute inset-0 overflow-hidden">
           <div
@@ -109,6 +127,7 @@ export const ProjectsSplit = ({
               selectedProjectId={selectedProjectId}
               projectLink={projectLink}
               timelineDays={timelineDays}
+              rightInset={detailsInset}
             />
           </div>
         </div>

@@ -56,7 +56,9 @@ test("drives the focused calendar card from the keyboard", async ({ page }) => {
   await expect(dialog).toBeHidden();
 
   const panel = page.getByTestId("item-details-panel");
-  const panelToggle = panel.locator("../..").getByRole("button").first();
+  const panelToggle = page.getByRole("button", {
+    name: /^(Hide|Show) item details$/,
+  });
   for (const view of ["Week", "Plan"]) {
     await page.getByRole("link", { name: view, exact: true }).click();
     const card = page.locator("[data-calendar-date] [data-focusable-key]", {

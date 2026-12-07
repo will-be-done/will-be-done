@@ -24,6 +24,7 @@ import { useSavedRichText } from "@/components/RichText/useSavedRichText";
 import { useAttachFiles } from "@/components/Attachments/attachmentFiles";
 import { ItemCover } from "@/components/Attachments/ItemCover";
 import { setElementDragPreview } from "@/lib/dnd/dragPreview";
+import { projectTintStyle } from "@/components/ProjectView/projectColor.ts";
 import { TaskDatePicker } from "@/components/Task/TaskDatePicker.tsx";
 import { SelectionDatePicker } from "@/components/Selection/SelectionDatePicker.tsx";
 import { useClipboardStore } from "@/components/Selection/clipboard";
@@ -136,6 +137,12 @@ export function MindmapNodeCard({
     enabled: !!task,
   });
   const color = branchColor(layout.branch);
+  const tintStyle =
+    item && !isDone && !isSelected && !isDropParent
+      ? projectTintStyle(
+          entry.kind === "node" ? entry.tree.project?.color : null,
+        )
+      : undefined;
   const attachmentParent = {
     parentType: item?.type ?? mindmapNodeType,
     parentId: item?.id ?? id,
@@ -264,6 +271,7 @@ export function MindmapNodeCard({
       className={cn(
         "group/node absolute left-0 top-0 w-max max-w-[280px] cursor-default outline-none hover:z-10",
         nodeShapeClass(layout.depth),
+        tintStyle && "bg-project-tint",
         isDone ? "text-done-content" : "text-content",
         (isFocused || isEditing) && "z-10 ring-2 ring-accent",
         isSelected && "bg-focused-panel ring-2 ring-accent/70",
@@ -271,6 +279,7 @@ export function MindmapNodeCard({
         (isMoving || isCut) && "opacity-40",
       )}
       style={{
+        ...tintStyle,
         transform: `translate(${layout.x}px, ${layout.y}px)`,
         borderColor: color
           ? `${color}${layout.depth === 1 ? "" : "66"}`

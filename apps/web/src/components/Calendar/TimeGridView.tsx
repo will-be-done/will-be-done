@@ -28,7 +28,7 @@ import {
   useIsDropTarget,
 } from "./calendarDrag";
 import { CalendarCard } from "./CalendarCard";
-import { cardClass } from "./styles";
+import { cardClass, cardStyle } from "./styles";
 import { type DayActions } from "./DayCells";
 import {
   type DayExternalEvent,
@@ -374,6 +374,7 @@ const TimedBlock = ({
         isDragged && "opacity-40",
       )}
       style={{
+        ...cardStyle(event),
         top: percent(start),
         height: blockHeight(start, length),
         ...blockPosition(layout),

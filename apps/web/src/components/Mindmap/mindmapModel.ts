@@ -420,7 +420,7 @@ export const nodeShapeClass = (depth: number) =>
     ? "rounded-2xl bg-panel px-5 py-3 text-lg font-semibold"
     : depth === 1
       ? "rounded-xl border-2 bg-panel-tinted px-3 py-1.5 text-[14px] font-medium"
-      : "rounded-lg border bg-panel-tinted/70 px-2.5 py-1 text-[13px]";
+      : "rounded-lg border bg-mindmap-node px-2.5 py-1 text-[13px]";
 
 // Cancels the shape's padding so a cover reaches the card's edges; the top
 // radius is the shape's minus its border.

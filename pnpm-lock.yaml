@@ -559,6 +559,9 @@ importers:
       react:
         specifier: 19.2.7
         version: 19.2.7
+      react-colorful:
+        specifier: 5.6.1
+        version: 5.6.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       react-day-picker:
         specifier: ^9.13.0
         version: 9.14.0(react@19.2.7)
@@ -7640,6 +7643,12 @@ packages:
 
   react-aria@3.50.0:
     resolution: {integrity: sha512-S0Os6QZk33fzUAKu1QLT9afoUaCBt1ZNdoiq0n2YMVgKIdNIQS8zxiZ8O9hYE6QyDkHKjD6q39LQZ+qaSAIgjw==}
+    peerDependencies:
+      react: 19.2.7
+      react-dom: 19.2.7
+
+  react-colorful@5.6.1:
+    resolution: {integrity: sha512-1exovf0uGTGyq5mXQT0zgQ80uvj2PCwvF8zY1RN9/vbJVSjSo3fsB/4L3ObbF7u70NduSiK4xu4Y6q1MHoUGEw==}
     peerDependencies:
       react: 19.2.7
       react-dom: 19.2.7
@@ -17512,6 +17521,11 @@ snapshots:
       react-dom: 19.2.7(react@19.2.7)
       react-stately: 3.48.0(react@19.2.7)
       use-sync-external-store: 1.6.0(react@19.2.7)
+
+  react-colorful@5.6.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7):
+    dependencies:
+      react: 19.2.7
+      react-dom: 19.2.7(react@19.2.7)
 
   react-day-picker@9.14.0(react@19.2.7):
     dependencies:

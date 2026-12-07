@@ -17,6 +17,7 @@ const event = (key: string): CalendarEvent => ({
   date: "2026-10-28",
   title: key,
   nature: undefined,
+  projectColor: null,
   time: null,
   durationMinutes: null,
   isDone: false,

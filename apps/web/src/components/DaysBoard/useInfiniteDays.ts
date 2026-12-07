@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { COLUMN_WIDTH } from "../TasksGrid/columnWidth.ts";
 
 // Days are integer offsets from the timeline's start date. A window of them is
 // rendered in normal flow, so the browser lays the columns out and nothing is
@@ -14,7 +15,7 @@ export type RenderedDays = { from: number; to: number; base: number };
 // Re-window when fewer rendered days than this remain past a screen edge.
 const MIN_OVERSCAN = 5;
 // Days are this wide unless hidden by hand.
-export const DAY_WIDTH = 400;
+export const DAY_WIDTH = COLUMN_WIDTH;
 // Blank day slots on each side of the window, so a fast scroll lands among
 // slots that tell which days it reached, rather than at an end.
 const BLANK_DAYS = 1000;
@@ -55,6 +56,8 @@ class InfiniteDays {
   private settleTimer: ReturnType<typeof setTimeout> | undefined;
   private hasReportedVisible = false;
   private observer: ResizeObserver;
+  // Scroller edges covered by floating panels; days there aren't visible.
+  private insets = { left: 0, right: 0 };
 
   constructor(
     private overscan: number,
@@ -70,6 +73,12 @@ class InfiniteDays {
 
   setCallbacks(callbacks: Callbacks) {
     this.callbacks = callbacks;
+  }
+
+  setInsets(left: number, right: number) {
+    if (left === this.insets.left && right === this.insets.right) return;
+    this.insets = { left, right };
+    this.update();
   }
 
   attach(scroller: HTMLElement, row: HTMLElement) {
@@ -221,16 +230,18 @@ class InfiniteDays {
   private update = () => {
     const scroller = this.scroller;
     const row = this.row;
+    if (!scroller || !row || this.alignDay !== null) return;
+    const width = scroller.clientWidth - this.insets.left - this.insets.right;
     // With no width no day is visible, which would read as scrolled past them.
-    if (!scroller || !row || this.alignDay !== null || !scroller.clientWidth) {
-      return;
-    }
+    if (width <= 0) return;
 
     // Days may have resized since the last layout check; re-anchoring before
     // compensating would lose that shift.
     this.keepAnchor();
+    // Day offsets are from the row, which starts after the left inset's
+    // padding, so scrollLeft is already where the uncovered days begin.
     const left = scroller.scrollLeft;
-    const right = left + scroller.clientWidth;
+    const right = left + width;
     let first: HTMLElement | undefined;
     let last: HTMLElement | undefined;
     for (const child of row.children) {
@@ -350,10 +361,12 @@ export function useInfiniteDays({
   overscan,
   initialDay,
   onVisibleDaysChange,
+  insets,
 }: {
   overscan: number;
   initialDay: number;
   onVisibleDaysChange: (first: number, last: number) => void;
+  insets: { left: number; right: number };
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -384,6 +397,10 @@ export function useInfiniteDays({
   useLayoutEffect(() => {
     engine.committed(rendered);
   }, [engine, rendered]);
+
+  useLayoutEffect(() => {
+    engine.setInsets(insets.left, insets.right);
+  }, [engine, insets.left, insets.right]);
 
   const scrollToDay = useCallback(
     (day: number, smooth: boolean) => engine.scrollToDay(day, smooth),

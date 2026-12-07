@@ -32,6 +32,7 @@ import {
   getDMY,
   inboxProjectId,
   parseDMY,
+  timelineBackgroundParentId,
   type TaskTemplateOccurrence,
 } from "@will-be-done/slices/space";
 import { cn } from "@/lib/utils.ts";
@@ -40,6 +41,7 @@ import { PreloadedTaskComp } from "@/components/Task/Task.tsx";
 import { ProjectedTaskCard } from "@/components/Task/ProjectedTaskCard.tsx";
 import { useUpcomingOccurrences } from "@/components/Task/useUpcomingOccurrences.ts";
 import { NavPanel } from "./NavPanel.tsx";
+import { useItemDetailsInset } from "@/components/ItemDetails/ItemDetailsStore.ts";
 import { useCurrentDMY, useHiddenDays } from "./hooks.tsx";
 import { DAY_WIDTH, useInfiniteDays } from "./useInfiniteDays.ts";
 import {
@@ -49,8 +51,17 @@ import {
 } from "./timelineWindow.ts";
 import { InfiniteScrollbar } from "./InfiniteScrollbar.tsx";
 import { ProjectsSplit } from "../ProjectView/ProjectsSplit.tsx";
+import { SurfaceBackground } from "@/components/Background/Background.tsx";
+import {
+  useBackground,
+  backdropProps,
+  type Background,
+} from "@/components/Background/useBackground.ts";
 import { useProjectsViewSize } from "../ProjectView/ProjectsViewStore.ts";
-import { TasksColumn } from "@/components/TasksGrid/TasksGrid.tsx";
+import {
+  columnPanelClass,
+  TasksColumn,
+} from "@/components/TasksGrid/TasksGrid.tsx";
 import { useHorizontalDragAutoScroll } from "@/components/TasksGrid/useHorizontalDragAutoScroll.ts";
 import { Link } from "@tanstack/react-router";
 import { Route } from "@/routes/spaces.$spaceId.tsx";
@@ -110,19 +121,23 @@ const DayColumnMock = ({ date }: { date: string }) => {
       className="flex h-full px-1 pt-1"
       style={{ minWidth: `${DAY_WIDTH}px` }}
     >
-      <div
-        className="flex justify-end"
-        style={{
-          writingMode: "vertical-rl",
-          textOrientation: "mixed",
-          transform: "rotate(180deg)",
-        }}
-      >
-        <div className="mb-4 flex">
-          <div className="mb-2 size-6" />
-        </div>
-        <div className="flex gap-3 justify-end flex-shrink-0 p-1">
-          <DayHeader date={date} isToday={isToday} count={0} />
+      <div className={columnPanelClass}>
+        <div
+          className="flex w-11 shrink-0 justify-end"
+          style={{
+            writingMode: "vertical-rl",
+            textOrientation: "mixed",
+            transform: "rotate(180deg)",
+          }}
+        >
+          <div className="flex pt-3">
+            <div className="mb-4 flex">
+              <div className="mb-2 size-6" />
+            </div>
+            <div className="flex gap-3 justify-end flex-shrink-0 p-1">
+              <DayHeader date={date} isToday={isToday} count={0} />
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -195,10 +210,9 @@ const ColumnView = memo(function ColumnView({
       }
       columnModelId={dailyListId}
       columnModelType={dailyListType}
-      panelWidth={DAY_WIDTH}
       onAddClick={handleAddClick}
     >
-      <div className={cn("flex flex-col gap-4 w-full py-4")}>
+      <div className="flex flex-col gap-2 w-full pt-0.5 pb-1">
         <DayEventsStrip events={externalEvents} />
 
         {isEmpty && (
@@ -206,12 +220,12 @@ const ColumnView = memo(function ColumnView({
             type="button"
             onClick={handleAddClick}
             // Lit while keys focus the day, through its column's placeholder.
-            className="group/empty flex w-full cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed border-content-tinted/15 py-8 transition-colors hover:border-content-tinted/30 group-has-[[data-focus-placeholder]:focus]/column:border-accent"
+            className="group/empty flex w-full cursor-pointer flex-col items-center gap-0.5 rounded-lg border border-dashed border-transparent py-3 transition-colors hover:border-content-tinted/20 group-has-[[data-focus-placeholder]:focus]/column:border-accent"
           >
-            <span className="text-sm text-content-tinted/50 transition-colors group-hover/empty:text-content-tinted">
+            <span className="text-sm text-content-tinted/40 transition-colors group-hover/empty:text-content-tinted">
               Nothing planned
             </span>
-            <span className="text-xs text-content-tinted/30 transition-colors group-hover/empty:text-content-tinted/60">
+            <span className="text-xs text-content-tinted/25 transition-colors group-hover/empty:text-content-tinted/60">
               Drop a task here or click to add one
             </span>
           </button>
@@ -272,16 +286,20 @@ const DaysTimeline = ({
   onScrollDateChange,
   onVisibleDaysChange,
   onTaskAdd,
+  background,
 }: {
   startDate: Date;
   scrollDate: Date | undefined;
   onScrollDateChange: (date: Date, replace: boolean) => void;
   onVisibleDaysChange: (days: DayRange) => void;
   onTaskAdd: (dailyListId: string) => void;
+  background: Background | undefined;
 }) => {
   const dispatch = useAsyncDispatch();
   const isStashOpen = useStashOpen((s) => s.isOpen);
   const stashWidth = useStashSize((s) => s.width);
+  const stashTabInset = isStashOpen ? 0 : 32;
+  const detailsInset = useItemDetailsInset();
 
   const urlDay = scrollDate
     ? differenceInCalendarDays(scrollDate, startDate)
@@ -316,6 +334,8 @@ const DaysTimeline = ({
     overscan: OVERSCAN_DAYS,
     initialDay: urlDay,
     onVisibleDaysChange: handleVisibleDaysChange,
+    // The closed stash's tab and the details panel cover the scroller's edges.
+    insets: { left: stashTabInset, right: detailsInset },
   });
   useHorizontalDragAutoScroll(scrollerRef);
   const areaRef = useRef<HTMLDivElement>(null);
@@ -384,7 +404,7 @@ const DaysTimeline = ({
         <div
           className="h-full"
           style={{
-            paddingLeft: `${isStashOpen ? getStashOpenWidth(stashWidth) : 32}px`,
+            paddingLeft: `${isStashOpen ? getStashOpenWidth(stashWidth) : 0}px`,
             transition: "padding-left 200ms ease-out",
           }}
         >
@@ -393,6 +413,14 @@ const DaysTimeline = ({
               ref={scrollerRef}
               id="timeline-days"
               className="h-full overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              // Padding, so days scroll on under the closed stash's tab.
+              style={{
+                paddingLeft: `${stashTabInset}px`,
+                // Keeps days scrolled into view, as on focus, clear of it.
+                scrollPaddingLeft: `${stashTabInset}px`,
+                scrollPaddingRight: `${detailsInset}px`,
+                transition: "padding-left 200ms ease-out",
+              }}
             >
               <div
                 ref={rowRef}
@@ -446,6 +474,7 @@ const DaysTimeline = ({
         onNext={() => scrollByDay(1)}
         onToday={() => jumpTo(startOfWeek(new Date(), { weekStartsOn: 1 }))}
         onPickDate={jumpTo}
+        background={background}
       />
     </>
   );
@@ -541,6 +570,7 @@ export const Board = ({
   });
 
   const spaceId = Route.useParams().spaceId;
+  const background = useBackground(timelineBackgroundParentId);
 
   const ProjectLink = useCallback(
     // eslint-disable-next-line react-x/no-nested-component-definitions
@@ -574,7 +604,11 @@ export const Board = ({
   );
 
   return (
-    <div className="flex h-full w-full">
+    <div
+      {...backdropProps(background)}
+      className="relative isolate flex h-full w-full"
+    >
+      <SurfaceBackground current={background} />
       <ProjectsSplit
         topClassName="overflow-hidden pt-10 max-sm:pt-24"
         projectLink={ProjectLink}
@@ -589,11 +623,12 @@ export const Board = ({
           onScrollDateChange={onScrollDateChange}
           onVisibleDaysChange={handleVisibleDaysChange}
           onTaskAdd={handleAddTask}
+          background={background}
         />
       </ProjectsSplit>
 
       {/* Phones open details full screen instead. */}
-      <div className="hidden h-full sm:block">
+      <div className="absolute inset-y-0 right-0 hidden sm:block">
         <ItemDetails />
       </div>
     </div>

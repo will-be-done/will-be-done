@@ -185,9 +185,10 @@ test("scrolls while a dragged task is held at either edge", async ({
   });
   await expect.poll(() => firstDayOffset(page)).toBeGreaterThan(6);
 
+  // Past the stash's tab, which takes drops itself.
   await timeline(page).dispatchEvent("dragover", {
     dataTransfer,
-    ...atX(box.x + 5),
+    ...atX(box.x + (await timelineInset(page)) + 5),
   });
   await expect.poll(() => firstDayOffset(page)).toBeLessThan(4);
 
@@ -475,16 +476,25 @@ async function renderedDayCount(page: Page) {
   return timeline(page).locator("[data-day]").count();
 }
 
+// The closed stash's tab pads the timeline's left edge.
+function timelineInset(page: Page) {
+  return timeline(page).evaluate((el) =>
+    parseFloat(getComputedStyle(el).paddingLeft),
+  );
+}
+
 async function timelineWidth(page: Page) {
-  return timeline(page).evaluate((el) => el.clientWidth);
+  const width = await timeline(page).evaluate((el) => el.clientWidth);
+  return width - (await timelineInset(page));
 }
 
 async function dayLeft(page: Page, date: Date) {
-  const [column, scroller] = await Promise.all([
+  const [column, scroller, inset] = await Promise.all([
     dayColumn(page, date).boundingBox(),
     timeline(page).boundingBox(),
+    timelineInset(page),
   ]);
-  return column && scroller ? Math.round(column.x - scroller.x) : null;
+  return column && scroller ? Math.round(column.x - scroller.x - inset) : null;
 }
 
 async function expectFirstDay(page: Page, date: Date) {

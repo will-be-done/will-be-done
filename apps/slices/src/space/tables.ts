@@ -120,6 +120,10 @@ export const projectsTable = defineTable("projects", {
   id: v.string(),
   title: v.string(),
   icon: v.string(),
+  // A projectColors key or a "#rrggbb" color; null or absent for none. Kept a
+  // plain string so a color added later renders as none on older clients
+  // instead of failing.
+  color: v.optional(v.union(v.string(), v.null())),
   isInbox: v.boolean(),
   orderToken: v.string(),
   createdAt: v.number(),
@@ -129,6 +133,27 @@ export const projectsTable = defineTable("projects", {
 registerSpaceSyncableTable(projectsTable, projectType);
 export type Project = ExtractSchema<typeof projectsTable>;
 export const isProject = isObjectType<Project>(projectType);
+
+export const projectColors = [
+  "red",
+  "orange",
+  "yellow",
+  "green",
+  "teal",
+  "blue",
+  "purple",
+  "pink",
+] as const;
+export type ProjectColorPreset = (typeof projectColors)[number];
+export const isProjectColorPreset = (
+  color: unknown,
+): color is ProjectColorPreset =>
+  projectColors.includes(color as ProjectColorPreset);
+export const customProjectColorPattern = /^#[0-9a-fA-F]{6}$/;
+export type ProjectColor = ProjectColorPreset | `#${string}`;
+export const isProjectColor = (color: unknown): color is ProjectColor =>
+  isProjectColorPreset(color) ||
+  (typeof color === "string" && customProjectColorPattern.test(color));
 
 export const dailyListType = "dailyList";
 export const dailyListsTable = defineTable("daily_lists", {
@@ -398,8 +423,7 @@ export const attachmentParentType = v.union(
 );
 // A file shown as the background of a surface, named by `parentId`:
 // `<model>:<id>` such as `project:<id>`, or a view name such as `timeline`.
-// Reserved so a later version can add backgrounds without a sync version bump;
-// this one only shows the file as used.
+// See docs/attachments.md.
 export const attachmentBackgroundType = "background";
 // Lists an Attachment under an Item. One file can be linked from several
 // items, such as a template and the tasks generated from it.
@@ -414,6 +438,9 @@ export const itemAttachmentsTable = defineTable("item_attachments", {
   ),
   orderToken: v.string(),
   createdAt: v.number(),
+  // Background links only: how opaque panels over the image are, 0..1; absent
+  // for the app's default.
+  panelOpacity: v.optional(v.number()),
 })
   .index("byIds", ["id"])
   .index("byParentOrder", ["parentType", "parentId", "orderToken"])

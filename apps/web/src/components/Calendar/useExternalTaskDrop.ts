@@ -2,7 +2,11 @@ import { useEffect, useRef } from "react";
 import { richTextMarkdownToPlainText } from "@will-be-done/slices/common";
 import { dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { useSelectAsync } from "@will-be-done/hyperdb/react";
-import { type Task, taskById } from "@will-be-done/slices/space";
+import {
+  type Task,
+  projectsOfProjectSections,
+  taskById,
+} from "@will-be-done/slices/space";
 import { isModelDNDData } from "@/lib/dnd/models";
 import type { FocusKey } from "@/store/focusSlice.ts";
 import { type CalendarEvent, blockMinutes } from "./calendarModel";
@@ -18,20 +22,29 @@ import {
 const draggedTaskId = (data: unknown) =>
   isModelDNDData(data) && "task" in data ? data.task.id : null;
 
-const toEvent = (taskId: string, task: Task | undefined): CalendarEvent => ({
-  key: `external-${taskId}`,
-  taskId,
-  focusKey: "" as FocusKey,
-  // Never equal to a calendar date, so any drop schedules the task.
-  date: "",
-  title: richTextMarkdownToPlainText(task?.title ?? "", "title"),
-  nature: task?.nature,
-  time: null,
-  durationMinutes: task?.durationMinutes ?? null,
-  isDone: task?.state === "done",
-  isProjected: false,
-  templateId: null,
-});
+type DraggedTask = { task: Task; projectColor: string | null };
+
+const toEvent = (
+  taskId: string,
+  dragged: DraggedTask | undefined,
+): CalendarEvent => {
+  const task = dragged?.task;
+  return {
+    key: `external-${taskId}`,
+    taskId,
+    focusKey: "" as FocusKey,
+    // Never equal to a calendar date, so any drop schedules the task.
+    date: "",
+    title: richTextMarkdownToPlainText(task?.title ?? "", "title"),
+    nature: task?.nature,
+    projectColor: dragged?.projectColor ?? null,
+    time: null,
+    durationMinutes: task?.durationMinutes ?? null,
+    isDone: task?.state === "done",
+    isProjected: false,
+    templateId: null,
+  };
+};
 
 // Lets tasks dragged from elsewhere in the app (the projects view) be dropped
 // anywhere inside the element; the cell under the pointer decides the
@@ -50,14 +63,24 @@ export function useExternalTaskDrop(
     const element = ref.current;
     if (!element) return;
 
-    // Title and duration load once per drag; the preview fills in when ready.
-    const tasks = new Map<string, Task | undefined>();
+    // Title, duration and color load once per drag; the preview fills in
+    // when ready.
+    const tasks = new Map<string, DraggedTask | undefined>();
     const load = (taskId: string) => {
       if (tasks.has(taskId)) return;
       tasks.set(taskId, undefined);
-      void select({ selector: taskById, args: { id: taskId } }).then((task) =>
-        tasks.set(taskId, task),
-      );
+      void (async () => {
+        const task = await select({ selector: taskById, args: { id: taskId } });
+        if (!task) return;
+        const projects = await select({
+          selector: projectsOfProjectSections,
+          args: { projectSectionIds: [task.projectSectionId] },
+        });
+        tasks.set(taskId, {
+          task,
+          projectColor: projects[task.projectSectionId]?.color ?? null,
+        });
+      })();
     };
 
     const dragAt = (

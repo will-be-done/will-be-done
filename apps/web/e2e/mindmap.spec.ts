@@ -175,10 +175,13 @@ test("builds and reshapes a map from the keyboard", async ({ page }) => {
 
   // A new topic left empty is discarded.
   await node(page, "A0").click();
+  const nodeCount = await page.locator("[data-mindmap-node]").count();
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Edit topic")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByLabel("Edit topic")).toHaveCount(0);
+  // The editor closes before the discarded topic leaves the map.
+  await expect(page.locator("[data-mindmap-node]")).toHaveCount(nodeCount);
   expect(await outlineOf(page, "A")).toBe("A\n  A1\n  A2\n  A0");
 
   await node(page, "A").click();

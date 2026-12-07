@@ -1,4 +1,4 @@
-import { asyncDispatch, selectAsync } from "@will-be-done/hyperdb";
+import { asyncDispatch, selectAsync, v } from "@will-be-done/hyperdb";
 import {
   createMindmap as createMindmapAction,
   createMindmapNode as createMindmapNodeAction,
@@ -8,6 +8,7 @@ import {
   isMindmapRoot,
   type Note,
   type Mindmap,
+  mindmapBackgroundParentId,
   mindmapById,
   type MindmapNode,
   mindmapNodeById,
@@ -21,11 +22,14 @@ import {
   type MindmapTreeNode,
   moveMindmapNode as moveMindmapNodeAction,
   noteById,
+  setBackground,
   type Task,
   taskById,
   updateMindmap as updateMindmapAction,
   updateMindmapNode as updateMindmapNodeAction,
 } from "@will-be-done/slices/space";
+import { action } from "../builders";
+import { backgroundIdsOf, withBackgroundCheck } from "./backgrounds";
 import { getSpaceDatabase } from "./databaseAccess";
 import {
   BadRequestError,
@@ -41,6 +45,7 @@ export interface PublicMindmap {
   type: "mindmap";
   id: string;
   title: string;
+  backgroundAttachmentId: string | null;
   createdAt: number;
 }
 
@@ -63,11 +68,65 @@ export interface PublicMindmapNode {
 
 type Point = { x: number; y: number };
 
-const toPublicMindmap = (mindmap: Mindmap): PublicMindmap => ({
-  type: "mindmap",
-  id: mindmap.id,
-  title: mindmap.title,
-  createdAt: mindmap.createdAt,
+async function toPublicMindmaps(
+  db: SpaceDatabase,
+  mindmaps: Mindmap[],
+): Promise<PublicMindmap[]> {
+  const backgroundOf = await backgroundIdsOf(
+    db,
+    mindmaps.map((mindmap) => mindmap.id),
+    mindmapBackgroundParentId,
+  );
+  return mindmaps.map((mindmap) => ({
+    type: "mindmap",
+    id: mindmap.id,
+    title: mindmap.title,
+    backgroundAttachmentId: backgroundOf(mindmap.id),
+    createdAt: mindmap.createdAt,
+  }));
+}
+
+const toPublicMindmap = async (db: SpaceDatabase, mindmap: Mindmap) =>
+  (await toPublicMindmaps(db, [mindmap]))[0]!;
+
+const backgroundArg = v.optional(v.union(v.string(), v.null()));
+
+const createApiMindmap = action({
+  name: "createApiMindmap",
+  args: { title: v.string(), backgroundAttachmentId: backgroundArg },
+  handler: function* ({ title, backgroundAttachmentId }) {
+    const mindmap = yield* createMindmapAction({ title });
+    if (backgroundAttachmentId) {
+      yield* setBackground({
+        parentId: mindmapBackgroundParentId(mindmap.id),
+        attachmentId: backgroundAttachmentId,
+      });
+    }
+    return mindmap;
+  },
+});
+
+const updateApiMindmap = action({
+  name: "updateApiMindmap",
+  args: {
+    id: v.string(),
+    title: v.optional(v.string()),
+    backgroundAttachmentId: backgroundArg,
+  },
+  handler: function* ({ id, title, backgroundAttachmentId }) {
+    const mindmap =
+      title === undefined
+        ? yield* mindmapById({ id })
+        : yield* updateMindmapAction({ id, mindmap: { title } });
+    if (!mindmap) throw new ResourceNotFoundError("Mindmap");
+    if (backgroundAttachmentId !== undefined) {
+      yield* setBackground({
+        parentId: mindmapBackgroundParentId(id),
+        attachmentId: backgroundAttachmentId,
+      });
+    }
+    return mindmap;
+  },
 });
 
 // A node can link both a task and a note after concurrent conversions; it
@@ -203,8 +262,9 @@ export async function listMindmaps({
   userId: string;
 }): Promise<PublicMindmap[]> {
   const db = await getSpaceDatabase(spaceId, userId);
-  return (await selectAsync(db, { selector: mindmapsOrdered, args: {} })).map(
-    toPublicMindmap,
+  return toPublicMindmaps(
+    db,
+    await selectAsync(db, { selector: mindmapsOrdered, args: {} }),
   );
 }
 
@@ -240,22 +300,25 @@ export async function getMindmap({
     visit(floating.children, floating.node.id);
   }
 
-  return { mindmap: toPublicMindmap(tree.mindmap), nodes };
+  return { mindmap: await toPublicMindmap(db, tree.mindmap), nodes };
 }
 
 export async function createMindmap({
   spaceId,
   userId,
   title,
+  backgroundAttachmentId,
 }: {
   spaceId: string;
   userId: string;
   title: string;
+  backgroundAttachmentId?: string | null;
 }): Promise<PublicMindmap> {
   const db = await getSpaceDatabase(spaceId, userId);
-  return toPublicMindmap(
-    await asyncDispatch(db, createMindmapAction({ title })),
+  const mindmap = await withBackgroundCheck("Mindmap", () =>
+    asyncDispatch(db, createApiMindmap({ title, backgroundAttachmentId })),
   );
+  return toPublicMindmap(db, mindmap);
 }
 
 export async function updateMindmap({
@@ -263,20 +326,23 @@ export async function updateMindmap({
   userId,
   mindmapId,
   title,
+  backgroundAttachmentId,
 }: {
   spaceId: string;
   userId: string;
   mindmapId: string;
-  title: string;
+  title?: string;
+  backgroundAttachmentId?: string | null;
 }): Promise<PublicMindmap> {
   const db = await getSpaceDatabase(spaceId, userId);
   await requireMindmap(db, mindmapId);
-  return toPublicMindmap(
-    await asyncDispatch(
+  const mindmap = await withBackgroundCheck("Mindmap", () =>
+    asyncDispatch(
       db,
-      updateMindmapAction({ id: mindmapId, mindmap: { title } }),
+      updateApiMindmap({ id: mindmapId, title, backgroundAttachmentId }),
     ),
   );
+  return toPublicMindmap(db, mindmap);
 }
 
 export async function deleteMindmap({

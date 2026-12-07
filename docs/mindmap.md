@@ -244,6 +244,8 @@ lifts its children and restoring brings it back`.
   parent to create or float a topic there; floating a task or note is a 409.
 - A mindmap's `title` is its plain-text name; the central topic's text is the
   root node's `title`.
+- A mindmap's `backgroundAttachmentId` is the image the apps show behind it,
+  or `null` when its file is gone or not an image.
 - Moving or deleting the central topic is a 409.
 - A node reports `kind` (`topic`, `task`, `note`), `taskId`, `noteId` (`null`
   when absent), and `title`, `content`, and `coverAttachmentId`, which are the
