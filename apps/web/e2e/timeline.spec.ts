@@ -8,7 +8,7 @@ import {
 } from "date-fns";
 import { expect, test, type Locator, type Page } from "playwright/test";
 
-import { DAY_WIDTH } from "../src/components/DaysBoard/useInfiniteDays.ts";
+import { COLUMN_WIDTH } from "../src/components/TasksGrid/columnWidth.ts";
 import {
   createProject,
   createProjectTask,
@@ -550,7 +550,7 @@ async function firstDayOffset(page: Page) {
 async function scrollByPixels(page: Page, pixels: number) {
   const box = (await timeline(page).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  const step = Math.sign(pixels) * DAY_WIDTH * 2;
+  const step = Math.sign(pixels) * COLUMN_WIDTH * 2;
   for (let left = pixels; left !== 0; ) {
     const delta = Math.abs(left) > Math.abs(step) ? step : left;
     const shown = await navDate(page).innerText();
@@ -566,15 +566,18 @@ async function scrollByDays(page: Page, days: number) {
   const target = addDays(await shownDay(page), days);
   for (;;) {
     const left = await dayLeft(page, target);
+    if (left === 0) return;
     if (left !== null) {
-      if (left !== 0) await scrollByPixels(page, left);
-      return;
+      // Again if the days moved meanwhile, as when a panel slides open.
+      await scrollByPixels(page, left);
+      await expect.poll(() => dayLeft(page, target)).not.toBe(left);
+      continue;
     }
     const ahead = differenceInCalendarDays(target, await shownDay(page));
     if (Math.abs(ahead) <= 3) {
       await expect.poll(() => dayLeft(page, target)).not.toBeNull();
     } else {
-      await scrollByPixels(page, Math.sign(ahead) * DAY_WIDTH * 2);
+      await scrollByPixels(page, Math.sign(ahead) * COLUMN_WIDTH * 2);
     }
   }
 }

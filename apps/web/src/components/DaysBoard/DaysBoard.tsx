@@ -43,7 +43,8 @@ import { useUpcomingOccurrences } from "@/components/Task/useUpcomingOccurrences
 import { NavPanel } from "./NavPanel.tsx";
 import { useItemDetailsInset } from "@/components/ItemDetails/ItemDetailsStore.ts";
 import { useCurrentDMY, useHiddenDays } from "./hooks.tsx";
-import { DAY_WIDTH, useInfiniteDays } from "./useInfiniteDays.ts";
+import { useInfiniteDays, WEEK_GAP } from "./useInfiniteDays.ts";
+import { COLUMN_WIDTH } from "../TasksGrid/columnWidth.ts";
 import {
   DATA_CHUNK_DAYS,
   OVERSCAN_DAYS,
@@ -111,15 +112,23 @@ const DayHeader = ({
 );
 
 // Stands in for a day until its DailyList exists: cheap to render while
-// scrolling, and as wide as the open column it becomes.
-const DayColumnMock = ({ date }: { date: string }) => {
+// scrolling, and as wide as the column it becomes, which has no tasks yet.
+const DayColumnMock = ({
+  date,
+  hasEvents,
+}: {
+  date: string;
+  hasEvents: boolean;
+}) => {
   const isToday = useCurrentDMY() === date;
 
   return (
     <div
       aria-hidden
       className="flex h-full px-1 pt-1"
-      style={{ minWidth: `${DAY_WIDTH}px` }}
+      style={
+        isToday || hasEvents ? { minWidth: `${COLUMN_WIDTH}px` } : undefined
+      }
     >
       <div className={columnPanelClass}>
         <div
@@ -183,7 +192,13 @@ const ColumnView = memo(function ColumnView({
     doneItemsForDisplay.length == 0 &&
     occurrences.length == 0 &&
     externalEvents.length == 0;
-  const isHidden = hiddenOverride ?? (isEmpty && !isToday);
+  // Folded while loading too: unfolding late shifts fewer days than folding.
+  const hasContent =
+    itemsForDisplay.length > 0 ||
+    doneItemsForDisplay.length > 0 ||
+    occurrences.length > 0 ||
+    externalEvents.length > 0;
+  const isHidden = hiddenOverride ?? (!hasContent && !isToday);
   const handleHideClick = () => setIsHidden(dailyListId, !isHidden);
 
   const handleAddClick = () => {
@@ -329,6 +344,7 @@ const DaysTimeline = ({
     page,
   } = useInfiniteDays({
     overscan: OVERSCAN_DAYS,
+    monday: (8 - startDate.getDay()) % 7,
     initialDay: urlDay,
     onVisibleDaysChange: handleVisibleDaysChange,
     // The closed stash's tab and the details panel cover the scroller's edges.
@@ -439,13 +455,18 @@ const DaysTimeline = ({
                       data-focus-skip={
                         (isStashOpen && day < firstVisible) || undefined
                       }
-                      className={cn(
-                        "relative h-full w-min shrink-0",
-                        dayDate.getDay() === 1 && "pl-8",
-                      )}
+                      className="relative h-full w-min shrink-0"
+                      style={
+                        dayDate.getDay() === 1
+                          ? { paddingLeft: WEEK_GAP }
+                          : undefined
+                      }
                     >
                       {dayDate.getDay() === 1 && (
-                        <div className="absolute top-3 left-0 flex w-8 justify-center">
+                        <div
+                          className="absolute top-3 left-0 flex justify-center"
+                          style={{ width: WEEK_GAP }}
+                        >
                           <span
                             className="text-xs font-semibold uppercase tracking-wider text-content-tinted/50 whitespace-nowrap"
                             style={{
@@ -468,7 +489,13 @@ const DaysTimeline = ({
                           onTaskAdd={onTaskAdd}
                         />
                       ) : (
-                        <DayColumnMock date={date} />
+                        <DayColumnMock
+                          date={date}
+                          hasEvents={
+                            occurrencesOf(date).length > 0 ||
+                            eventsOn(date).length > 0
+                          }
+                        />
                       )}
                     </div>
                   );
