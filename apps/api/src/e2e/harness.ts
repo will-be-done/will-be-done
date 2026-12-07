@@ -42,6 +42,9 @@ export async function startTestServer(): Promise<FastifyInstance> {
     appRouter: createAppRouter({ mainDB, captchaConfig: null }),
     logger: false,
     serveFrontend: false,
+    // The suite shares one client IP and exceeds the global limit;
+    // rateLimit.test.ts covers limiting.
+    rateLimit: { enabled: false, backend: "memory" },
   });
   process.env.WBD_API_BASE_URL = await server.listen({
     host: "127.0.0.1",
