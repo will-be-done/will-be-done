@@ -145,6 +145,24 @@ function* refreshScheduledTodoTasksForDailyLists(
   );
 }
 
+function countTasksByDate(
+  dates: Iterable<string>,
+  dailyLists: DailyList[],
+  entries: DailyEntry[],
+  tasks: Task[],
+): Map<string, DailyTaskCounts> {
+  const taskById = new Map(tasks.map((task) => [task.id, task]));
+  const dateByListId = new Map(dailyLists.map((list) => [list.id, list.date]));
+  const counts = new Map<string, DailyTaskCounts>();
+  for (const id of dates) counts.set(id, { id, todo: 0, done: 0 });
+  for (const entry of entries) {
+    const task = taskById.get(entry.taskId);
+    const date = dateByListId.get(entry.dailyListId);
+    if (task && date) counts.get(date)![task.state] += 1;
+  }
+  return counts;
+}
+
 // Recounts the given "yyyy-MM-dd" dates from their entries and tasks, so
 // applying a change twice leaves the counts exact.
 function* refreshDailyTaskCounts(
@@ -168,17 +186,7 @@ function* refreshDailyTaskCounts(
           entries.map((entry) => q.eq("id", entry.taskId)),
         )
       : [];
-  const taskById = new Map(tasks.map((task) => [task.id, task]));
-  const dateByListId = new Map(dailyLists.map((list) => [list.id, list.date]));
-
-  const counts = new Map<string, DailyTaskCounts>(
-    uniqueDates.map((id) => [id, { id, todo: 0, done: 0 }]),
-  );
-  for (const entry of entries) {
-    const task = taskById.get(entry.taskId);
-    const date = dateByListId.get(entry.dailyListId);
-    if (task && date) counts.get(date)![task.state] += 1;
-  }
+  const counts = countTasksByDate(uniqueDates, dailyLists, entries, tasks);
 
   const existing = (yield* selectFrom(dailyTaskCountsTable, "byId").where((q) =>
     uniqueDates.map((id) => q.eq("id", id)),
@@ -230,11 +238,26 @@ export const rebuildDailyTaskCounts = action({
       );
     }
 
+    // Whole-table scans: one OR per row would exceed SQLite's bound
+    // parameter limit in large spaces.
     const dailyLists = (yield* selectFrom(
       dailyListsTable,
       "byIds",
     )) as DailyList[];
-    yield* refreshDailyTaskCounts(dailyLists.map((list) => list.date));
+    const entries = (yield* selectFrom(
+      dailyEntriesTable,
+      "byIds",
+    )) as DailyEntry[];
+    const tasks = (yield* selectFrom(tasksTable, "byIds")) as Task[];
+    const rows = [
+      ...countTasksByDate(
+        dailyLists.map((list) => list.date),
+        dailyLists,
+        entries,
+        tasks,
+      ).values(),
+    ].filter((row) => row.todo + row.done > 0);
+    if (rows.length > 0) yield* upsert(dailyTaskCountsTable, rows);
   },
 });
 

@@ -193,7 +193,7 @@ export const TimelineMinimap = ({
       if (event.ctrlKey) return;
       event.preventDefault();
       const [deltaX, deltaY] = wheelPixels(event, scroller);
-      scroller.scrollLeft += deltaX;
+      scrollBy(deltaX);
       const below = document
         .elementsFromPoint(event.clientX, event.clientY)
         .find((element) => !track.contains(element));
@@ -232,7 +232,7 @@ export const TimelineMinimap = ({
       resizeObserver.disconnect();
       window.clearTimeout(timeout);
     };
-  }, [areaRef, scrollerRef]);
+  }, [areaRef, scrollerRef, scrollBy]);
 
   // Pointer x from the rail's start.
   const railX = (clientX: number) =>
