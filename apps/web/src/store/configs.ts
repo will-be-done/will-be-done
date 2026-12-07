@@ -10,6 +10,7 @@ import {
   loadSpaceBackup,
   migrateProjectSectionTaskStats,
   migrateScheduledTodoTasks,
+  migrateDailyTaskCounts,
   projectSectionsTable,
   projectSectionTaskStatsTable,
   projectsTable,
@@ -18,6 +19,7 @@ import {
   registeredSpaceSyncableTableNameMap,
   registeredSpaceSyncableTables,
   scheduledTodoTasksTable,
+  dailyTaskCountsTable,
   searchIndexTables,
   spaceMigrationsTable,
   stashEntriesTable,
@@ -73,6 +75,7 @@ const spacePreloadedTables = [
   { table: stashEntriesTable, scanIndex: "byIds" },
   { table: projectSectionTaskStatsTable, scanIndex: "byIds" },
   { table: scheduledTodoTasksTable, scanIndex: "byIds" },
+  { table: dailyTaskCountsTable, scanIndex: "byIds" },
   { table: checklistItemsTable, scanIndex: "byIds" },
 ] as const;
 
@@ -84,6 +87,7 @@ export const spaceDBConfig = (dbId: string) => {
       ...registeredSpaceSyncableTables,
       projectSectionTaskStatsTable,
       scheduledTodoTasksTable,
+      dailyTaskCountsTable,
       ...searchIndexTables,
       spaceMigrationsTable,
       changesTable,
@@ -100,6 +104,7 @@ export const spaceDBConfig = (dbId: string) => {
       yield* database.preload(spacePreloadedTables);
       yield* database.dispatch(migrateProjectSectionTaskStats({}));
       yield* database.dispatch(migrateScheduledTodoTasks({}));
+      yield* database.dispatch(migrateDailyTaskCounts({}));
       installUndo(database.hyperDB);
       // Delayed so the first maintenance run does not slow down loading.
       yield* scheduleMaintenance(runSpaceMaintenance, "2 seconds");
@@ -128,6 +133,7 @@ export const demoSpaceDBConfig = () => {
       yield* database.preload(spacePreloadedTables);
       yield* database.dispatch(migrateProjectSectionTaskStats({}));
       yield* database.dispatch(migrateScheduledTodoTasks({}));
+      yield* database.dispatch(migrateDailyTaskCounts({}));
       installUndo(database.hyperDB);
       yield* scheduleMaintenance(runSpaceMaintenance, 0);
     }),

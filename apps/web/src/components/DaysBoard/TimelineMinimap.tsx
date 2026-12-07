@@ -94,7 +94,7 @@ export const TimelineMinimap = ({
       ),
     [today, sideDays],
   );
-  const counts = useDayTaskCounts(dmys);
+  const counts = useDayTaskCounts(dmys[0]!, dmys[dmys.length - 1]!);
 
   // The screen's edges in fractional days, read from the layout: days differ
   // in width (folded, hidden, opening a week), and the thumb follows every
