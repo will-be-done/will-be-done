@@ -96,7 +96,12 @@ the server an Unsplash access key:
    choose **New Application**.
 2. Accept the API guidelines, name the app, and create it.
 3. Copy the **Access Key** from the app's page. The Secret Key isn't needed.
-4. Pass the access key to the container and restart it:
+4. Pass the access key to the container. A restart doesn't pick up a new
+   variable, so recreate the container.
+
+   With the Docker command, add this to the `docker run` command and recreate
+   the container as in [Update the server](#update-the-server), with the same
+   volume:
 
    ```sh
    -e WBD_UNSPLASH_ACCESS_KEY=<your access key>
@@ -109,6 +114,13 @@ the server an Unsplash access key:
      will-be-done:
        environment:
          WBD_UNSPLASH_ACCESS_KEY: <your access key>
+   ```
+
+   Then recreate the service from the directory containing
+   `docker-compose.yml`:
+
+   ```sh
+   docker compose up -d
    ```
 
 The server fetches the first photo when it starts. Then open the background

@@ -56,8 +56,15 @@ const sizedUrl = (imageUrl: string) =>
 
 const refresh = async () => {
   const photo = await trpcClient.dailyBackground.query();
-  if (!photo || photo.photoId === dailyPhotoStore.getState().photo?.photoId)
+  if (!photo) {
+    // The server answered that the feature is off, so forget our copy.
+    const { url } = dailyPhotoStore.getState();
+    dailyPhotoStore.setState({ photo: undefined, url: undefined });
+    if (url) URL.revokeObjectURL(url);
+    await request((store) => store.delete(KEY));
     return;
+  }
+  if (photo.photoId === dailyPhotoStore.getState().photo?.photoId) return;
   const response = await fetch(sizedUrl(photo.imageUrl));
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const stored = { photo, blob: await response.blob() };
