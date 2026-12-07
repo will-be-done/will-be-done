@@ -1,12 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import { DB, execAsync, selectAsync } from "@will-be-done/hyperdb";
+import {
+  asyncDispatch,
+  DB,
+  execAsync,
+  selectAsync,
+} from "@will-be-done/hyperdb";
 import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
 import { Effect } from "effect";
+import { createAppRouter } from "../appRouter";
 import { MainDatabase } from "../db/mainDatabase";
 import {
   currentDailyBackground,
   DAILY_BACKGROUND_TTL_MS,
   refreshDailyBackgroundIfStale,
+  saveDailyBackground,
 } from "./dailyBackground";
 import { dailyBackgroundTable } from "./tables";
 
@@ -68,5 +75,18 @@ describe("daily background", () => {
       (await selectAsync(db, { selector: currentDailyBackground, args: {} }))
         ?.photoId,
     ).toBe("p1");
+  });
+
+  test("the query hides a stored photo once the key is removed", async () => {
+    const mainDB = new DB(new BptreeInmemDriver());
+    await execAsync(mainDB.loadTables([dailyBackgroundTable]));
+    await asyncDispatch(mainDB, saveDailyBackground({ row: photo("p1", 0) }));
+    const query = (dailyBackgroundEnabled: boolean) =>
+      createAppRouter({ mainDB, captchaConfig: null, dailyBackgroundEnabled })
+        .createCaller({ user: { id: "u1", email: "u1@example.com" } })
+        .dailyBackground();
+
+    expect((await query(true))?.photoId).toBe("p1");
+    expect(await query(false)).toBeNull();
   });
 });

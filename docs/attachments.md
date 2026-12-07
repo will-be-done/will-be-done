@@ -26,7 +26,7 @@ the rules that keep the two halves consistent.
   sweep, as for topics. Backups keep these backgrounds and drop links to
   surfaces they do not know. The link also holds the surface's panel opacity,
   so replacing the image carries it over to the new link.
-  The timeline link may name `attachmentId: "daily"` instead of a file: the
+  The timeline link may name `attachmentId: "unsplash:daily"` instead of a file: the
   server's Unsplash photo of the day, which each device keeps its last copy of
   in its own IndexedDB. It needs no file row, so backups keep it as is, and
   other surfaces refuse it.

@@ -988,8 +988,9 @@ export const projectBackgroundParentId = (projectId: string) =>
   `project:${projectId}`;
 export const mindmapBackgroundParentId = (mindmapId: string) =>
   `mindmap:${mindmapId}`;
-// Stands for the server's photo of the day in a timeline background link.
-export const dailyBackgroundAttachmentId = "daily";
+// Stands for the server's photo of the day in a timeline background link. The
+// colon keeps it out of ATTACHMENT_ID, so no real file can share it.
+export const dailyBackgroundAttachmentId = "unsplash:daily";
 
 function* backgroundLinks(parentIds: readonly string[]) {
   if (parentIds.length === 0) return [];

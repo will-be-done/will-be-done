@@ -61,7 +61,10 @@ const refresh = async () => {
   const response = await fetch(sizedUrl(photo.imageUrl));
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const stored = { photo, blob: await response.blob() };
-  await request((store) => store.put(stored, KEY));
+  // Full storage keeps the old saved copy but still shows the new photo.
+  await request((store) => store.put(stored, KEY)).catch((error: unknown) => {
+    console.warn("Couldn't save the photo of the day", error);
+  });
   show(stored);
 };
 

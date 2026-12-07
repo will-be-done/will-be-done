@@ -133,6 +133,7 @@ export class ApiServer extends Context.Service<
               accountEmail: accountEmail?.service,
               analytics,
               calendars,
+              dailyBackgroundEnabled: Boolean(env.WBD_UNSPLASH_ACCESS_KEY),
             }),
             mainDB,
             rateLimit: {
