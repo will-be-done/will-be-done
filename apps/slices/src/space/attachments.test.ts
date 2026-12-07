@@ -36,6 +36,7 @@ import {
   type TaskTemplate,
 } from "./tables";
 import {
+  BackgroundOwnerNotFoundError,
   attachmentSiblings,
   attachmentUsages,
   attachToItem,
@@ -1170,9 +1171,9 @@ describe("attachments", () => {
     expect(read(db).links).toEqual([]);
 
     expect(() => set(projectBackgroundParentId("missing"), "f1")).toThrow(
-      "Background owner not found",
+      BackgroundOwnerNotFoundError,
     );
-    expect(() => set("calendar", "f1")).toThrow("Background owner not found");
+    expect(() => set("calendar", "f1")).toThrow(BackgroundOwnerNotFoundError);
   });
 
   test("a background keeps its panel opacity when its image is replaced", () => {

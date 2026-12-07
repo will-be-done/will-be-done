@@ -56,6 +56,8 @@ class InfiniteDays {
   private settleTimer: ReturnType<typeof setTimeout> | undefined;
   private hasReportedVisible = false;
   private observer: ResizeObserver;
+  // Scroller edges covered by floating panels; days there aren't visible.
+  private insets = { left: 0, right: 0 };
 
   constructor(
     private overscan: number,
@@ -71,6 +73,12 @@ class InfiniteDays {
 
   setCallbacks(callbacks: Callbacks) {
     this.callbacks = callbacks;
+  }
+
+  setInsets(left: number, right: number) {
+    if (left === this.insets.left && right === this.insets.right) return;
+    this.insets = { left, right };
+    this.update();
   }
 
   attach(scroller: HTMLElement, row: HTMLElement) {
@@ -223,17 +231,14 @@ class InfiniteDays {
     const scroller = this.scroller;
     const row = this.row;
     if (!scroller || !row || this.alignDay !== null) return;
-    // Days under the stash's tab, in the scroller's left padding, aren't
-    // visible.
-    const width =
-      scroller.clientWidth - parseFloat(getComputedStyle(scroller).paddingLeft);
+    const width = scroller.clientWidth - this.insets.left - this.insets.right;
     // With no width no day is visible, which would read as scrolled past them.
     if (width <= 0) return;
 
     // Days may have resized since the last layout check; re-anchoring before
     // compensating would lose that shift.
     this.keepAnchor();
-    const left = scroller.scrollLeft;
+    const left = scroller.scrollLeft + this.insets.left;
     const right = left + width;
     let first: HTMLElement | undefined;
     let last: HTMLElement | undefined;
@@ -354,10 +359,12 @@ export function useInfiniteDays({
   overscan,
   initialDay,
   onVisibleDaysChange,
+  insets,
 }: {
   overscan: number;
   initialDay: number;
   onVisibleDaysChange: (first: number, last: number) => void;
+  insets: { left: number; right: number };
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -388,6 +395,10 @@ export function useInfiniteDays({
   useLayoutEffect(() => {
     engine.committed(rendered);
   }, [engine, rendered]);
+
+  useLayoutEffect(() => {
+    engine.setInsets(insets.left, insets.right);
+  }, [engine, insets.left, insets.right]);
 
   const scrollToDay = useCallback(
     (day: number, smooth: boolean) => engine.scrollToDay(day, smooth),

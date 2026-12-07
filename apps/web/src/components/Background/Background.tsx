@@ -79,11 +79,18 @@ export const BackgroundPicker = ({
     }
     const [attachment] = await addAttachmentFiles(transfers, [file]);
     if (!attachment || thisChoice !== latestChoice.get(parentId)) return;
-    await dispatch(setBackground({ parentId, attachmentId: attachment.id }));
+    try {
+      await dispatch(setBackground({ parentId, attachmentId: attachment.id }));
+    } catch (error) {
+      toast("Couldn't set the background");
+      console.error("Couldn't set background", error);
+    }
   };
 
   const [pendingPresetId, setPendingPresetId] = useState<string>();
+  const currentPreset = current && presetByFileName(current.attachment.name);
   const pickPreset = async (preset: PresetBackground) => {
+    if (preset.id === currentPreset?.id) return;
     const thisChoice = nextChoice();
     setPendingPresetId(preset.id);
     try {
@@ -101,7 +108,6 @@ export const BackgroundPicker = ({
       setPendingPresetId(undefined);
     }
   };
-  const currentPreset = current && presetByFileName(current.attachment.name);
 
   return (
     <div className="flex flex-col gap-2">

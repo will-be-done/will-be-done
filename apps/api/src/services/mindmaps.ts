@@ -315,7 +315,7 @@ export async function createMindmap({
   backgroundAttachmentId?: string | null;
 }): Promise<PublicMindmap> {
   const db = await getSpaceDatabase(spaceId, userId);
-  const mindmap = await withBackgroundCheck(() =>
+  const mindmap = await withBackgroundCheck("Mindmap", () =>
     asyncDispatch(db, createApiMindmap({ title, backgroundAttachmentId })),
   );
   return toPublicMindmap(db, mindmap);
@@ -336,7 +336,7 @@ export async function updateMindmap({
 }): Promise<PublicMindmap> {
   const db = await getSpaceDatabase(spaceId, userId);
   await requireMindmap(db, mindmapId);
-  const mindmap = await withBackgroundCheck(() =>
+  const mindmap = await withBackgroundCheck("Mindmap", () =>
     asyncDispatch(
       db,
       updateApiMindmap({ id: mindmapId, title, backgroundAttachmentId }),

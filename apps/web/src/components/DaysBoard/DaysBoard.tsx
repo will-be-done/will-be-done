@@ -41,6 +41,7 @@ import { PreloadedTaskComp } from "@/components/Task/Task.tsx";
 import { ProjectedTaskCard } from "@/components/Task/ProjectedTaskCard.tsx";
 import { useUpcomingOccurrences } from "@/components/Task/useUpcomingOccurrences.ts";
 import { NavPanel } from "./NavPanel.tsx";
+import { useItemDetailsInset } from "@/components/ItemDetails/ItemDetailsStore.ts";
 import { useCurrentDMY, useHiddenDays } from "./hooks.tsx";
 import { DAY_WIDTH, useInfiniteDays } from "./useInfiniteDays.ts";
 import {
@@ -297,6 +298,8 @@ const DaysTimeline = ({
   const dispatch = useAsyncDispatch();
   const isStashOpen = useStashOpen((s) => s.isOpen);
   const stashWidth = useStashSize((s) => s.width);
+  const stashTabInset = isStashOpen ? 0 : 32;
+  const detailsInset = useItemDetailsInset();
 
   const urlDay = scrollDate
     ? differenceInCalendarDays(scrollDate, startDate)
@@ -331,6 +334,8 @@ const DaysTimeline = ({
     overscan: OVERSCAN_DAYS,
     initialDay: urlDay,
     onVisibleDaysChange: handleVisibleDaysChange,
+    // The closed stash's tab and the details panel cover the scroller's edges.
+    insets: { left: stashTabInset, right: detailsInset },
   });
   useHorizontalDragAutoScroll(scrollerRef);
   const areaRef = useRef<HTMLDivElement>(null);
@@ -410,10 +415,10 @@ const DaysTimeline = ({
               className="h-full overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               // Padding, so days scroll on under the closed stash's tab.
               style={{
-                paddingLeft: `${isStashOpen ? 0 : 32}px`,
+                paddingLeft: `${stashTabInset}px`,
                 // Keeps days scrolled into view, as on focus, clear of it.
-                scrollPaddingLeft: `${isStashOpen ? 0 : 32}px`,
-                scrollPaddingRight: "var(--details-inset)",
+                scrollPaddingLeft: `${stashTabInset}px`,
+                scrollPaddingRight: `${detailsInset}px`,
                 transition: "padding-left 200ms ease-out",
               }}
             >

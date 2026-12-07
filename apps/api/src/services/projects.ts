@@ -148,7 +148,7 @@ export async function createSpaceProject({
     placement.kind === "before" || placement.kind === "after"
       ? await selectAsync(db, { selector: allProjects, args: {} })
       : [];
-  const project = await withBackgroundCheck(() =>
+  const project = await withBackgroundCheck("Project", () =>
     asyncDispatch(
       db,
       createApiProject({
@@ -184,7 +184,7 @@ export async function updateSpaceProject({
   });
   if (!current) throw new ResourceNotFoundError("Project");
 
-  await withBackgroundCheck(() =>
+  await withBackgroundCheck("Project", () =>
     asyncDispatch(
       db,
       updateApiProject({

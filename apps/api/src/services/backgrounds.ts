@@ -1,7 +1,11 @@
 import { selectAsync } from "@will-be-done/hyperdb";
-import { backgroundAttachmentIds } from "@will-be-done/slices/space";
+import {
+  BackgroundOwnerNotFoundError,
+  InvalidBackgroundError,
+  backgroundAttachmentIds,
+} from "@will-be-done/slices/space";
 import { type getSpaceDatabase } from "./databaseAccess";
-import { BadRequestError } from "./errors";
+import { BadRequestError, ResourceNotFoundError } from "./errors";
 
 type SpaceDatabase = Awaited<ReturnType<typeof getSpaceDatabase>>;
 
@@ -18,16 +22,19 @@ export async function backgroundIdsOf(
   return (id: string) => byParentId[parentIdOf(id)] ?? null;
 }
 
-// The slices throw this for a background that isn't an image attachment.
-export async function withBackgroundCheck<T>(run: () => Promise<T>) {
+// Maps the slices' background errors for a write to `resource`.
+export async function withBackgroundCheck<T>(
+  resource: string,
+  run: () => Promise<T>,
+) {
   try {
     return await run();
   } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message === "Background must be an image attachment"
-    ) {
+    if (error instanceof InvalidBackgroundError) {
       throw new BadRequestError(error.message);
+    }
+    if (error instanceof BackgroundOwnerNotFoundError) {
+      throw new ResourceNotFoundError(resource);
     }
     throw error;
   }

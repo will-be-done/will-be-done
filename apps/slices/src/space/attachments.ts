@@ -1063,18 +1063,32 @@ function* backgroundOwnerExists(parentId: string) {
   );
 }
 
+export class BackgroundOwnerNotFoundError extends Error {
+  constructor() {
+    super("Background owner not found");
+    this.name = "BackgroundOwnerNotFoundError";
+  }
+}
+
+export class InvalidBackgroundError extends Error {
+  constructor() {
+    super("Background must be an image attachment");
+    this.name = "InvalidBackgroundError";
+  }
+}
+
 // Like listing a file under an item, this is not an undo step.
 export const setBackground = action({
   name: "setBackground",
   args: { parentId: v.string(), attachmentId: v.union(v.string(), v.null()) },
   handler: function* setBackground({ parentId, attachmentId }) {
     if (!(yield* backgroundOwnerExists(parentId))) {
-      throw new Error("Background owner not found");
+      throw new BackgroundOwnerNotFoundError();
     }
     if (attachmentId !== null) {
       const attachment = yield* attachmentById({ id: attachmentId });
       if (!attachment || !isImageAttachmentType(attachment.mimeType)) {
-        throw new Error("Background must be an image attachment");
+        throw new InvalidBackgroundError();
       }
     }
     const links = yield* backgroundLinks([parentId]);
