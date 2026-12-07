@@ -218,6 +218,10 @@ export const TimelineMinimap = ({
     track.addEventListener("click", onClick);
     resizeObserver.observe(track);
     resizeObserver.observe(scroller);
+    // A day opening or folding resizes the row without scrolling.
+    if (scroller.firstElementChild) {
+      resizeObserver.observe(scroller.firstElementChild);
+    }
     return () => {
       scroller.removeEventListener("scroll", onScroll);
       area.removeEventListener("pointermove", onPointerMove);
