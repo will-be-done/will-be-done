@@ -1,0 +1,437 @@
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
+import { addDays, differenceInCalendarDays, format } from "date-fns";
+import { getDMY, parseDMY } from "@will-be-done/slices/space";
+import { cn } from "@/lib/utils.ts";
+import { wheelPixels } from "@/lib/wheel.ts";
+import { useCurrentDMY } from "./hooks.tsx";
+import { DAY_WIDTH } from "./useInfiniteDays.ts";
+import { useDayTaskCounts, type DayTaskCounts } from "./useDayTaskCounts.ts";
+
+// A scrollbar over the days around today: a tick per day, as tall as the
+// tasks scheduled on it, and a thumb framing the days on screen. The timeline
+// itself has no ends: scrolled past the track, the thumb waits at its edge, and
+// holding the thumb past an edge keeps scrolling.
+
+const TICK_WIDTH = 2;
+const TICK_GAP = 3;
+// Track pixels per day: as many days fit as the width allows.
+const PITCH = TICK_WIDTH + TICK_GAP;
+const MAX_TICK_HEIGHT = 20;
+// Days with this many tasks or more reach the full height.
+const FULL_DAY_TASKS = 10;
+const MIN_THUMB_WIDTH = 8;
+// A drag further than this many days jumps instead of scrolling.
+const MAX_DRAG_SCROLL_DAYS = 14;
+const CARD_HALF_WIDTH = 96;
+// Holding past an edge scrolls this many pixels per frame for each pixel of
+// overshoot, within the bounds below.
+const HOLD_SPEED = 0.5;
+const MIN_HOLD_SPEED = 6;
+const MAX_HOLD_SPEED = 80;
+const SCROLL_TIMEOUT = 500;
+
+type Drag = {
+  pointerId: number;
+  grabX: number;
+  overshoot: number;
+  frame: number | null;
+};
+
+const noCounts: DayTaskCounts = { todo: 0, done: 0 };
+
+export const TimelineMinimap = ({
+  areaRef,
+  scrollerRef,
+  scrollBy,
+  scrollToDay,
+  startDate,
+  firstVisible,
+  lastVisible,
+  onJump,
+  coveredWidth,
+}: {
+  // Hovering anywhere in here shows the thumb.
+  areaRef: RefObject<HTMLElement | null>;
+  scrollerRef: RefObject<HTMLElement | null>;
+  scrollBy: (pixels: number) => void;
+  scrollToDay: (day: number) => void;
+  // Days are offsets from this date.
+  startDate: Date;
+  firstVisible: number;
+  lastVisible: number;
+  onJump: (day: number) => void;
+  // Scroller pixels hidden under floating panels.
+  coveredWidth: number;
+}) => {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const thumbRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [width, setWidth] = useState(0);
+  const [scrollerWidth, setScrollerWidth] = useState(0);
+  const [hoveredDay, setHoveredDay] = useState<number | null>(null);
+  const today = useCurrentDMY();
+
+  // Days on each side of today, which sits in the middle.
+  const sideDays = Math.max(0, Math.floor((width / PITCH - 1) / 2));
+  const trackDays = sideDays * 2 + 1;
+  const trackStart =
+    differenceInCalendarDays(parseDMY(today), startDate) - sideDays;
+  const railWidth = trackDays * PITCH;
+  // The rail is centered in the track.
+  const inset = (width - railWidth) / 2;
+  // From the screen's width rather than the days on it, which changes by a
+  // whole day as one scrolls partly in or out.
+  const visibleDays = Math.max(0, scrollerWidth - coveredWidth) / DAY_WIDTH;
+  const thumbWidth = Math.min(
+    railWidth,
+    Math.max(MIN_THUMB_WIDTH, visibleDays * PITCH),
+  );
+  const maxThumbLeft = railWidth - thumbWidth;
+
+  const dmys = useMemo(
+    () =>
+      Array.from({ length: sideDays * 2 + 1 }, (_, i) =>
+        getDMY(addDays(parseDMY(today), i - sideDays)),
+      ),
+    [today, sideDays],
+  );
+  const counts = useDayTaskCounts(dmys);
+
+  // The first visible day plus how far it is scrolled past, read from the
+  // layout so the thumb follows every frame rather than every day.
+  const position = useRef(() => firstVisible);
+  const placeThumb = useRef(() => {});
+  useLayoutEffect(() => {
+    position.current = () => {
+      const scroller = scrollerRef.current;
+      const day = scroller?.querySelector<HTMLElement>(
+        `[data-day="${firstVisible}"]`,
+      );
+      if (!scroller || !day || day.offsetWidth === 0) return firstVisible;
+      return (
+        firstVisible + (scroller.scrollLeft - day.offsetLeft) / day.offsetWidth
+      );
+    };
+    placeThumb.current = () => {
+      const thumb = thumbRef.current;
+      if (!thumb) return;
+      const left = (position.current() - trackStart) * PITCH;
+      thumb.style.transform = `translateX(${inset + Math.max(0, Math.min(maxThumbLeft, left))}px)`;
+    };
+    placeThumb.current();
+  });
+
+  useEffect(() => {
+    const area = areaRef.current;
+    const scroller = scrollerRef.current;
+    const track = trackRef.current;
+    if (!area || !scroller || !track) return;
+
+    let timeout: number | undefined;
+    const onScroll = () => {
+      placeThumb.current();
+      track.setAttribute("data-scrolling", "");
+      window.clearTimeout(timeout);
+      timeout = window.setTimeout(
+        () => track.removeAttribute("data-scrolling"),
+        SCROLL_TIMEOUT,
+      );
+    };
+    // A drag fires no pointer events, and a bar left taking the pointer would
+    // hide the days under it from drop targeting.
+    const setHovering = (hovering: boolean) => {
+      track.toggleAttribute("data-hovering", hovering);
+      if (!hovering) setHoveredDay(null);
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== "touch") setHovering(true);
+    };
+    const onPointerLeave = () => setHovering(false);
+    const onDragStart = () => setHovering(false);
+    // The bar lies over the days, which would otherwise not get the wheel.
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return;
+      event.preventDefault();
+      const [deltaX, deltaY] = wheelPixels(event, scroller);
+      scroller.scrollLeft += deltaX;
+      const below = document
+        .elementsFromPoint(event.clientX, event.clientY)
+        .find((element) => !track.contains(element));
+      const list = below?.closest<HTMLElement>(
+        '[data-slot="scroll-area-viewport"]',
+      );
+      if (list && scroller.contains(list)) list.scrollTop += deltaY;
+    };
+    const resizeObserver = new ResizeObserver(() => {
+      setWidth(track.clientWidth);
+      setScrollerWidth(scroller.clientWidth);
+    });
+
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    area.addEventListener("pointermove", onPointerMove);
+    area.addEventListener("pointerleave", onPointerLeave);
+    window.addEventListener("dragstart", onDragStart, true);
+    track.addEventListener("wheel", onWheel, { passive: false });
+    // Chrome moves a tap onto a nearby element that handles clicks, and
+    // React's listeners live on the root, so the track needs one of its own.
+    const onClick = () => {};
+    track.addEventListener("click", onClick);
+    resizeObserver.observe(track);
+    resizeObserver.observe(scroller);
+    return () => {
+      scroller.removeEventListener("scroll", onScroll);
+      area.removeEventListener("pointermove", onPointerMove);
+      area.removeEventListener("pointerleave", onPointerLeave);
+      window.removeEventListener("dragstart", onDragStart, true);
+      track.removeEventListener("wheel", onWheel);
+      track.removeEventListener("click", onClick);
+      resizeObserver.disconnect();
+      window.clearTimeout(timeout);
+    };
+  }, [areaRef, scrollerRef]);
+
+  // Pointer x from the rail's start.
+  const railX = (clientX: number) =>
+    clientX - trackRef.current!.getBoundingClientRect().left - inset;
+  const indexAt = (x: number) =>
+    Math.max(0, Math.min(trackDays - 1, Math.floor(x / PITCH)));
+
+  const hold = () => {
+    const drag = dragRef.current;
+    // Unmounted mid-hold: no pointer event will end it.
+    if (!drag || drag.overshoot === 0 || !trackRef.current) {
+      if (drag) drag.frame = null;
+      return;
+    }
+
+    const speed = Math.min(
+      MAX_HOLD_SPEED,
+      Math.max(MIN_HOLD_SPEED, Math.abs(drag.overshoot) * HOLD_SPEED),
+    );
+    scrollBy(Math.sign(drag.overshoot) * speed);
+    drag.frame = requestAnimationFrame(hold);
+  };
+
+  const endDrag = (e: React.PointerEvent) => {
+    const drag = dragRef.current;
+    if (drag?.frame != null) cancelAnimationFrame(drag.frame);
+    dragRef.current = null;
+    setIsDragging(false);
+    // A finger shows the day only while it presses.
+    if (e.pointerType === "touch") setHoveredDay(null);
+  };
+
+  const startDrag = (pointerId: number, grabX: number) => {
+    thumbRef.current?.setPointerCapture(pointerId);
+    dragRef.current = { pointerId, grabX, overshoot: 0, frame: null };
+    setIsDragging(true);
+  };
+
+  const handleThumbPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    startDrag(
+      e.pointerId,
+      e.clientX - e.currentTarget.getBoundingClientRect().left,
+    );
+  };
+
+  const handleThumbPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId || !width) return;
+
+    const left = railX(e.clientX) - drag.grabX;
+    const clamped = Math.max(0, Math.min(maxThumbLeft, left));
+    drag.overshoot = left - clamped;
+
+    // Past an edge the hold scrolls on, beyond the track; the thumb only
+    // brings the days back once it returns inside.
+    const now = position.current();
+    const isPastTrack =
+      now < trackStart || now > trackStart + trackDays - visibleDays;
+    if (drag.overshoot === 0 || !isPastTrack) {
+      const target = trackStart + clamped / PITCH;
+      const delta = target - now;
+      if (Math.abs(delta) > MAX_DRAG_SCROLL_DAYS) {
+        scrollToDay(Math.round(target));
+      } else {
+        scrollBy(delta * DAY_WIDTH);
+      }
+    }
+    if (drag.overshoot !== 0 && drag.frame === null) {
+      drag.frame = requestAnimationFrame(hold);
+    }
+  };
+
+  // Jumps to the day and takes hold of the thumb there, so the press can
+  // drag on.
+  const handleTrackPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !width) return;
+    e.preventDefault();
+    const x = railX(e.clientX);
+    const index = indexAt(x);
+    onJump(trackStart + index);
+    setHoveredDay(trackStart + index);
+    startDrag(e.pointerId, x - Math.min(maxThumbLeft, index * PITCH));
+  };
+
+  const ticks = useMemo(() => {
+    if (!width) return [];
+    return dmys.map((dmy, i) => {
+      const day = trackStart + i;
+      const { todo, done } = counts.get(dmy) ?? noCounts;
+      const total = todo + done;
+      const height =
+        total === 0
+          ? 2
+          : Math.max(
+              4,
+              Math.round(
+                (Math.min(total, FULL_DAY_TASKS) / FULL_DAY_TASKS) *
+                  MAX_TICK_HEIGHT,
+              ),
+            );
+      const isVisible = day >= firstVisible && day <= lastVisible;
+      const isToday = dmy === today;
+
+      return (
+        <div
+          key={dmy}
+          data-testid="timeline-minimap-tick"
+          data-date={dmy}
+          className={cn(
+            "absolute bottom-0.5 flex flex-col overflow-hidden rounded-full",
+            total === 0 &&
+              (isToday
+                ? "bg-accent"
+                : isVisible
+                  ? "bg-content/50"
+                  : "bg-content/30"),
+          )}
+          style={{
+            left: inset + i * PITCH + 1,
+            width: TICK_WIDTH,
+            height,
+          }}
+        >
+          {total > 0 && (
+            <>
+              <div
+                className={cn(
+                  "flex-1",
+                  isToday
+                    ? "bg-accent/50"
+                    : isVisible
+                      ? "bg-content/45"
+                      : "bg-content/30",
+                )}
+              />
+              <div
+                className={cn(
+                  isToday
+                    ? "bg-accent"
+                    : isVisible
+                      ? "bg-content"
+                      : "bg-content/70",
+                )}
+                style={{ height: Math.round((height * done) / total) }}
+              />
+            </>
+          )}
+        </div>
+      );
+    });
+  }, [
+    dmys,
+    counts,
+    width,
+    inset,
+    trackStart,
+    firstVisible,
+    lastVisible,
+    today,
+  ]);
+
+  const hovered =
+    hoveredDay === null || !width
+      ? null
+      : {
+          date: addDays(startDate, hoveredDay),
+          counts:
+            counts.get(getDMY(addDays(startDate, hoveredDay))) ?? noCounts,
+          x: Math.max(
+            CARD_HALF_WIDTH,
+            Math.min(
+              width - CARD_HALF_WIDTH,
+              inset + (hoveredDay - trackStart + 0.5) * PITCH,
+            ),
+          ),
+        };
+  const hoveredTotal = hovered ? hovered.counts.todo + hovered.counts.done : 0;
+
+  return (
+    // A pointer aid, like ScrollArea's bars; keys reach days through focus and
+    // the day buttons.
+    <div
+      ref={trackRef}
+      aria-hidden
+      data-testid="timeline-minimap"
+      data-dragging={isDragging || undefined}
+      onPointerDown={handleTrackPointerDown}
+      onPointerMove={(e) =>
+        setHoveredDay(trackStart + indexAt(railX(e.clientX)))
+      }
+      onPointerLeave={() => setHoveredDay(null)}
+      // Clear of the projects panel's divider handles below it. Touch has no
+      // hover to reveal it, so there it always takes the pointer.
+      className={cn(
+        "group/track pointer-events-none absolute inset-x-4 bottom-3.5 z-10 h-6 cursor-pointer touch-none select-none",
+        "data-hovering:pointer-events-auto data-dragging:pointer-events-auto pointer-coarse:pointer-events-auto",
+      )}
+    >
+      {ticks}
+
+      <div
+        ref={thumbRef}
+        data-testid="timeline-scrollbar-thumb"
+        onPointerDown={handleThumbPointerDown}
+        onPointerMove={handleThumbPointerMove}
+        onLostPointerCapture={endDrag}
+        className={cn(
+          "absolute inset-y-0 left-0 cursor-grab rounded-md opacity-0 ring-1 transition-opacity delay-300 duration-150",
+          "group-data-hovering/track:opacity-100 group-data-hovering/track:delay-0 group-data-scrolling/track:opacity-100 group-data-scrolling/track:delay-0 group-data-dragging/track:opacity-100 pointer-coarse:opacity-100",
+          isDragging
+            ? "cursor-grabbing bg-content/15 ring-content/30"
+            : "bg-content/10 ring-content/20 hover:bg-content/15 hover:ring-content/30",
+        )}
+        style={{ width: thumbWidth }}
+      />
+
+      {hovered && (
+        <div
+          data-testid="timeline-minimap-card"
+          className="pointer-events-none absolute bottom-full mb-2 w-max max-w-48 -translate-x-1/2 rounded-xl bg-popover px-3 py-2 text-content shadow-[0_16px_48px_rgba(0,0,0,0.6)] ring-1 ring-dialog-border"
+          style={{ left: hovered.x }}
+        >
+          <div className="text-[13px] font-medium">
+            {format(hovered.date, "EEE, d MMM yyyy")}
+          </div>
+          <div className="text-xs text-content-tinted">
+            {hoveredTotal === 0
+              ? "Nothing planned"
+              : `${hoveredTotal} planned · ${hovered.counts.done} done`}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
