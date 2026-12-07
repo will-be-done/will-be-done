@@ -33,6 +33,26 @@ const HOLD_SPEED = 0.5;
 const MIN_HOLD_SPEED = 6;
 const MAX_HOLD_SPEED = 80;
 const SCROLL_TIMEOUT = 500;
+// Peaks, still see-through, behind the ticks and eases out to nothing both
+// ways: down to the timeline's bottom edge, which clips anything past it, and
+// up into the days.
+const SHADE = `linear-gradient(to top, ${(
+  [
+    [0, 0],
+    [20, 10],
+    [50, 20],
+    [65, 32],
+    [55, 45],
+    [30, 62],
+    [10, 80],
+    [0, 100],
+  ] as const
+)
+  .map(
+    ([alpha, at]) =>
+      `color-mix(in oklab, var(--color-panel-tinted) ${alpha}%, transparent) ${at}%`,
+  )
+  .join(", ")})`;
 
 type Drag = {
   pointerId: number;
@@ -416,6 +436,12 @@ export const TimelineMinimap = ({
         "data-hovering:pointer-events-auto data-dragging:pointer-events-auto pointer-coarse:pointer-events-auto",
       )}
     >
+      {/* A background image can be as light as the ticks, so they rise out
+          of a shade like the other controls' panel fill. */}
+      <div
+        className="pointer-events-none absolute -inset-x-4 -bottom-3.5 -z-10 hidden h-20 in-data-backdrop:block"
+        style={{ background: SHADE }}
+      />
       {ticks}
 
       <div
