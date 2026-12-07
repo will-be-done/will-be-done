@@ -171,14 +171,10 @@ const ColumnView = memo(function ColumnView({
       args: { dailyListId },
     });
 
-  // const [isHiddenClicked, setIsHiddenClicked] = useState(false);
-
-  const isManuallyHidden = useHiddenDays(
+  const hiddenOverride = useHiddenDays(
     (state) => state.hiddenDays[dailyListId],
   );
   const setIsHidden = useHiddenDays((state) => state.setIsHidden);
-  const toggleIsHidden = useHiddenDays((state) => state.toggleIsHidden);
-  const isHidden = !!isManuallyHidden;
   // Still a column while its tasks load, so keys and moves don't pass it by.
   const isEmpty =
     !isPending &&
@@ -187,7 +183,8 @@ const ColumnView = memo(function ColumnView({
     doneItemsForDisplay.length == 0 &&
     occurrences.length == 0 &&
     externalEvents.length == 0;
-  const handleHideClick = () => toggleIsHidden(dailyListId);
+  const isHidden = hiddenOverride ?? (isEmpty && !isToday);
+  const handleHideClick = () => setIsHidden(dailyListId, !isHidden);
 
   const handleAddClick = () => {
     if (isHidden) {
@@ -428,7 +425,8 @@ const DaysTimeline = ({
                 style={rowStyle}
               >
                 {days.map((day) => {
-                  const date = getDMY(addDays(startDate, day));
+                  const dayDate = addDays(startDate, day);
+                  const date = getDMY(dayDate);
                   const dailyList = dailyListsByDate.get(date);
 
                   return (
@@ -441,8 +439,26 @@ const DaysTimeline = ({
                       data-focus-skip={
                         (isStashOpen && day < firstVisible) || undefined
                       }
-                      className="h-full w-min shrink-0"
+                      className={cn(
+                        "relative h-full w-min shrink-0",
+                        dayDate.getDay() === 1 && "pl-8",
+                      )}
                     >
+                      {dayDate.getDay() === 1 && (
+                        <div className="absolute top-3 left-0 flex w-8 justify-center">
+                          <span
+                            className="text-xs font-semibold uppercase tracking-wider text-content-tinted/50 whitespace-nowrap"
+                            style={{
+                              writingMode: "vertical-rl",
+                              transform: "rotate(180deg)",
+                            }}
+                          >
+                            {/* A week belongs to the month of its Monday. */}
+                            Week {Math.ceil(dayDate.getDate() / 7)} ·{" "}
+                            {format(dayDate, "MMM")}
+                          </span>
+                        </div>
+                      )}
                       {dailyList ? (
                         <ColumnView
                           dailyListId={dailyList.id}
