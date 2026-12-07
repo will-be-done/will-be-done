@@ -168,7 +168,7 @@ export const MindmapPage = ({
         {/* The name moves to its own line rather than shrinking, so a phone
             shows it whole. It floats, its controls on panels, and the map
             runs on beneath it. */}
-        <header className="flex min-h-14 shrink-0 flex-wrap items-start gap-x-2 pr-4 pb-2 pointer-events-none absolute inset-x-0 top-0 z-10">
+        <header className="flex min-h-14 shrink-0 flex-wrap items-start gap-x-2 pr-4 pb-2 pointer-events-none absolute left-0 right-(--details-inset) top-0 z-10">
           <div className="pointer-events-auto [app-region:no-drag]">
             <NavBar spaceId={spaceId} />
           </div>
@@ -284,7 +284,7 @@ export const MindmapPage = ({
       </ProjectsSplit>
 
       {/* Phones open details full screen instead. */}
-      <div className="hidden h-full sm:block">
+      <div className="absolute inset-y-0 right-0 hidden sm:block">
         <ItemDetails />
       </div>
     </div>

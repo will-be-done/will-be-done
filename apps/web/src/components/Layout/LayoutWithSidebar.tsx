@@ -43,7 +43,7 @@ const PhoneSidebarTrigger = () => {
     <SidebarTrigger
       className={cn(
         triggerClass,
-        "absolute left-2 top-2 z-30 backdrop-blur-md safari:backdrop-blur-none desktop-macos:hidden [app-region:no-drag]",
+        "absolute left-2 top-2 z-30 after:absolute after:-inset-1.5 backdrop-blur-md safari:backdrop-blur-none desktop-macos:hidden [app-region:no-drag]",
       )}
     />
   );

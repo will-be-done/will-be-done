@@ -394,7 +394,7 @@ export const DateView = ({ selectedDate }: { selectedDate: Date }) => {
       <Stash belowViewTabs />
       <div
         className={cn(
-          "absolute right-2 top-2 z-10 flex items-center [app-region:no-drag]",
+          "absolute right-[calc(0.5rem+var(--details-inset,0px))] top-2 z-10 flex items-center [app-region:no-drag]",
           pillClass,
         )}
       >
@@ -409,6 +409,7 @@ export const DateView = ({ selectedDate }: { selectedDate: Date }) => {
         rootClassName="h-full min-w-0"
         style={{
           paddingLeft: stashOffset ? `${stashOffset}px` : undefined,
+          paddingRight: "var(--details-inset, 0px)",
           transition: "padding-left 200ms ease-out",
         }}
       >

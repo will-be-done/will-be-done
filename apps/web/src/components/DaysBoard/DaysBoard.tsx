@@ -413,6 +413,7 @@ const DaysTimeline = ({
                 paddingLeft: `${isStashOpen ? 0 : 32}px`,
                 // Keeps days scrolled into view, as on focus, clear of it.
                 scrollPaddingLeft: `${isStashOpen ? 0 : 32}px`,
+                scrollPaddingRight: "var(--details-inset)",
                 transition: "padding-left 200ms ease-out",
               }}
             >
@@ -622,7 +623,7 @@ export const Board = ({
       </ProjectsSplit>
 
       {/* Phones open details full screen instead. */}
-      <div className="hidden h-full sm:block">
+      <div className="absolute inset-y-0 right-0 hidden sm:block">
         <ItemDetails />
       </div>
     </div>

@@ -194,9 +194,9 @@ export const CalendarPage = ({
   useCalendarKeys({ view, days, eventsByDate, externalByDate, onCreate });
 
   return (
-    <div className="flex h-full w-full">
+    <div className="relative flex h-full w-full">
       <ProjectsSplit
-        topClassName="flex min-h-0 flex-col"
+        topClassName="flex min-h-0 flex-col pr-(--details-inset)"
         projectLink={ProjectLink}
         selectedProjectId={projectId === "inbox" ? inboxId : projectId}
         timelineDays={visibleDays}
@@ -329,7 +329,7 @@ export const CalendarPage = ({
       </ProjectsSplit>
 
       {/* Phones open details full screen instead. */}
-      <div className="hidden h-full sm:block">
+      <div className="absolute inset-y-0 right-0 hidden sm:block">
         <ItemDetails />
       </div>
       <DragGhost />

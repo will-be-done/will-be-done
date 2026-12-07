@@ -512,6 +512,7 @@ export const ProjectView = ({
   projectLink,
   selectedProjectId,
   timelineDays,
+  rightInset = 0,
 }: {
   marginTop?: boolean;
   projectLink: React.ComponentType<
@@ -523,6 +524,7 @@ export const ProjectView = ({
   >;
   selectedProjectId: string;
   timelineDays?: DayRange;
+  rightInset?: number;
 }) => {
   const projectsListRef = useRef<HTMLDivElement>(null);
   // const [selectedProjectId, setSelectedProjectId] = useState(inboxId);
@@ -582,7 +584,8 @@ export const ProjectView = ({
       const rootRight =
         projectsListRef.current?.getBoundingClientRect().right ??
         window.innerWidth;
-      setProjectsListWidth(rootRight - clientX);
+      // The handle sits on the list's edge, inset-2 into this container.
+      setProjectsListWidth(rootRight - clientX + 8);
     },
     [setProjectsListWidth],
   );
@@ -610,7 +613,7 @@ export const ProjectView = ({
           <ProjectItemsList
             project={project}
             timelineDays={timelineDays}
-            paddingRight={projectsListInset}
+            paddingRight={projectsListInset + rightInset}
           />
         </ScrollArea>
       </div>
@@ -618,7 +621,7 @@ export const ProjectView = ({
         ref={projectsListRef}
         className={cn(
           // Floats over the columns, which scroll on beneath it.
-          "absolute inset-y-0 right-0",
+          "absolute inset-y-0",
           !isResizingProjectsList &&
             "transition-[width] duration-200 ease-linear",
         )}
@@ -631,7 +634,8 @@ export const ProjectView = ({
         // The tasks beside it keep some room on narrow screens.
         style={{
           width: `${projectsListInset}px`,
-          maxWidth: "calc(100% - 3rem)",
+          maxWidth: `calc(100% - 3rem - ${rightInset}px)`,
+          right: `${rightInset}px`,
         }}
       >
         {!isProjectsListCollapsed && (
@@ -640,11 +644,11 @@ export const ProjectView = ({
             onResizePosition={handleProjectsListResize}
             onResizeStart={() => setIsResizingProjectsList(true)}
             onResizeEnd={() => setIsResizingProjectsList(false)}
-            className="left-0 top-0 "
+            className="left-2 inset-y-2 after:inset-y-3 after:bg-transparent"
           />
         )}
         {/* Clips the list while its width animates. */}
-        <div className="absolute inset-2 overflow-hidden rounded-xl bg-panel-tinted ring-1 ring-ring">
+        <div className="absolute inset-2 overflow-hidden rounded-xl bg-panel-tinted-opaque ring-1 ring-ring">
           {isProjectsListCollapsed ? (
             <button
               type="button"

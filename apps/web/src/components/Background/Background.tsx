@@ -72,8 +72,7 @@ export const BackgroundPicker = ({
     return choice;
   };
 
-  const upload = async (file: File) => {
-    const thisChoice = nextChoice();
+  const upload = async (file: File, thisChoice: number) => {
     if (!isImageAttachment(file.type)) {
       toast(`${file.name} isn't an image type a background can use`);
       return;
@@ -85,6 +84,7 @@ export const BackgroundPicker = ({
 
   const [pendingPresetId, setPendingPresetId] = useState<string>();
   const pickPreset = async (preset: PresetBackground) => {
+    const thisChoice = nextChoice();
     setPendingPresetId(preset.id);
     try {
       const response = await fetch(presetUrl(preset));
@@ -92,6 +92,7 @@ export const BackgroundPicker = ({
       const blob = await response.blob();
       await upload(
         new File([blob], presetFileName(preset), { type: "image/webp" }),
+        thisChoice,
       );
     } catch (error) {
       toast("Couldn't load that photo");
@@ -181,12 +182,17 @@ export const BackgroundPicker = ({
             }}
             onValueCommit={([percent]) => {
               if (percent === undefined) return;
+              const panelOpacity = percent / 100;
               void dispatch(
-                setBackgroundPanelOpacity({
-                  parentId,
-                  panelOpacity: percent / 100,
-                }),
-              ).finally(() => setPanelOpacityDraft(parentId));
+                setBackgroundPanelOpacity({ parentId, panelOpacity }),
+              ).finally(() => {
+                // A later drag owns the draft once it has moved it.
+                if (
+                  usePanelOpacityDrafts.getState()[parentId] === panelOpacity
+                ) {
+                  setPanelOpacityDraft(parentId);
+                }
+              });
             }}
           />
         </div>
@@ -255,7 +261,7 @@ export const BackgroundPicker = ({
         onChange={(e) => {
           const file = e.currentTarget.files?.[0];
           e.currentTarget.value = "";
-          if (file) void upload(file);
+          if (file) void upload(file, nextChoice());
         }}
       />
     </div>

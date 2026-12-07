@@ -252,10 +252,9 @@ export const TasksColumn = ({
           })}
           ref={scrollableRef}
           tabIndex={-1}
+          className="[mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]"
         >
-          <div className={cn("flex flex-col gap-4 w-full px-1")}>
-            {children}
-          </div>
+          <div className="flex w-full flex-col gap-4 px-1 pb-5">{children}</div>
         </ScrollArea>
       </div>
       {onAddClick && (

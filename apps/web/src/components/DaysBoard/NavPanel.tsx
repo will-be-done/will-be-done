@@ -40,7 +40,7 @@ export const NavPanel = ({
   // column grows and pushes it right. Below sm the date and sync take a second
   // row (the board's top padding matches).
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 z-40 grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-start gap-x-2 max-sm:grid-cols-[1fr_auto_1fr]">
+    <div className="pointer-events-none absolute left-0 right-(--details-inset) top-0 z-40 grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-start gap-x-2 max-sm:grid-cols-[1fr_auto_1fr]">
       <div className="pointer-events-auto justify-self-start max-sm:col-span-3 [app-region:no-drag]">
         <NavBar spaceId={spaceId} />
       </div>

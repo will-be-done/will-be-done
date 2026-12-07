@@ -89,7 +89,10 @@ export const TrashView = () => {
   };
 
   return (
-    <ScrollArea rootClassName="h-full" id="main-scrollable-area">
+    <ScrollArea
+      rootClassName="h-full sm:pr-(--details-inset)"
+      id="main-scrollable-area"
+    >
       <div className="mx-auto max-w-lg px-4 pt-11 pb-8 sm:pt-[calc(1.25rem+var(--tabs-inset,0px))]">
         <div className="mb-6 flex items-end gap-3">
           <div className="flex-1">

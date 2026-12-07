@@ -284,7 +284,7 @@ export function MindmapCanvas({
       />
 
       {tree.branches.length === 0 && (
-        <p className="pointer-events-none absolute inset-x-0 bottom-6 text-center text-[12px] text-content-tinted/60">
+        <p className="pointer-events-none absolute left-0 right-(--details-inset) bottom-6 px-4 text-center text-[12px] text-content-tinted/60">
           Select the central topic and press Tab to add a topic, drag tasks and
           notes here from the projects below, or double-click anywhere for a
           floating topic.
