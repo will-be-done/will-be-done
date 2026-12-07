@@ -434,16 +434,17 @@ export const TimelineMinimap = ({
       }
       onPointerLeave={() => setHoveredDay(null)}
       // Clear of the projects panel's divider handles below it. Touch has no
-      // hover to reveal it, so there it always takes the pointer.
+      // hover to reveal it, so there it always takes the pointer, and sits
+      // higher, as Chrome moves a touch near the divider's taller handle here.
       className={cn(
-        "group/track pointer-events-none absolute inset-x-4 bottom-3.5 z-10 h-6 cursor-pointer touch-none select-none",
+        "group/track pointer-events-none absolute inset-x-4 bottom-3.5 pointer-coarse:bottom-5 z-10 h-6 cursor-pointer touch-none select-none",
         "data-hovering:pointer-events-auto data-dragging:pointer-events-auto pointer-coarse:pointer-events-auto",
       )}
     >
       {/* A background image can be as light as the ticks, so they rise out
           of a shade like the other controls' panel fill. */}
       <div
-        className="pointer-events-none absolute -inset-x-4 -bottom-3.5 -z-10 hidden h-20 in-data-backdrop:block"
+        className="pointer-events-none absolute -inset-x-4 -bottom-3.5 pointer-coarse:-bottom-5 -z-10 hidden h-20 in-data-backdrop:block"
         style={{ background: SHADE }}
       />
       {ticks}
