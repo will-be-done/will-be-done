@@ -66,6 +66,27 @@ sync, auth, and the v1 HTTP API. Sync rules live in `docs/sync.md`.
    place. Schema and storage changes need a migration path for existing local data and existing
    synced clients; never assume a fresh database.
 
+# Spec before code
+
+The first message of a thread that asks to build or change something starts in plan mode: read
+the code, ask, and propose. Edit nothing until the user approves the plan. Skip this only for
+review follow-ups, process work (commit, rebase, release), or when the user says to just do it.
+In Claude Code, call `EnterPlanMode`; other agents follow the same rule without the tool.
+
+Write a proposal and stop for sign-off before coding when a change adds or alters a table,
+field, sync behavior, permission, storage migration, or v1 API, or when the request leaves a
+product decision open. UI polish, bug fixes, and review follow-ups only need the plan above.
+
+- Put it in `docs/proposals/<branch-slug>.md`, at most one screen: the problem, the scope and what
+  is out of scope, decisions with a one-line reason each, open questions, and which surfaces from
+  "Hit every surface" apply.
+- Ask the open questions and wait, using the `grilling` skill: one numbered round at a time, each
+  with your recommended answer. Do not answer them yourself and build.
+- The file is the source of truth for the branch. When a decision changes in chat, edit the file
+  in the same turn. After a context compaction or in a new thread, reread it before continuing.
+- Before the PR merges, move decisions a maintainer still needs into the relevant `docs/` file
+  (see Documentation) and delete the proposal.
+
 # Hit every surface
 
 The most common defect is a change that works on the path you tested and is missing everywhere
