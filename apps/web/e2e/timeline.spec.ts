@@ -8,7 +8,7 @@ import {
 } from "date-fns";
 import { expect, test, type Locator, type Page } from "playwright/test";
 
-import { DAY_WIDTH } from "../src/components/DaysBoard/useInfiniteDays.ts";
+import { COLUMN_WIDTH } from "../src/components/TasksGrid/columnWidth.ts";
 import {
   createProject,
   createProjectTask,
@@ -34,13 +34,10 @@ test("opens on this week's Monday and fills the screen with days", async ({
   await expect(dayColumn(page, addDays(monday, 2))).toBeInViewport({
     ratio: 1,
   });
-  await expect(dayColumn(page, addDays(monday, 3))).toBeInViewport();
-  await expect(dayColumn(page, addDays(monday, 4))).not.toBeInViewport();
+  await expect.poll(() => daysPastRightEdge(page)).toBeGreaterThan(0);
 
   await page.setViewportSize({ width: 2200, height: 720 });
-  await expect(dayColumn(page, addDays(monday, 4))).toBeInViewport({
-    ratio: 1,
-  });
+  await expect.poll(() => daysPastRightEdge(page)).toBeGreaterThan(0);
   await expectFirstDay(page, monday);
 
   // Any date opens with that day first.
@@ -56,11 +53,11 @@ test("scrolls without end both ways and renders only the days near the screen", 
 
   await scrollByDays(page, 60);
   await expectFirstDay(page, addDays(monday, 60));
-  await expect.poll(() => renderedDayCount(page)).toBeLessThan(30);
+  await expect.poll(() => renderedDayCount(page)).toBeLessThan(60);
 
   await scrollByDays(page, -120);
   await expectFirstDay(page, addDays(monday, -60));
-  await expect.poll(() => renderedDayCount(page)).toBeLessThan(30);
+  await expect.poll(() => renderedDayCount(page)).toBeLessThan(60);
 });
 
 test("steps day by day, including quick clicks and a partly scrolled day", async ({
@@ -81,12 +78,13 @@ test("steps day by day, including quick clicks and a partly scrolled day", async
   await expectFirstDay(page, monday);
 
   // A cut first day is revealed before stepping back past it.
-  await scrollByPixels(page, DAY_WIDTH * 1.5);
+  const tuesdayWidth = await dayWidth(page, addDays(monday, 1));
+  await scrollByPixels(page, (await dayWidth(page, monday)) + tuesdayWidth / 2);
   await expect(navDate(page)).toHaveText(label(addDays(monday, 1)));
   await previous.click();
   await expectFirstDay(page, addDays(monday, 1));
 
-  await scrollByPixels(page, DAY_WIDTH / 2);
+  await scrollByPixels(page, tuesdayWidth / 2);
   await next.click();
   await expectFirstDay(page, addDays(monday, 2));
 });
@@ -139,12 +137,13 @@ test("outlines project tasks only while their day is on the screen", async ({
   const todayTask = uniqueE2EName("E2E task on Monday");
   const laterTask = uniqueE2EName("E2E task in ten days");
   await openTimeline(page, { projectTitle });
-  const later = addDays(monday, 10);
+  // Far enough to be off screen even with the days between folded.
+  const later = addDays(monday, 30);
 
   await addTaskByEmptyDay(page, monday, todayTask);
   await expect(projectTaskItem(page, todayTask)).toHaveClass(/outline-dashed/);
 
-  await scrollByDays(page, 10);
+  await scrollByDays(page, 30);
   await expectFirstDay(page, later);
   await addTaskByEmptyDay(page, later, laterTask);
   await expect(projectTaskItem(page, laterTask)).toHaveClass(/outline-dashed/);
@@ -158,7 +157,7 @@ test("outlines project tasks only while their day is on the screen", async ({
   await expectFirstDay(page, later);
   await page.getByRole("link", { name: /^Inbox(?:\s+\d+)?$/ }).click();
 
-  // Ten days on is still rendered past the screen edge, but not outlined.
+  // A day past the screen edge is not outlined.
   await page.getByRole("button", { name: "Today", exact: true }).click();
   await expectFirstDay(page, monday);
   await expect(projectTaskItem(page, todayTask)).toHaveClass(/outline-dashed/);
@@ -236,14 +235,6 @@ test("scrolls with a minimap of the months around today", async ({ page }) => {
     ),
   ).toBe(0);
 
-  // Its width holds as days scroll partly in or out.
-  await scrollByPixels(page, DAY_WIDTH / 2);
-  expect(
-    Math.abs((await thumb.boundingBox())!.width - rest.width),
-  ).toBeLessThan(0.5);
-  await scrollByPixels(page, -DAY_WIDTH / 2);
-  await expectFirstDay(page, monday);
-
   // Dragging the thumb onto a day scrolls there, and it stays.
   const grab = { x: rest.x + rest.width / 2, y: rest.y + rest.height / 2 };
   await page.mouse.move(grab.x, grab.y);
@@ -287,7 +278,7 @@ test("scrolls with a minimap of the months around today", async ({ page }) => {
 
   // The wheel over the bar still reaches the days under it.
   await page.mouse.move(grab.x, grab.y);
-  await page.mouse.wheel(DAY_WIDTH, 0);
+  await page.mouse.wheel(await dayWidth(page, target), 0);
   await expectFirstDay(page, addDays(target, 1));
 
   // Held past the track's edge, the thumb keeps scrolling beyond it and
@@ -376,13 +367,14 @@ test("keeps the first day in place when days around it change width", async ({
     dayColumn(page, date).getByRole("button", {
       name: new RegExp(`^${format(date, "dd MMM")}`),
     });
+  // A task keeps Monday open whatever today is.
+  await addTaskByEmptyDay(page, monday, uniqueE2EName("E2E Monday task"));
+  const open = await dayWidth(page, monday);
 
   await header(monday).click();
-  await expect
-    .poll(async () => (await dayColumn(page, monday).boundingBox())!.width)
-    .toBeLessThan(DAY_WIDTH / 2);
+  await expect.poll(() => dayWidth(page, monday)).toBeLessThan(open / 2);
 
-  const folded = (await dayColumn(page, monday).boundingBox())!.width;
+  const folded = await dayWidth(page, monday);
   await expect.poll(() => dayLeft(page, addDays(monday, 1))).toBe(folded);
 
   // Coming back from far right renders the folded day narrower than guessed.
@@ -393,13 +385,14 @@ test("keeps the first day in place when days around it change width", async ({
   await expect.poll(() => dayLeft(page, addDays(monday, 1))).toBe(folded);
 
   // Scrolling back over the folded day from its right.
-  await scrollByPixels(page, folded + DAY_WIDTH);
+  const tuesday = await dayWidth(page, addDays(monday, 1));
+  await scrollByPixels(page, folded + tuesday);
   await expectFirstDay(page, addDays(monday, 2));
-  await scrollByPixels(page, -DAY_WIDTH - folded);
+  await scrollByPixels(page, -tuesday - folded);
   await expectFirstDay(page, monday);
 
   await header(monday).click();
-  await expect.poll(() => dayLeft(page, addDays(monday, 1))).toBe(DAY_WIDTH);
+  await expect.poll(() => dayLeft(page, addDays(monday, 1))).toBe(open);
   await expectFirstDay(page, monday);
 });
 
@@ -530,10 +523,11 @@ test.describe("across calendar edges", () => {
     await openTimelineAt(page, friday);
     await expectFirstDay(page, friday);
     for (let i = 1; i < 6; i++) {
+      const previous = addDays(friday, i - 1);
       await expect(dayColumn(page, addDays(friday, i))).toHaveCount(1);
-      await expect
-        .poll(() => dayLeft(page, addDays(friday, i)))
-        .toBe(i * DAY_WIDTH);
+      const end =
+        (await dayLeft(page, previous))! + (await dayWidth(page, previous));
+      await expect.poll(() => dayLeft(page, addDays(friday, i))).toBe(end);
     }
 
     const lastWeek = new Date(2026, 11, 30);
@@ -611,6 +605,27 @@ function dayColumn(page: Page, date: Date): Locator {
     });
 }
 
+// A day's slot in the row: its column, after the gap that opens a week.
+function daySlot(page: Page, date: Date) {
+  return dayColumn(page, date).locator("xpath=..");
+}
+
+async function dayWidth(page: Page, date: Date) {
+  const box = await daySlot(page, date).boundingBox();
+  return box!.width;
+}
+
+// How far the rendered days reach past the screen's right edge.
+function daysPastRightEdge(page: Page) {
+  return timeline(page).evaluate((el) => {
+    const days = el.querySelectorAll("[data-day]");
+    const last = days[days.length - 1];
+    return (
+      last.getBoundingClientRect().right - el.getBoundingClientRect().right
+    );
+  });
+}
+
 async function renderedDayCount(page: Page) {
   return timeline(page).locator("[data-day]").count();
 }
@@ -623,8 +638,9 @@ function timelineInset(page: Page) {
 }
 
 async function dayLeft(page: Page, date: Date) {
+  if ((await daySlot(page, date).count()) === 0) return null;
   const [column, scroller, inset] = await Promise.all([
-    dayColumn(page, date).boundingBox(),
+    daySlot(page, date).boundingBox(),
     timeline(page).boundingBox(),
     timelineInset(page),
   ]);
@@ -638,14 +654,13 @@ async function expectFirstDay(page: Page, date: Date) {
 
 // Days from this week's Monday to the first day on screen.
 async function firstDayOffset(page: Page) {
-  const shown = parse(await navDate(page).innerText(), "dd MMM yyyy", monday);
-  return Math.round((shown.getTime() - monday.getTime()) / 86_400_000);
+  return differenceInCalendarDays(await shownDay(page), monday);
 }
 
 async function scrollByPixels(page: Page, pixels: number) {
   const box = (await timeline(page).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  const step = Math.sign(pixels) * DAY_WIDTH * 2;
+  const step = Math.sign(pixels) * COLUMN_WIDTH * 2;
   for (let left = pixels; left !== 0; ) {
     const delta = Math.abs(left) > Math.abs(step) ? step : left;
     const shown = await navDate(page).innerText();
@@ -656,8 +671,29 @@ async function scrollByPixels(page: Page, pixels: number) {
   }
 }
 
+// Days differ in width, so this scrolls until the day lands first.
 async function scrollByDays(page: Page, days: number) {
-  await scrollByPixels(page, days * DAY_WIDTH);
+  const target = addDays(await shownDay(page), days);
+  for (;;) {
+    const left = await dayLeft(page, target);
+    if (left === 0) return;
+    if (left !== null) {
+      // Again if the days moved meanwhile, as when a panel slides open.
+      await scrollByPixels(page, left);
+      await expect.poll(() => dayLeft(page, target)).not.toBe(left);
+      continue;
+    }
+    const ahead = differenceInCalendarDays(target, await shownDay(page));
+    if (Math.abs(ahead) <= 3) {
+      await expect.poll(() => dayLeft(page, target)).not.toBeNull();
+    } else {
+      await scrollByPixels(page, Math.sign(ahead) * COLUMN_WIDTH * 2);
+    }
+  }
+}
+
+async function shownDay(page: Page) {
+  return parse(await navDate(page).innerText(), "dd MMM yyyy", monday);
 }
 
 async function pickDate(page: Page, shown: Date, date: Date) {
@@ -674,9 +710,10 @@ async function pickDate(page: Page, shown: Date, date: Date) {
   await expect(calendar).toBeHidden();
 }
 
+// Empty days other than today start folded, so this uses the add button.
 async function addTaskByEmptyDay(page: Page, date: Date, title: string) {
   await dayColumn(page, date)
-    .getByRole("button", { name: /Nothing planned/ })
+    .getByRole("button", { name: "Add task", exact: true })
     .click();
   await page.getByLabel("Edit task title").fill(title);
   await page.keyboard.press("Enter");

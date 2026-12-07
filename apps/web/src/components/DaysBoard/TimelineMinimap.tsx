@@ -11,7 +11,6 @@ import { getDMY, parseDMY } from "@will-be-done/slices/space";
 import { cn } from "@/lib/utils.ts";
 import { wheelPixels } from "@/lib/wheel.ts";
 import { useCurrentDMY } from "./hooks.tsx";
-import { DAY_WIDTH } from "./useInfiniteDays.ts";
 import { useDayTaskCounts, type DayTaskCounts } from "./useDayTaskCounts.ts";
 
 // A scrollbar over the days around today: a tick per day, as tall as the
@@ -27,8 +26,6 @@ const MAX_TICK_HEIGHT = 20;
 // Days with this many tasks or more reach the full height.
 const FULL_DAY_TASKS = 10;
 const MIN_THUMB_WIDTH = 8;
-// A drag further than this many days jumps instead of scrolling.
-const MAX_DRAG_SCROLL_DAYS = 14;
 const CARD_HALF_WIDTH = 96;
 // Holding past an edge scrolls this many pixels per frame for each pixel of
 // overshoot, within the bounds below.
@@ -75,7 +72,6 @@ export const TimelineMinimap = ({
   const dragRef = useRef<Drag | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [width, setWidth] = useState(0);
-  const [scrollerWidth, setScrollerWidth] = useState(0);
   const [hoveredDay, setHoveredDay] = useState<number | null>(null);
   const today = useCurrentDMY();
 
@@ -87,14 +83,9 @@ export const TimelineMinimap = ({
   const railWidth = trackDays * PITCH;
   // The rail is centered in the track.
   const inset = (width - railWidth) / 2;
-  // From the screen's width rather than the days on it, which changes by a
-  // whole day as one scrolls partly in or out.
-  const visibleDays = Math.max(0, scrollerWidth - coveredWidth) / DAY_WIDTH;
-  const thumbWidth = Math.min(
-    railWidth,
-    Math.max(MIN_THUMB_WIDTH, visibleDays * PITCH),
-  );
-  const maxThumbLeft = railWidth - thumbWidth;
+  // Set with the thumb's place, from the days on screen.
+  const thumbWidth = useRef(MIN_THUMB_WIDTH);
+  const maxThumbLeft = () => Math.max(0, railWidth - thumbWidth.current);
 
   const dmys = useMemo(
     () =>
@@ -105,26 +96,47 @@ export const TimelineMinimap = ({
   );
   const counts = useDayTaskCounts(dmys);
 
-  // The first visible day plus how far it is scrolled past, read from the
-  // layout so the thumb follows every frame rather than every day.
-  const position = useRef(() => firstVisible);
+  // The screen's edges in fractional days, read from the layout: days differ
+  // in width (folded, hidden, opening a week), and the thumb follows every
+  // frame rather than every day.
+  const view = useRef(() => ({ start: firstVisible, end: lastVisible + 1 }));
   const placeThumb = useRef(() => {});
   useLayoutEffect(() => {
-    position.current = () => {
+    const dayAtPixel = (row: Element, x: number) => {
+      for (const child of row.children) {
+        if (!(child instanceof HTMLElement) || !child.dataset.day) continue;
+        const end = child.offsetLeft + child.offsetWidth;
+        if (x >= end) continue;
+        const day = Number(child.dataset.day);
+        return x <= child.offsetLeft
+          ? day
+          : day + (x - child.offsetLeft) / child.offsetWidth;
+      }
+      return null;
+    };
+    view.current = () => {
       const scroller = scrollerRef.current;
-      const day = scroller?.querySelector<HTMLElement>(
-        `[data-day="${firstVisible}"]`,
-      );
-      if (!scroller || !day || day.offsetWidth === 0) return firstVisible;
-      return (
-        firstVisible + (scroller.scrollLeft - day.offsetLeft) / day.offsetWidth
-      );
+      const row = scroller?.firstElementChild;
+      // Day offsets are from the row, which starts after the left inset's
+      // padding, so scrollLeft is already where the uncovered days begin.
+      const left = scroller?.scrollLeft ?? 0;
+      const right = left + (scroller?.clientWidth ?? 0) - coveredWidth;
+      return {
+        start: (row && dayAtPixel(row, left)) ?? firstVisible,
+        end: (row && dayAtPixel(row, right)) ?? lastVisible + 1,
+      };
     };
     placeThumb.current = () => {
       const thumb = thumbRef.current;
       if (!thumb) return;
-      const left = (position.current() - trackStart) * PITCH;
-      thumb.style.transform = `translateX(${inset + Math.max(0, Math.min(maxThumbLeft, left))}px)`;
+      const { start, end } = view.current();
+      thumbWidth.current = Math.min(
+        railWidth,
+        Math.max(MIN_THUMB_WIDTH, (end - start) * PITCH),
+      );
+      const left = (start - trackStart) * PITCH;
+      thumb.style.width = `${thumbWidth.current}px`;
+      thumb.style.transform = `translateX(${inset + Math.max(0, Math.min(maxThumbLeft(), left))}px)`;
     };
     placeThumb.current();
   });
@@ -172,7 +184,7 @@ export const TimelineMinimap = ({
     };
     const resizeObserver = new ResizeObserver(() => {
       setWidth(track.clientWidth);
-      setScrollerWidth(scroller.clientWidth);
+      placeThumb.current();
     });
 
     scroller.addEventListener("scroll", onScroll, { passive: true });
@@ -245,27 +257,33 @@ export const TimelineMinimap = ({
     );
   };
 
+  // Brings fractional day `target` to the screen's start.
+  const scrollToPosition = (target: number) => {
+    const scroller = scrollerRef.current;
+    const day = Math.floor(target);
+    const element = scroller?.querySelector<HTMLElement>(`[data-day="${day}"]`);
+    if (!scroller || !element) return scrollToDay(day);
+    scrollBy(
+      element.offsetLeft +
+        (target - day) * element.offsetWidth -
+        scroller.scrollLeft,
+    );
+  };
+
   const handleThumbPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId || !width) return;
 
     const left = railX(e.clientX) - drag.grabX;
-    const clamped = Math.max(0, Math.min(maxThumbLeft, left));
+    const clamped = Math.max(0, Math.min(maxThumbLeft(), left));
     drag.overshoot = left - clamped;
 
     // Past an edge the hold scrolls on, beyond the track; the thumb only
     // brings the days back once it returns inside.
-    const now = position.current();
-    const isPastTrack =
-      now < trackStart || now > trackStart + trackDays - visibleDays;
+    const { start, end } = view.current();
+    const isPastTrack = start < trackStart || end > trackStart + trackDays;
     if (drag.overshoot === 0 || !isPastTrack) {
-      const target = trackStart + clamped / PITCH;
-      const delta = target - now;
-      if (Math.abs(delta) > MAX_DRAG_SCROLL_DAYS) {
-        scrollToDay(Math.round(target));
-      } else {
-        scrollBy(delta * DAY_WIDTH);
-      }
+      scrollToPosition(trackStart + clamped / PITCH);
     }
     if (drag.overshoot !== 0 && drag.frame === null) {
       drag.frame = requestAnimationFrame(hold);
@@ -281,7 +299,7 @@ export const TimelineMinimap = ({
     const index = indexAt(x);
     onJump(trackStart + index);
     setHoveredDay(trackStart + index);
-    startDrag(e.pointerId, x - Math.min(maxThumbLeft, index * PITCH));
+    startDrag(e.pointerId, x - Math.min(maxThumbLeft(), index * PITCH));
   };
 
   const ticks = useMemo(() => {
@@ -413,7 +431,6 @@ export const TimelineMinimap = ({
             ? "cursor-grabbing bg-content/15 ring-content/30"
             : "bg-content/10 ring-content/20 hover:bg-content/15 hover:ring-content/30",
         )}
-        style={{ width: thumbWidth }}
       />
 
       {hovered && (
