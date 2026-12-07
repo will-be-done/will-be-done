@@ -11,7 +11,7 @@ type Stored = { photo: DailyPhoto; blob: Blob };
 
 // The last photo of the day this device downloaded, shown however old it is,
 // so the background survives any time offline. Device-wide, not per space.
-const dailyPhotoStore = create<{
+const useDailyPhotoStore = create<{
   photo?: DailyPhoto;
   url?: string;
 }>(() => ({}));
@@ -42,8 +42,8 @@ const request = <T>(run: (store: IDBObjectStore) => IDBRequest<T>) =>
   });
 
 const show = (stored: Stored) => {
-  const previous = dailyPhotoStore.getState().url;
-  dailyPhotoStore.setState({
+  const previous = useDailyPhotoStore.getState().url;
+  useDailyPhotoStore.setState({
     photo: stored.photo,
     url: URL.createObjectURL(stored.blob),
   });
@@ -58,13 +58,13 @@ const refresh = async () => {
   const photo = await trpcClient.dailyBackground.query();
   if (!photo) {
     // The server answered that the feature is off, so forget our copy.
-    const { url } = dailyPhotoStore.getState();
-    dailyPhotoStore.setState({ photo: undefined, url: undefined });
+    const { url } = useDailyPhotoStore.getState();
+    useDailyPhotoStore.setState({ photo: undefined, url: undefined });
     if (url) URL.revokeObjectURL(url);
     await request((store) => store.delete(KEY));
     return;
   }
-  if (photo.photoId === dailyPhotoStore.getState().photo?.photoId) return;
+  if (photo.photoId === useDailyPhotoStore.getState().photo?.photoId) return;
   const response = await fetch(sizedUrl(photo.imageUrl));
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const stored = { photo, blob: await response.blob() };
@@ -81,7 +81,7 @@ let lastCheckAt = 0;
 const loadAndRefresh = () => {
   loaded ??= request<Stored | undefined>((store) => store.get(KEY))
     .then((stored) => {
-      if (stored && !dailyPhotoStore.getState().url) show(stored);
+      if (stored && !useDailyPhotoStore.getState().url) show(stored);
     })
     .catch((error: unknown) => {
       console.error("Couldn't read the photo of the day", error);
@@ -103,5 +103,5 @@ export const useDailyPhoto = (enabled: boolean) => {
     const interval = setInterval(loadAndRefresh, CHECK_INTERVAL_MS);
     return () => clearInterval(interval);
   }, [enabled]);
-  return dailyPhotoStore();
+  return useDailyPhotoStore();
 };
