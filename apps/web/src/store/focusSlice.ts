@@ -149,17 +149,49 @@ export const focusElementByKey = (key: FocusKey) => {
   }
 };
 
+// Sent from a focused column; a scroller that lays its columns out itself
+// cancels it and reveals the column its own way.
+export const REVEAL_COLUMN_EVENT = "revealcolumn";
+
 export const scrollFocusedIntoView = (el: HTMLElement) => {
-  el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
-  // Side by side, a column scrolls in whole, so its header shows with the
-  // item. This later scroll takes over the horizontal one above.
   const column = el.closest("[data-focus-column]");
   const region = column?.closest("[data-focus-region-direction]");
-  if (region?.getAttribute("data-focus-region-direction") !== "row") return;
-  column?.scrollIntoView({
+  const isRow = region?.getAttribute("data-focus-region-direction") === "row";
+  const isRevealed =
+    isRow &&
+    !column?.dispatchEvent(
+      new Event(REVEAL_COLUMN_EVENT, { bubbles: true, cancelable: true }),
+    );
+
+  if (!isRevealed) {
+    el.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+      inline: "nearest",
+    });
+    // Side by side, a column scrolls in whole, so its header shows with the
+    // item. This later scroll takes over the horizontal one above.
+    if (isRow) {
+      column?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+        inline: "nearest",
+      });
+    }
+    return;
+  }
+
+  // Only within the column: a native scroll of the row would fight the reveal.
+  const viewport = el.closest<HTMLElement>(
+    '[data-slot="scroll-area-viewport"]',
+  );
+  if (!viewport || !column?.contains(viewport)) return;
+  const box = el.getBoundingClientRect();
+  const port = viewport.getBoundingClientRect();
+  viewport.scrollTo({
+    top:
+      viewport.scrollTop + box.top - port.top - (port.height - box.height) / 2,
     behavior: "smooth",
-    block: "nearest",
-    inline: "nearest",
   });
 };
 

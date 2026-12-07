@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { COLUMN_WIDTH } from "../TasksGrid/columnWidth.ts";
+import { FOLDED_COLUMN_WIDTH } from "../TasksGrid/columnWidth.ts";
+import { REVEAL_COLUMN_EVENT } from "@/store/focusSlice.ts";
 
 // Days are integer offsets from the timeline's start date. A window of them is
 // rendered in normal flow, so the browser lays the columns out and nothing is
@@ -7,15 +8,17 @@ import { COLUMN_WIDTH } from "../TasksGrid/columnWidth.ts";
 // `base` up to the window, so days added or dropped there swap with their slot
 // and nothing after them moves: writing the scroll would cut short the
 // browser's own smooth scrolls and momentum. When a day to the left of the
-// anchor day differs from its slot (hidden by hand), the scroll moves to hold
-// the anchor still.
+// anchor day differs from its slot (open, or starting a week), the scroll
+// moves to hold the anchor still.
 
 export type RenderedDays = { from: number; to: number; base: number };
 
 // Re-window when fewer rendered days than this remain past a screen edge.
 const MIN_OVERSCAN = 5;
-// Days are this wide unless hidden by hand.
-export const DAY_WIDTH = COLUMN_WIDTH;
+// Most days are empty and start folded, so unrendered days are guessed folded.
+export const DAY_WIDTH = FOLDED_COLUMN_WIDTH;
+// Extra space before each Monday, which blank slots hold too.
+export const WEEK_GAP = 32;
 // Blank day slots on each side of the window, so a fast scroll lands among
 // slots that tell which days it reached, rather than at an end.
 const BLANK_DAYS = 1000;
@@ -52,7 +55,12 @@ class InfiniteDays {
   private alignDay: number | null;
   private firstVisible: number;
   private lastVisible = 0;
-  private animation: { day: number; frame: number } | null = null;
+  // Brings `day` to the screen's start, or its end to the screen's end.
+  private animation: {
+    day: number;
+    align: "start" | "end";
+    frame: number;
+  } | null = null;
   private settleTimer: ReturnType<typeof setTimeout> | undefined;
   private hasReportedVisible = false;
   private observer: ResizeObserver;
@@ -87,6 +95,7 @@ class InfiniteDays {
     this.observer.observe(scroller);
     scroller.addEventListener("scroll", this.update, { passive: true });
     scroller.addEventListener("focusin", this.update);
+    scroller.addEventListener(REVEAL_COLUMN_EVENT, this.onRevealColumn);
     scroller.addEventListener("wheel", this.stopAnimation, { passive: true });
     scroller.addEventListener("touchstart", this.stopAnimation, {
       passive: true,
@@ -95,6 +104,7 @@ class InfiniteDays {
     return () => {
       scroller.removeEventListener("scroll", this.update);
       scroller.removeEventListener("focusin", this.update);
+      scroller.removeEventListener(REVEAL_COLUMN_EVENT, this.onRevealColumn);
       scroller.removeEventListener("wheel", this.stopAnimation);
       scroller.removeEventListener("touchstart", this.stopAnimation);
       this.observer.disconnect();
@@ -131,7 +141,7 @@ class InfiniteDays {
     if (!scroller) return;
 
     if (smooth && Math.abs(day - this.firstVisible) <= MAX_SMOOTH_DAYS) {
-      this.animation = { day, frame: requestAnimationFrame(this.animate) };
+      this.startAnimation(day, "start");
       return;
     }
 
@@ -143,6 +153,41 @@ class InfiniteDays {
     }
   }
 
+  // Like scrollIntoView's "nearest", but animated here: days resizing as
+  // they render shift the scroll, which would cancel a native smooth scroll.
+  private onRevealColumn = (event: Event) => {
+    const day = Number(
+      (event.target as HTMLElement).closest<HTMLElement>("[data-day]")?.dataset
+        .day,
+    );
+    const element = this.dayElement(day);
+    const scroller = this.scroller;
+    if (!element || !scroller) return;
+    event.preventDefault();
+
+    const left = scroller.scrollLeft;
+    const width = this.visibleWidth(scroller);
+    const end = element.offsetLeft + element.offsetWidth;
+    this.stopAnimation();
+    if (element.offsetLeft < left || element.offsetWidth > width) {
+      this.startAnimation(day, "start");
+    } else if (end > left + width) {
+      this.startAnimation(day, "end");
+    }
+  };
+
+  private startAnimation(day: number, align: "start" | "end") {
+    this.animation = {
+      day,
+      align,
+      frame: requestAnimationFrame(this.animate),
+    };
+  }
+
+  private visibleWidth(scroller: HTMLElement) {
+    return scroller.clientWidth - this.insets.left - this.insets.right;
+  }
+
   scrollBy(pixels: number) {
     this.stopAnimation();
     if (this.scroller) this.scroller.scrollLeft += pixels;
@@ -152,14 +197,14 @@ class InfiniteDays {
   page(direction: -1 | 1) {
     const fullyVisible = Math.max(1, this.lastVisible - this.firstVisible);
     this.scrollToDay(
-      (this.animation?.day ?? this.firstVisible) + direction * fullyVisible,
+      (this.heading() ?? this.firstVisible) + direction * fullyVisible,
       true,
     );
   }
 
   // Moves by a day; a partly scrolled-off first day is revealed first.
   scrollByDay(direction: -1 | 1) {
-    const heading = this.animation?.day;
+    const heading = this.heading();
     if (heading !== undefined) {
       return this.scrollToDay(heading + direction, true);
     }
@@ -175,6 +220,11 @@ class InfiniteDays {
         : this.firstVisible + direction,
       true,
     );
+  }
+
+  // The day a running scroll will bring to the screen's start.
+  private heading() {
+    return this.animation?.align === "start" ? this.animation.day : undefined;
   }
 
   private dayElement(day: number) {
@@ -337,7 +387,13 @@ class InfiniteDays {
       return;
     }
 
-    const distance = element.offsetLeft - scroller.scrollLeft;
+    const target =
+      animation.align === "start"
+        ? element.offsetLeft
+        : element.offsetLeft +
+          element.offsetWidth -
+          this.visibleWidth(scroller);
+    const distance = target - scroller.scrollLeft;
     const before = scroller.scrollLeft;
     // A step under a pixel can round to none, which reads as clamped.
     const isLastStep = Math.abs(distance) < 4;
@@ -357,14 +413,20 @@ class InfiniteDays {
   };
 }
 
+// Mondays among days [from, to), where `monday` is any Monday's day.
+const mondaysBetween = (from: number, to: number, monday: number) =>
+  Math.floor((to - 1 - monday) / 7) - Math.floor((from - 1 - monday) / 7);
+
 export function useInfiniteDays({
   overscan,
   initialDay,
+  monday,
   onVisibleDaysChange,
   insets,
 }: {
   overscan: number;
   initialDay: number;
+  monday: number;
   onVisibleDaysChange: (first: number, last: number) => void;
   insets: { left: number; right: number };
 }) {
@@ -426,7 +488,9 @@ export function useInfiniteDays({
     observeDay: engine.observeDay,
     rendered,
     rowStyle: {
-      paddingLeft: (rendered.from - rendered.base) * DAY_WIDTH,
+      paddingLeft:
+        (rendered.from - rendered.base) * DAY_WIDTH +
+        mondaysBetween(rendered.base, rendered.from, monday) * WEEK_GAP,
       paddingRight: BLANK_DAYS * DAY_WIDTH,
     },
     firstVisible,
