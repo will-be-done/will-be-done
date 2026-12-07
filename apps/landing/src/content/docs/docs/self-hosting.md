@@ -85,6 +85,19 @@ CalDAV server on your own network, such as Radicale or Nextcloud, also set
 user of the server, since it lets them make the server request internal
 addresses.
 
+## Photo of the day
+
+The timeline's "Photo of the day" background needs a free Unsplash access key.
+Create an app at [unsplash.com/developers](https://unsplash.com/developers) and
+pass its access key to the container:
+
+```sh
+-e WBD_UNSPLASH_ACCESS_KEY=<your access key>
+```
+
+The server fetches one photo a day for all users. Without a key, the option
+doesn't appear.
+
 ## Keep persistent storage
 
 The named Docker volume `will_be_done_storage` holds the server's storage at

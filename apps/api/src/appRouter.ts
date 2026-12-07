@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { asyncDispatch, type DB } from "@will-be-done/hyperdb";
+import { asyncDispatch, selectAsync, type DB } from "@will-be-done/hyperdb";
+import { currentDailyBackground } from "./dailyBackground/dailyBackground";
 import { TRPCError } from "@trpc/server";
 import {
   enforceRateLimit,
@@ -83,6 +84,16 @@ export function createAppRouter({
     calendars: calendarsRouter(mainDB, calendars, (spaceId, userId) =>
       checkDatabaseAccess(spaceId, "space", userId),
     ),
+    // Null until a photo was fetched, which needs WBD_UNSPLASH_ACCESS_KEY.
+    dailyBackground: protectedProcedure.query(async () => {
+      const row = await selectAsync(mainDB, {
+        selector: currentDailyBackground,
+        args: {},
+      });
+      if (!row) return null;
+      const { id: _, fetchedAt: __, ...photo } = row;
+      return photo;
+    }),
     getAuthConfig: publicProcedure.query(() => ({
       emailEnabled: accountEmail?.enabled ?? false,
       googleEnabled: Boolean(google),

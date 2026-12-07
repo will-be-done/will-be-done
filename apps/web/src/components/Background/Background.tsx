@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
 import {
+  dailyBackgroundAttachmentId,
   setBackground,
   setBackgroundPanelOpacity,
+  timelineBackgroundParentId,
 } from "@will-be-done/slices/space";
-import { Check, ImageIcon, ImagePlus, Trash2 } from "lucide-react";
+import { Check, ImageIcon, ImagePlus, Sunrise, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   addAttachmentFiles,
@@ -34,6 +36,7 @@ import {
   type Background,
 } from "./useBackground.ts";
 import { cn } from "@/lib/utils.ts";
+import { type DailyPhoto, useDailyPhoto } from "./dailyBackground.ts";
 
 const presetUrl = (preset: PresetBackground, thumb = false) =>
   `${import.meta.env.BASE_URL}backgrounds/${thumb ? "thumbs/" : ""}${preset.id}.webp`;
@@ -88,7 +91,23 @@ export const BackgroundPicker = ({
   };
 
   const [pendingPresetId, setPendingPresetId] = useState<string>();
-  const currentPreset = current && presetByFileName(current.attachment.name);
+  const currentPreset =
+    current?.kind === "attachment"
+      ? presetByFileName(current.attachment.name)
+      : undefined;
+  const canUseDaily = parentId === timelineBackgroundParentId;
+  const daily = useDailyPhoto(canUseDaily);
+  const isDaily = current?.kind === "daily";
+  const pickDaily = () => {
+    if (isDaily) return;
+    nextChoice();
+    void dispatch(
+      setBackground({ parentId, attachmentId: dailyBackgroundAttachmentId }),
+    ).catch((error: unknown) => {
+      toast("Couldn't set the background");
+      console.error("Couldn't set background", error);
+    });
+  };
   const pickPreset = async (preset: PresetBackground) => {
     if (preset.id === currentPreset?.id) return;
     const thisChoice = nextChoice();
@@ -114,12 +133,20 @@ export const BackgroundPicker = ({
       <span className="text-xs font-medium text-content-tinted">
         Background
       </span>
-      {current && (
+      {current?.kind === "attachment" && (
         <AttachmentThumb
           attachment={current.attachment}
           className="aspect-[16/9] h-auto w-full rounded-md"
         />
       )}
+      {isDaily && daily.url && (
+        <img
+          src={daily.url}
+          alt=""
+          className="aspect-[16/9] h-auto w-full rounded-md object-cover"
+        />
+      )}
+      {isDaily && daily.photo && <DailyCredit photo={daily.photo} />}
       {currentPreset && (
         <span className="text-[11px] text-content-tinted">
           Photo by{" "}
@@ -208,6 +235,25 @@ export const BackgroundPicker = ({
       </span>
       <ScrollArea rootClassName="max-h-44" className="max-h-44">
         <div className="grid grid-cols-3 gap-1.5 pr-2">
+          {canUseDaily && daily.url && (
+            <button
+              type="button"
+              title="Photo of the day: a new photo every day"
+              aria-label="Photo of the day"
+              aria-pressed={isDaily}
+              onClick={pickDaily}
+              className={cn(
+                "relative aspect-[16/9] cursor-pointer overflow-hidden rounded-md bg-white/5 transition hover:brightness-110",
+                isDaily && "ring-2 ring-accent ring-inset",
+              )}
+            >
+              <img src={daily.url} alt="" className="size-full object-cover" />
+              <Sunrise className="absolute bottom-1 left-1 size-3.5 text-white drop-shadow" />
+              {isDaily && (
+                <Check className="absolute right-1 top-1 size-3.5 rounded-full bg-accent p-0.5 text-white" />
+              )}
+            </button>
+          )}
           {presetBackgrounds.map((preset) => (
             <button
               key={preset.id}
@@ -309,7 +355,12 @@ export const SurfaceBackground = ({
   current: Background | undefined;
   coverWindow?: boolean;
 }) => {
-  const url = useAttachmentUrl(current?.attachment.id);
+  const isDaily = current?.kind === "daily";
+  const attachmentUrl = useAttachmentUrl(
+    current?.kind === "attachment" ? current.attachment.id : undefined,
+  );
+  const daily = useDailyPhoto(isDaily);
+  const url = isDaily ? daily.url : attachmentUrl;
   const windowPanelOpacity =
     coverWindow && url
       ? (current?.panelOpacity ?? defaultPanelOpacity)
@@ -334,10 +385,36 @@ export const SurfaceBackground = ({
         "pointer-events-none inset-0 -z-10 bg-cover bg-center",
         coverWindow ? "fixed" : "absolute",
       )}
-      style={{ backgroundImage: `url("${url}")` }}
+      style={{
+        backgroundImage: `url("${url}")`,
+        backgroundColor: isDaily ? daily.photo?.color : undefined,
+      }}
     />
   );
 };
+
+const DailyCredit = ({ photo }: { photo: DailyPhoto }) => (
+  <span className="text-[11px] text-content-tinted">
+    Photo by{" "}
+    <a
+      href={photo.authorUrl}
+      target="_blank"
+      rel="noreferrer"
+      className={linkClass}
+    >
+      {photo.authorName}
+    </a>{" "}
+    on{" "}
+    <a
+      href={photo.photoUrl}
+      target="_blank"
+      rel="noreferrer"
+      className={linkClass}
+    >
+      Unsplash
+    </a>
+  </span>
+);
 
 export const pillClass =
   "h-8 rounded-lg bg-panel-tinted px-1.5 ring-1 ring-ring";
