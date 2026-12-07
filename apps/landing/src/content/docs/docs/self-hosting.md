@@ -87,16 +87,34 @@ addresses.
 
 ## Photo of the day
 
-The timeline's "Photo of the day" background needs a free Unsplash access key.
-Create an app at [unsplash.com/developers](https://unsplash.com/developers) and
-pass its access key to the container:
+The timeline and Today can show a new background photo from Unsplash every
+day. The server picks one photo a day for all users, and each device keeps its
+last photo so it still shows offline. The option stays hidden until you give
+the server an Unsplash access key:
 
-```sh
--e WBD_UNSPLASH_ACCESS_KEY=<your access key>
-```
+1. Sign in at [unsplash.com/developers](https://unsplash.com/developers) and
+   choose **New Application**.
+2. Accept the API guidelines, name the app, and create it.
+3. Copy the **Access Key** from the app's page. The Secret Key isn't needed.
+4. Pass the access key to the container and restart it:
 
-The server fetches one photo a day for all users. Without a key, the option
-doesn't appear.
+   ```sh
+   -e WBD_UNSPLASH_ACCESS_KEY=<your access key>
+   ```
+
+   With Docker Compose, add it under `environment:`:
+
+   ```yaml title="docker-compose.yml"
+   services:
+     will-be-done:
+       environment:
+         WBD_UNSPLASH_ACCESS_KEY: <your access key>
+   ```
+
+The server fetches the first photo when it starts. Then open the background
+button in the timeline header and choose **Photo of the day**. The server makes
+about one Unsplash request a day, well within the limits of a new (demo)
+Unsplash app, so you don't need to apply for production access.
 
 ## Keep persistent storage
 
