@@ -464,20 +464,22 @@ const DaysTimeline = ({
                     >
                       {dayDate.getDay() === 1 && (
                         <div
-                          className="absolute top-3 left-0 flex justify-center"
+                          className="pointer-events-none absolute top-0 left-0 flex justify-center"
                           style={{ width: WEEK_GAP }}
                         >
-                          <span
-                            className="text-xs font-semibold uppercase tracking-wider text-content-tinted/50 whitespace-nowrap"
-                            style={{
-                              writingMode: "vertical-rl",
-                              transform: "rotate(180deg)",
-                            }}
-                          >
-                            {/* A week belongs to the month of its Monday. */}
-                            Week {Math.ceil(dayDate.getDate() / 7)} ·{" "}
-                            {format(dayDate, "MMM")}
-                          </span>
+                          <div className="flex w-6 justify-center rounded-lg bg-black/20 py-3 ring-1 ring-white/10 backdrop-blur-md">
+                            <span
+                              className="text-xs font-semibold uppercase tracking-wider text-white/80 whitespace-nowrap"
+                              style={{
+                                writingMode: "vertical-rl",
+                                transform: "rotate(180deg)",
+                              }}
+                            >
+                              {/* A week belongs to the month of its Monday. */}
+                              Week {Math.ceil(dayDate.getDate() / 7)} ·{" "}
+                              {format(dayDate, "MMM")}
+                            </span>
+                          </div>
                         </div>
                       )}
                       {dailyList ? (
