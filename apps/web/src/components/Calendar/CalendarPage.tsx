@@ -10,6 +10,7 @@ import {
   inboxProjectId,
   scheduleTask,
   setDailyEntryTime,
+  timelineBackgroundParentId,
   updateTask,
   updateTemplate,
 } from "@will-be-done/slices/space";
@@ -45,6 +46,14 @@ import { ProjectsSplit } from "@/components/ProjectView/ProjectsSplit.tsx";
 import { WithStash } from "@/components/Stash/WithStash.tsx";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { openQuickAdd } from "@/components/QuickAdd/quickAddStore";
+import {
+  BackgroundButton,
+  SurfaceBackground,
+} from "@/components/Background/Background.tsx";
+import {
+  backdropProps,
+  useBackground,
+} from "@/components/Background/useBackground.ts";
 
 const viewLabels: Record<CalendarView, string> = {
   day: "Day",
@@ -54,6 +63,10 @@ const viewLabels: Record<CalendarView, string> = {
 };
 
 const urlDate = (date: Date) => format(date, "yyyy-MM-dd");
+
+// Panels for the header controls, only over a background image.
+const backdropPillClass =
+  "in-data-backdrop:rounded-lg in-data-backdrop:bg-panel-tinted in-data-backdrop:px-1.5 in-data-backdrop:ring-1 in-data-backdrop:ring-ring";
 
 const navButtonClass =
   "flex h-8 items-center justify-center rounded-md px-2 text-sm text-content-tinted transition-colors hover:bg-white/5 hover:text-content";
@@ -71,6 +84,8 @@ export const CalendarPage = ({
   const navigate = useNavigate();
   const dispatch = useAsyncDispatch();
   const today = useCurrentDMY();
+  // The calendar shares the timeline's background.
+  const background = useBackground(timelineBackgroundParentId);
   const { data: inboxId = "" } = useAsyncSelector({
     selector: inboxProjectId,
     args: {},
@@ -194,7 +209,11 @@ export const CalendarPage = ({
   useCalendarKeys({ view, days, eventsByDate, externalByDate, onCreate });
 
   return (
-    <div className="relative flex h-full w-full">
+    <div
+      {...backdropProps(background)}
+      className="relative isolate flex h-full w-full"
+    >
+      <SurfaceBackground current={background} />
       <ProjectsSplit
         topClassName="flex min-h-0 flex-col pr-(--details-inset)"
         projectLink={ProjectLink}
@@ -209,8 +228,13 @@ export const CalendarPage = ({
           <div className="[app-region:no-drag]">
             <NavBar spaceId={spaceId} />
           </div>
-          <h1 className="mt-2 flex h-8 min-w-fit flex-1 items-center pl-3.5 text-lg font-semibold text-content">
-            <span className="truncate">
+          <h1 className="mt-2 flex h-8 min-w-fit flex-1 items-center pl-1.5 text-lg font-semibold text-content">
+            <span
+              className={cn(
+                "truncate px-2 in-data-backdrop:py-0.5",
+                backdropPillClass,
+              )}
+            >
               {calendarTitle(view, anchor, new Date())}
             </span>
           </h1>
@@ -218,26 +242,28 @@ export const CalendarPage = ({
           {/* Phones center the controls on their own lines below the title. */}
           <div className="mt-2 ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2 [app-region:no-drag] max-sm:w-full max-sm:justify-center">
             <div className="flex items-center max-sm:w-full max-sm:justify-center">
-              <Link
-                {...linkTo(shiftAnchor(view, anchor, -1))}
-                className={navButtonClass}
-                aria-label="Previous"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Link>
-              <Link {...linkTo(new Date())} className={navButtonClass}>
-                Today
-              </Link>
-              <Link
-                {...linkTo(shiftAnchor(view, anchor, 1))}
-                className={navButtonClass}
-                aria-label="Next"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Link>
+              <div className={cn("flex items-center", backdropPillClass)}>
+                <Link
+                  {...linkTo(shiftAnchor(view, anchor, -1))}
+                  className={navButtonClass}
+                  aria-label="Previous"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Link>
+                <Link {...linkTo(new Date())} className={navButtonClass}>
+                  Today
+                </Link>
+                <Link
+                  {...linkTo(shiftAnchor(view, anchor, 1))}
+                  className={navButtonClass}
+                  aria-label="Next"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Link>
+              </div>
             </div>
 
-            <div className="flex rounded-lg p-0.5 ring-1 ring-white/10">
+            <div className="flex rounded-lg p-0.5 ring-1 ring-white/10 in-data-backdrop:bg-panel-tinted in-data-backdrop:ring-ring">
               {calendarViews.map((v) => (
                 <Link
                   key={v}
@@ -254,7 +280,11 @@ export const CalendarPage = ({
               ))}
             </div>
 
-            <div className="flex items-center gap-x-1">
+            <div className={cn("flex items-center gap-x-1", backdropPillClass)}>
+              <BackgroundButton
+                parentId={timelineBackgroundParentId}
+                current={background}
+              />
               <RefreshCalendarsButton
                 spaceId={spaceId}
                 className={navButtonClass}
@@ -275,7 +305,7 @@ export const CalendarPage = ({
             {/* Seven day columns stay readable; narrow windows scroll sideways. */}
             <div
               className={cn(
-                "flex min-h-0 flex-1 flex-col",
+                "flex min-h-0 flex-1 flex-col in-data-backdrop:rounded-xl in-data-backdrop:bg-column-panel in-data-backdrop:shadow-lg",
                 view !== "day" && "min-w-[52rem]",
               )}
             >
