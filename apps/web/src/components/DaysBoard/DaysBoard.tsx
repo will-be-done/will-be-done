@@ -48,9 +48,11 @@ import { COLUMN_WIDTH } from "../TasksGrid/columnWidth.ts";
 import {
   DATA_CHUNK_DAYS,
   OVERSCAN_DAYS,
+  countsWindow,
   dataWindowDates,
 } from "./timelineWindow.ts";
 import { TimelineMinimap } from "./TimelineMinimap.tsx";
+import { useDayTaskCounts } from "./useDayTaskCounts.ts";
 import { ProjectsSplit } from "../ProjectView/ProjectsSplit.tsx";
 import { SurfaceBackground } from "@/components/Background/Background.tsx";
 import {
@@ -115,10 +117,10 @@ const DayHeader = ({
 // scrolling, and as wide as the column it becomes, which has no tasks yet.
 const DayColumnMock = ({
   date,
-  hasEvents,
+  hasContent,
 }: {
   date: string;
-  hasEvents: boolean;
+  hasContent: boolean;
 }) => {
   const isToday = useCurrentDMY() === date;
 
@@ -127,7 +129,7 @@ const DayColumnMock = ({
       aria-hidden
       className="flex h-full px-1 pt-1"
       style={
-        isToday || hasEvents ? { minWidth: `${COLUMN_WIDTH}px` } : undefined
+        isToday || hasContent ? { minWidth: `${COLUMN_WIDTH}px` } : undefined
       }
     >
       <div className={columnPanelClass}>
@@ -158,10 +160,13 @@ const ColumnView = memo(function ColumnView({
   date,
   occurrences,
   externalEvents,
+  taskCount,
   onTaskAdd,
 }: {
   dailyListId: string;
   date: string;
+  // From the derived day counts, known before the day's tasks load.
+  taskCount: number;
   occurrences: TaskTemplateOccurrence[];
   externalEvents: DayExternalEvent[];
   onTaskAdd: (dailyListId: string) => void;
@@ -192,8 +197,8 @@ const ColumnView = memo(function ColumnView({
     doneItemsForDisplay.length == 0 &&
     occurrences.length == 0 &&
     externalEvents.length == 0;
-  // Folded while loading too: unfolding late shifts fewer days than folding.
   const hasContent =
+    taskCount > 0 ||
     itemsForDisplay.length > 0 ||
     doneItemsForDisplay.length > 0 ||
     occurrences.length > 0 ||
@@ -232,7 +237,7 @@ const ColumnView = memo(function ColumnView({
             type="button"
             onClick={handleAddClick}
             // Lit while keys focus the day, through its column's placeholder.
-            className="group/empty flex w-full cursor-pointer flex-col items-center gap-0.5 rounded-lg border border-dashed border-transparent py-3 transition-colors hover:border-content-tinted/20 group-has-[[data-focus-placeholder]:focus]/column:border-accent"
+            className="group/empty flex w-full cursor-pointer flex-col items-center gap-0.5 rounded-lg border border-dashed border-transparent py-3 transition-colors hover:border-content-tinted/20 group-data-placeholder-focused/column:border-accent"
           >
             <span className="text-sm text-content-tinted/40 transition-colors group-hover/empty:text-content-tinted">
               Nothing planned
@@ -376,6 +381,12 @@ const DaysTimeline = ({
     () => new Map(dailyLists.map((dailyList) => [dailyList.date, dailyList])),
     [dailyLists],
   );
+  const { from: countsFrom, to: countsTo } = countsWindow(windowDates);
+  const taskCounts = useDayTaskCounts(countsFrom, countsTo);
+  const taskCountOf = (date: string) => {
+    const counts = taskCounts.get(date);
+    return counts ? counts.todo + counts.done : 0;
+  };
   const occurrencesOf = useUpcomingOccurrences(windowDates);
   const externalEventsByDate = useExternalEvents(windowDates);
 
@@ -488,12 +499,14 @@ const DaysTimeline = ({
                           date={date}
                           occurrences={occurrencesOf(date)}
                           externalEvents={eventsOn(date)}
+                          taskCount={taskCountOf(date)}
                           onTaskAdd={onTaskAdd}
                         />
                       ) : (
                         <DayColumnMock
                           date={date}
-                          hasEvents={
+                          hasContent={
+                            taskCountOf(date) > 0 ||
                             occurrencesOf(date).length > 0 ||
                             eventsOn(date).length > 0
                           }

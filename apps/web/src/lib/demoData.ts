@@ -1,6 +1,36 @@
 import { format, startOfWeek, addDays, subWeeks } from "date-fns";
 import { generateNKeysBetween } from "fractional-indexing-jittered";
-import { type Backup } from "@will-be-done/slices/space";
+import { selectFrom, upsert, v } from "@will-be-done/hyperdb";
+import { type Backup, spaceMigrationsTable } from "@will-be-done/slices/space";
+import { action, selector } from "@/store/builders";
+import { generateTimelineTasks } from "./demoTimelineTasks";
+
+const demoGenerationId = "demo-data-generated";
+const demoMaxAgeMs = 3 * 24 * 60 * 60 * 1000;
+
+// The demo timeline is relative to today, so an old demo drifts out of range.
+export const isDemoStale = (generatedAt: number | undefined, now: number) =>
+  generatedAt === undefined || now - generatedAt > demoMaxAgeMs;
+
+export const demoGeneration = selector({
+  name: "demoGeneration",
+  args: {},
+  handler: function* demoGeneration() {
+    return yield* selectFrom(spaceMigrationsTable, "byId")
+      .where((q) => q.eq("id", demoGenerationId))
+      .firstOr(null);
+  },
+});
+
+export const markDemoGenerated = action({
+  name: "markDemoGenerated",
+  args: { at: v.number() },
+  handler: function* markDemoGenerated({ at }) {
+    yield* upsert(spaceMigrationsTable, [
+      { id: demoGenerationId, appliedAt: at },
+    ]);
+  },
+});
 
 const dmy = (date: Date) => format(date, "yyyy-MM-dd");
 
@@ -1535,6 +1565,14 @@ export function generateDemoBackup(): Backup {
     }),
   ];
 
+  const timeline = generateTimelineTasks({
+    today,
+    days: 120,
+    skip: new Set(dailyLists.map((list) => list.date)),
+    now: base,
+    afterOrderToken: K[K.length - 1]!,
+  });
+
   const notes = [
     {
       id: "nt-launch-checklist",
@@ -1559,11 +1597,11 @@ export function generateDemoBackup(): Backup {
   return {
     projects,
     projectSections,
-    tasks: backupTasks,
+    tasks: [...backupTasks, ...timeline.tasks],
     taskTemplates: [],
-    dailyLists,
+    dailyLists: [...dailyLists, ...timeline.dailyLists],
     // Retain the serialized key for backup compatibility.
-    dailyEntries,
+    dailyEntries: [...dailyEntries, ...timeline.dailyEntries],
     notes,
     ...demoMindmapRows(t(2_000_000)),
   };
