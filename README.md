@@ -301,8 +301,8 @@ Planned for v1.0:
 - [x] Undo / redo
 - [x] readonly CalDAV integration
 - [x] Multi-select tasks
-- [ ] Global search
-- [ ] Project colors, backgrounds and task colors
+- [x] Global search
+- [x] Project colors, backgrounds and task colors
 - [ ] Global themes
 - [ ] Task comments
 - [ ] Global command palette
