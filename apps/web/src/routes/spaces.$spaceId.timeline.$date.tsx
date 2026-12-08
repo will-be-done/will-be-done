@@ -25,6 +25,7 @@ import {
   projectSectionItemsForDisplayChildren,
   projectsWithTaskStats,
   externalEventOccurrencesInRange,
+  dailyTaskCountsInRange,
   parseDMY,
 } from "@will-be-done/slices/space";
 import { externalEventsRange } from "@/components/ExternalEvents/useExternalEvents.ts";
@@ -34,6 +35,7 @@ import {
 } from "@/components/DaysBoard/useInfiniteDays.ts";
 import {
   OVERSCAN_DAYS,
+  countsWindow,
   dataWindowDates,
 } from "@/components/DaysBoard/timelineWindow.ts";
 
@@ -124,6 +126,12 @@ export const Route = createFileRoute("/spaces/$spaceId/timeline/$date")({
       );
     }
 
+    appendPromise(
+      preloadSelectorAsync(db, {
+        selector: dailyTaskCountsInRange,
+        args: countsWindow(windowDates),
+      }),
+    );
     appendPromise(
       preloadSelectorAsync(db, {
         selector: externalEventOccurrencesInRange,

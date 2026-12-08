@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { addDays, format } from "date-fns";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DB, execSync, selectSync, syncDispatch } from "@will-be-done/hyperdb";
 import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
 import {
+  allTasks,
   loadSpaceBackup,
   mindmapTree,
   type MindmapTreeNode,
@@ -32,6 +34,71 @@ describe("generateDemoBackup", () => {
     expect(timedEntries.find((entry) => entry.taskId === "tk-dc-2")?.time).toBe(
       "09:30",
     );
+  });
+});
+
+describe("demo timeline", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("fills 120 days around today with 1-10 tasks, done only in the past", () => {
+    const today = new Date(2026, 11, 9, 12);
+    vi.useFakeTimers({ now: today });
+    const backup = generateDemoBackup();
+    const tasksById = new Map(backup.tasks.map((task) => [task.id, task]));
+    const listDates = new Map(
+      (backup.dailyLists ?? []).map((list) => [list.id, list.date]),
+    );
+    const byDate = new Map<string, string[]>();
+    for (const entry of backup.dailyEntries ?? []) {
+      const date = listDates.get(entry.listId)!;
+      byDate.set(date, [...(byDate.get(date) ?? []), entry.taskId!]);
+    }
+
+    for (let offset = -120; offset <= 120; offset++) {
+      const date = format(addDays(today, offset), "yyyy-MM-dd");
+      const taskIds = byDate.get(date) ?? [];
+      expect(taskIds.length, date).toBeGreaterThanOrEqual(1);
+      expect(taskIds.length, date).toBeLessThanOrEqual(10);
+      if (offset < -14) {
+        expect(
+          taskIds.every((id) => tasksById.get(id)?.state === "done"),
+          date,
+        ).toBe(true);
+      }
+      if (offset > 0) {
+        expect(
+          taskIds.every((id) => tasksById.get(id)?.state === "todo"),
+          date,
+        ).toBe(true);
+      }
+    }
+  });
+});
+
+describe("demo regeneration", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("reloads over an older demo without leaving its tasks behind", () => {
+    const db = new DB(new BptreeInmemDriver(), {
+      traits: [dbIdTrait("space", "a0000000-0000-4000-8000-000000000001")],
+    });
+    execSync(db.loadTables(registeredSpaceSyncableTables));
+    vi.useFakeTimers({ now: new Date(2026, 11, 1, 12) });
+    syncDispatch(db, loadSpaceBackup({ backup: generateDemoBackup() }));
+
+    vi.setSystemTime(new Date(2026, 11, 5, 12));
+    const backup = generateDemoBackup();
+    syncDispatch(db, loadSpaceBackup({ backup }));
+
+    expect(
+      selectSync(db, { selector: allTasks, args: {} })
+        .map((task) => task.id)
+        .sort(),
+    ).toEqual(backup.tasks.map((task) => task.id).sort());
   });
 });
 

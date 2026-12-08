@@ -1,4 +1,5 @@
 import { addDays } from "date-fns";
+import { getDMY } from "@will-be-done/slices/space";
 import { type RenderedDays } from "./useInfiniteDays.ts";
 
 export const OVERSCAN_DAYS = 10;
@@ -19,3 +20,12 @@ export const dataWindowDates = (
     (_, i) => addDays(startDate, chunkStart * DATA_CHUNK_DAYS + i),
   );
 };
+
+// Day counts decide which days open before their tasks load. They are tiny,
+// so they reach further than the data window and are ready when scrolled to.
+const COUNTS_MARGIN_DAYS = 28;
+
+export const countsWindow = (windowDates: Date[]) => ({
+  from: getDMY(addDays(windowDates[0]!, -COUNTS_MARGIN_DAYS)),
+  to: getDMY(addDays(windowDates[windowDates.length - 1]!, COUNTS_MARGIN_DAYS)),
+});

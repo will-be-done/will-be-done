@@ -121,6 +121,24 @@ export const TimelineMinimap = ({
   // frame rather than every day.
   const view = useRef(() => ({ start: firstVisible, end: lastVisible + 1 }));
   const placeThumb = useRef(() => {});
+  // Placing reads the layout, so it waits for the frame: in a commit it would
+  // force a layout of every new day, and scroll events come many per frame.
+  const placeFrame = useRef<number | null>(null);
+  const schedulePlace = useRef(() => {
+    if (placeFrame.current !== null) return;
+    placeFrame.current = requestAnimationFrame(() => {
+      placeFrame.current = null;
+      placeThumb.current();
+    });
+  });
+  useEffect(
+    () => () => {
+      if (placeFrame.current === null) return;
+      cancelAnimationFrame(placeFrame.current);
+      placeFrame.current = null;
+    },
+    [],
+  );
   useLayoutEffect(() => {
     const dayAtPixel = (row: Element, x: number) => {
       for (const child of row.children) {
@@ -158,7 +176,7 @@ export const TimelineMinimap = ({
       thumb.style.width = `${thumbWidth.current}px`;
       thumb.style.transform = `translateX(${inset + Math.max(0, Math.min(maxThumbLeft(), left))}px)`;
     };
-    placeThumb.current();
+    schedulePlace.current();
   });
 
   useEffect(() => {
@@ -169,7 +187,7 @@ export const TimelineMinimap = ({
 
     let timeout: number | undefined;
     const onScroll = () => {
-      placeThumb.current();
+      schedulePlace.current();
       track.setAttribute("data-scrolling", "");
       window.clearTimeout(timeout);
       timeout = window.setTimeout(
@@ -204,7 +222,7 @@ export const TimelineMinimap = ({
     };
     const resizeObserver = new ResizeObserver(() => {
       setWidth(track.clientWidth);
-      placeThumb.current();
+      schedulePlace.current();
     });
 
     scroller.addEventListener("scroll", onScroll, { passive: true });

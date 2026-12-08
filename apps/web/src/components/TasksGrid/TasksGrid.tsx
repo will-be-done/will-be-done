@@ -182,6 +182,7 @@ export const TasksColumn = ({
     <div
       data-focus-column
       data-drop-active={isOver || undefined}
+      data-placeholder-focused={isPlaceholderFocused || undefined}
       data-column-model-id={columnModelId}
       data-column-model-type={columnModelType}
       ref={columnRef}

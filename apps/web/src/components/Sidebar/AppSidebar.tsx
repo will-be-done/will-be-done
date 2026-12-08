@@ -33,6 +33,9 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog.tsx";
 import { generateTestBackup } from "@/lib/generateTestData.ts";
+import { generateDemoBackup, markDemoGenerated } from "@/lib/demoData.ts";
+import { isDemoMode } from "@/lib/demoMode";
+import { asyncDispatch } from "@will-be-done/hyperdb";
 import { captureWebAnalytics } from "@/lib/analytics";
 import { useOpenProject } from "@/hooks/useOpenProject.ts";
 import {
@@ -438,13 +441,37 @@ const GenerateTestDataButton = () => {
 
   return (
     <>
-      <div className="flex items-center justify-center pb-2">
+      <div className="flex items-center justify-center gap-3 pb-2">
         <button
           type="button"
           onClick={() => setOpen(true)}
           className="cursor-pointer text-[11px] text-content-tinted/40 hover:text-accent transition-colors"
         >
           [DEV] Generate Test Data
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (
+              window.confirm(
+                "Replace all data in this space with the demo data? This can't be undone.",
+              )
+            ) {
+              void (async () => {
+                await restoreSpaceBackup(db, generateDemoBackup());
+                // Otherwise the next start can replace it as stale.
+                if (isDemoMode()) {
+                  await asyncDispatch(
+                    db,
+                    markDemoGenerated({ at: Date.now() }),
+                  );
+                }
+              })();
+            }
+          }}
+          className="cursor-pointer text-[11px] text-content-tinted/40 hover:text-accent transition-colors"
+        >
+          [DEV] Load Demo Data
         </button>
       </div>
 

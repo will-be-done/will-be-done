@@ -1,6 +1,5 @@
 import { changesTable, syncStateTable } from "@will-be-done/slices/common";
 import {
-  allTasks,
   checklistItemsTable,
   createInboxIfNotExists,
   dailyListsTable,
@@ -26,7 +25,6 @@ import {
   dailyEntriesTable,
   taskTemplatesTable,
   tasksTable,
-  trashedTasks,
   trashedTasksTable,
 } from "@will-be-done/slices/space";
 import {
@@ -35,7 +33,12 @@ import {
   spacesTable,
 } from "@will-be-done/slices/user";
 import type { SyncConfig } from "./syncTypes";
-import { generateDemoBackup } from "@/lib/demoData";
+import {
+  demoGeneration,
+  generateDemoBackup,
+  isDemoStale,
+  markDemoGenerated,
+} from "@/lib/demoData";
 import { Clock, Effect } from "effect";
 import { clientSyncV4Tables } from "./syncV4Tables";
 import { Database } from "./database";
@@ -120,15 +123,16 @@ export const demoSpaceDBConfig = () => {
     afterInit: Effect.gen(function* () {
       const database = yield* Database;
       yield* database.dispatch(createInboxIfNotExists({}));
-      const tasks = yield* database.select({ selector: allTasks, args: {} });
-      const trash = yield* database.select({
-        selector: trashedTasks,
+      const generation = yield* database.select({
+        selector: demoGeneration,
         args: {},
       });
-      if (tasks.length === 0 && trash.length === 0) {
+      const now = yield* Clock.currentTimeMillis;
+      if (isDemoStale(generation?.appliedAt, now)) {
         yield* database.dispatch(
           loadSpaceBackup({ backup: generateDemoBackup() }),
         );
+        yield* database.dispatch(markDemoGenerated({ at: now }));
       }
       yield* database.preload(spacePreloadedTables);
       yield* database.dispatch(migrateProjectSectionTaskStats({}));
