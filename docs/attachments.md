@@ -30,6 +30,27 @@ the rules that keep the two halves consistent.
   server's Unsplash photo of the day, which each device keeps its last copy of
   in its own IndexedDB. It needs no file row, so backups keep it as is, and
   other surfaces refuse it.
+  Any background link may also name a built-in photo as `preset:<id>`
+  ([`presetBackgrounds.ts`](../apps/slices/src/space/presetBackgrounds.ts));
+  the web app ships the images. Picking one stores the ID, so nothing uploads.
+  Presets used to be uploaded; `migratePresetBackgroundFiles` rewrites each
+  link to such a file (matched by the name the picker gave it) to its ID once
+  per replica. It rewrites the row in place: a new link ID would survive a
+  removal synced from a device that has not migrated. The sweep later deletes
+  the unlisted file. A preset an older client uploads after that stays a
+  file. Unknown preset IDs are refused on write and dropped from backups. A client from before presets
+  shows no background for one, as with `unsplash:daily`, so this needed no
+  sync version bump.
+  A new space starts with `setDefaultBackgrounds`: the photo of the day (or a
+  preset when the server has none) on the timeline and a preset on the inbox.
+  The v1 API calls it on `createSpace`. The web calls it only on the device
+  that created the space, from a localStorage marker cleared once the
+  defaults persist, because a space that merely looks empty may not have
+  synced yet
+  ([`defaultBackgrounds.ts`](../apps/web/src/components/Background/defaultBackgrounds.ts)).
+  The demo sets the same marker whenever it regenerates.
+  The service worker caches preset images only once requested, so the space
+  page requests the presets its surfaces show to keep them offline.
 - **Inline references** are `![name](wbd-attachment:<id>)` in a title or
   description (see [rich-text.md](rich-text.md)). An inline reference always
   has a link: item writes call `ensureInlineAttachmentLinks`, so "used in"

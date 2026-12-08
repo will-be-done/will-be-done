@@ -86,7 +86,9 @@ export const ProjectSchema = z.object({
   backgroundAttachmentId: z
     .string()
     .nullable()
-    .describe("Image attachment shown behind the project's board"),
+    .describe(
+      "Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board",
+    ),
   isInbox: z.boolean(),
   createdAt: z
     .number()
@@ -120,7 +122,9 @@ export const CreateProjectBodySchema = z
       .min(1)
       .nullable()
       .optional()
-      .describe("An image attachment's ID to show behind the board"),
+      .describe(
+        "An image attachment's ID, or a built-in photo (`preset:<id>`), to show behind the board",
+      ),
     placement: PlacementSchema.optional(),
   })
   .strict();
@@ -139,7 +143,9 @@ export const UpdateProjectBodySchema = z
       .min(1)
       .nullable()
       .optional()
-      .describe("An image attachment's ID, or null to remove the background"),
+      .describe(
+        "An image attachment's ID, a built-in photo (`preset:<id>`), or null to remove the background",
+      ),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, {
@@ -672,7 +678,9 @@ export const MindmapSchema = z.object({
   backgroundAttachmentId: z
     .string()
     .nullable()
-    .describe("Image attachment shown behind the map"),
+    .describe(
+      "Image attachment, or built-in photo (`preset:<id>`), shown behind the map",
+    ),
   createdAt: z.number().int().nonnegative(),
 });
 
@@ -740,7 +748,9 @@ export const CreateMindmapBodySchema = z
       .min(1)
       .nullable()
       .optional()
-      .describe("An image attachment's ID to show behind the map"),
+      .describe(
+        "An image attachment's ID, or a built-in photo (`preset:<id>`), to show behind the map",
+      ),
   })
   .strict();
 
@@ -756,7 +766,9 @@ export const UpdateMindmapBodySchema = z
       .min(1)
       .nullable()
       .optional()
-      .describe("An image attachment's ID, or null to remove the background"),
+      .describe(
+        "An image attachment's ID, a built-in photo (`preset:<id>`), or null to remove the background",
+      ),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, {

@@ -19,6 +19,11 @@ import {
 import { mindmapDisplayTitle, mindmapNodeOrRootById } from "./mindmapTopics";
 import { syncItemRichText } from "./richTextItems";
 import {
+  presetBackgroundAttachmentId,
+  presetBackgroundOf,
+  presetByFileName,
+} from "./presetBackgrounds";
+import {
   type Attachment,
   attachmentBackgroundType,
   attachmentParentType,
@@ -41,6 +46,7 @@ import {
   taskType,
   trashedTasksTable,
   type TrashSnapshot,
+  spaceMigrationsTable,
 } from "./tables";
 
 export const MAX_ATTACHMENT_SIZE = 50 * 1024 * 1024;
@@ -1015,6 +1021,14 @@ export const background = selector({
     ) {
       return { kind: "daily" as const, panelOpacity: link.panelOpacity };
     }
+    const preset = presetBackgroundOf(link.attachmentId);
+    if (preset) {
+      return {
+        kind: "preset" as const,
+        preset,
+        panelOpacity: link.panelOpacity,
+      };
+    }
     const attachment = yield* attachmentById({ id: link.attachmentId });
     return attachment && isImageAttachmentType(attachment.mimeType)
       ? {
@@ -1026,7 +1040,7 @@ export const background = selector({
   },
 });
 
-// Each surface's background image, by background parent ID (see
+// Each surface's background image or preset ID, by background parent ID (see
 // projectBackgroundParentId), or null.
 export const backgroundAttachmentIds = selector({
   name: "backgroundAttachmentIds",
@@ -1050,7 +1064,10 @@ export const backgroundAttachmentIds = selector({
         const attachmentId = byParentId.get(parentId);
         return [
           parentId,
-          attachmentId && images.has(attachmentId) ? attachmentId : null,
+          attachmentId &&
+          (images.has(attachmentId) || presetBackgroundOf(attachmentId))
+            ? attachmentId
+            : null,
         ];
       }),
     );
@@ -1102,7 +1119,7 @@ export const setBackground = action({
       if (parentId !== timelineBackgroundParentId) {
         throw new InvalidBackgroundError();
       }
-    } else if (attachmentId !== null) {
+    } else if (attachmentId !== null && !presetBackgroundOf(attachmentId)) {
       const attachment = yield* attachmentById({ id: attachmentId });
       if (!attachment || !isImageAttachmentType(attachment.mimeType)) {
         throw new InvalidBackgroundError();
@@ -1152,6 +1169,63 @@ export const setBackgroundPanelOpacity = action({
     yield* withoutUndo(function* () {
       yield* upsert(itemAttachmentsTable, [{ ...link, panelOpacity }]);
     });
+  },
+});
+
+const presetBackgroundIdsMigrationId = "preset-background-ids";
+
+function* allBackgroundLinks() {
+  return yield* selectFrom(itemAttachmentsTable, "byParentOrder").where((q) =>
+    q.eq("parentType", attachmentBackgroundType),
+  );
+}
+
+// The presets any surface shows, so the client can keep them offline.
+export const presetBackgroundIdsInUse = selector({
+  name: "presetBackgroundIdsInUse",
+  args: {},
+  handler: function* presetBackgroundIdsInUse() {
+    const ids = (yield* allBackgroundLinks()).flatMap(
+      (link) => presetBackgroundOf(link.attachmentId)?.id ?? [],
+    );
+    return [...new Set(ids)].sort();
+  },
+});
+
+// Presets used to be uploaded as files. Each replica rewrites links to such a
+// file to its preset ID once. In place, so a removal synced from a device
+// that has not migrated still deletes the link. The server sweep deletes the
+// files nothing lists anymore.
+export const migratePresetBackgroundFiles = action({
+  name: "migratePresetBackgroundFiles",
+  args: {},
+  handler: function* migratePresetBackgroundFiles() {
+    const applied = yield* selectFrom(spaceMigrationsTable, "byId")
+      .where((q) => q.eq("id", presetBackgroundIdsMigrationId))
+      .first();
+    if (applied) return;
+
+    const links = yield* allBackgroundLinks();
+    const presetOf = new Map(
+      (yield* attachmentsByIds({
+        ids: [...new Set(links.map((link) => link.attachmentId))],
+      })).flatMap((file) => {
+        const preset = presetByFileName(file.name);
+        return preset ? [[file.id, preset] as const] : [];
+      }),
+    );
+    const migrated = links.flatMap((link) => {
+      const preset = presetOf.get(link.attachmentId);
+      return preset
+        ? [{ ...link, attachmentId: presetBackgroundAttachmentId(preset.id) }]
+        : [];
+    });
+    if (migrated.length > 0) {
+      yield* withoutUndo(() => upsert(itemAttachmentsTable, migrated));
+    }
+    yield* upsert(spaceMigrationsTable, [
+      { id: presetBackgroundIdsMigrationId, appliedAt: Date.now() },
+    ]);
   },
 });
 

@@ -6,7 +6,9 @@ import {
   listSpaces,
   updateSpace,
 } from "@will-be-done/slices/user";
+import { setDefaultBackgrounds } from "@will-be-done/slices/space";
 import { userDBConfig } from "../db/configs";
+import { isDailyBackgroundAvailable } from "../dailyBackground/dailyBackground";
 import { getHyperDB, getMainHyperDB } from "../db/db";
 import { deleteCalendarSourcesBySpace } from "../calendars/sources";
 import { deleteDb } from "../slices/dbSlice";
@@ -73,7 +75,13 @@ export async function createUserSpace({
   const space = await asyncDispatch(userDB, createSpace({ name }));
 
   try {
-    await getSpaceDatabase(space.id, userId, resolvedMainDB);
+    const spaceDB = await getSpaceDatabase(space.id, userId, resolvedMainDB);
+    await asyncDispatch(
+      spaceDB,
+      setDefaultBackgrounds({
+        timelineDaily: await isDailyBackgroundAvailable(resolvedMainDB),
+      }),
+    );
   } catch (error) {
     try {
       await asyncDispatch(userDB, deleteSpace({ id: space.id }));

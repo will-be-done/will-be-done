@@ -3,6 +3,7 @@ import {
   createSpace,
   deleteSpace,
   getSpace,
+  listProjects,
   listSpaces,
   updateSpace,
 } from "../generated/v1-client";
@@ -17,6 +18,15 @@ test("covers every space operation and authentication boundaries", async () => {
     201,
   );
   const space = created.data.space;
+
+  const projects = await listProjects(space.id, options);
+  expect(projects.status).toBe(200);
+  if (projects.status === 200) {
+    expect(
+      projects.data.projects.find(({ isInbox }) => isInbox)
+        ?.backgroundAttachmentId,
+    ).toBe("preset:vYc1k5x_f7I");
+  }
 
   const listed = await coverOperation("listSpaces", listSpaces(options), 200);
   expect(listed.data.spaces.map(({ id }) => id)).toContain(space.id);

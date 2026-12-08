@@ -16,6 +16,7 @@ import { allNotes } from "./notes";
 import { dailyListAllIds, dailyListById, dailyListGetId } from "./dailyLists";
 import { dailyEntryAllIds, dailyEntryById } from "./dailyEntries";
 import { inboxProjectId as getInboxProjectId } from "./projects";
+import { presetBackgroundOf } from "./presetBackgrounds";
 import { appTypeTablesMap } from "./maps";
 import {
   registeredSpaceSyncableTables,
@@ -1010,8 +1011,11 @@ const getNewModels = action({
         link.parentType === attachmentBackgroundType &&
         link.parentId === timelineBackgroundParentId &&
         link.attachmentId === dailyBackgroundAttachmentId;
+      const isPreset =
+        link.parentType === attachmentBackgroundType &&
+        presetBackgroundOf(link.attachmentId) !== undefined;
       if (
-        (!isDaily && !attachmentIds.has(link.attachmentId)) ||
+        (!isDaily && !isPreset && !attachmentIds.has(link.attachmentId)) ||
         !parentIds.has(`${link.parentType}:${link.parentId}`)
       ) {
         console.warn(`Attachment link ${link.id} omitted: target not found`);

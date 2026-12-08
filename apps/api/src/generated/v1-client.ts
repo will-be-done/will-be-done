@@ -483,7 +483,7 @@ export type ListProjects200ProjectsItem = {
     | "pink"
     | string
     | null;
-  /** Image attachment shown behind the project's board */
+  /** Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board */
   backgroundAttachmentId: string | null;
   isInbox: boolean;
   /**
@@ -643,7 +643,7 @@ export type CreateProjectBody = {
     | "pink"
     | string
     | null;
-  /** An image attachment's ID to show behind the board */
+  /** An image attachment's ID, or a built-in photo (`preset:<id>`), to show behind the board */
   backgroundAttachmentId?: string | null;
   /** Position within an ordered collection */
   placement?: CreateProjectBodyPlacement;
@@ -665,7 +665,7 @@ export type CreateProject201Project = {
     | "pink"
     | string
     | null;
-  /** Image attachment shown behind the project's board */
+  /** Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board */
   backgroundAttachmentId: string | null;
   isInbox: boolean;
   /**
@@ -799,7 +799,7 @@ export type GetProject200Project = {
     | "pink"
     | string
     | null;
-  /** Image attachment shown behind the project's board */
+  /** Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board */
   backgroundAttachmentId: string | null;
   isInbox: boolean;
   /**
@@ -932,7 +932,7 @@ export type UpdateProjectBody = {
     | "pink"
     | string
     | null;
-  /** An image attachment's ID, or null to remove the background */
+  /** An image attachment's ID, a built-in photo (`preset:<id>`), or null to remove the background */
   backgroundAttachmentId?: string | null;
 };
 
@@ -952,7 +952,7 @@ export type UpdateProject200Project = {
     | "pink"
     | string
     | null;
-  /** Image attachment shown behind the project's board */
+  /** Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board */
   backgroundAttachmentId: string | null;
   isInbox: boolean;
   /**
@@ -1258,7 +1258,7 @@ export type MoveProject200Project = {
     | "pink"
     | string
     | null;
-  /** Image attachment shown behind the project's board */
+  /** Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board */
   backgroundAttachmentId: string | null;
   isInbox: boolean;
   /**
@@ -8496,7 +8496,7 @@ export type ListMindmaps200MindmapsItem = {
   id: string;
   /** Name, plain text. Apps show the central topic's text while it is empty */
   title: string;
-  /** Image attachment shown behind the map */
+  /** Image attachment, or built-in photo (`preset:<id>`), shown behind the map */
   backgroundAttachmentId: string | null;
   /**
    * @minimum 0
@@ -8632,7 +8632,7 @@ export type ListMindmaps500 = {
 export type CreateMindmapBody = {
   /** @minLength 1 */
   title: string;
-  /** An image attachment's ID to show behind the map */
+  /** An image attachment's ID, or a built-in photo (`preset:<id>`), to show behind the map */
   backgroundAttachmentId?: string | null;
 };
 
@@ -8649,7 +8649,7 @@ export type CreateMindmap201Mindmap = {
   id: string;
   /** Name, plain text. Apps show the central topic's text while it is empty */
   title: string;
-  /** Image attachment shown behind the map */
+  /** Image attachment, or built-in photo (`preset:<id>`), shown behind the map */
   backgroundAttachmentId: string | null;
   /**
    * @minimum 0
@@ -8795,7 +8795,7 @@ export type GetMindmap200Mindmap = {
   id: string;
   /** Name, plain text. Apps show the central topic's text while it is empty */
   title: string;
-  /** Image attachment shown behind the map */
+  /** Image attachment, or built-in photo (`preset:<id>`), shown behind the map */
   backgroundAttachmentId: string | null;
   /**
    * @minimum 0
@@ -9000,7 +9000,7 @@ export type GetMindmap500 = {
 export type UpdateMindmapBody = {
   /** Empty clears the name, so apps show the central topic's text */
   title?: string;
-  /** An image attachment's ID, or null to remove the background */
+  /** An image attachment's ID, a built-in photo (`preset:<id>`), or null to remove the background */
   backgroundAttachmentId?: string | null;
 };
 
@@ -9017,7 +9017,7 @@ export type UpdateMindmap200Mindmap = {
   id: string;
   /** Name, plain text. Apps show the central topic's text while it is empty */
   title: string;
-  /** Image attachment shown behind the map */
+  /** Image attachment, or built-in photo (`preset:<id>`), shown behind the map */
   backgroundAttachmentId: string | null;
   /**
    * @minimum 0
