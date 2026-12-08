@@ -207,10 +207,10 @@ test("scrolls while a dragged task is held at either edge", async ({
   await expect(projectTaskItem(page, title)).toHaveClass(/outline-dashed/);
 });
 
-test("scrolls with a minimap of the months around today", async ({ page }) => {
+test("scrolls with a minimap of mostly past days", async ({ page }) => {
   await openTimeline(page);
   const thumb = page.getByTestId("timeline-scrollbar-thumb");
-  const away = 30;
+  const away = 14;
   const target = addDays(monday, away);
 
   // The day ticks always show; the thumb shows on hover, like the app's
@@ -497,7 +497,7 @@ for (const [device, viewport] of [
       const thumb = page.getByTestId("timeline-scrollbar-thumb");
       await expect(thumb).toHaveCSS("opacity", "1");
 
-      const target = addDays(monday, 20);
+      const target = addDays(monday, -20);
       const tick = (await minimapTick(page, target).boundingBox())!;
       const thumbBox = (await thumb.boundingBox())!;
       await tap(

@@ -22,6 +22,8 @@ const TICK_WIDTH = 2;
 const TICK_GAP = 3;
 // Track pixels per day: as many days fit as the width allows.
 const PITCH = TICK_WIDTH + TICK_GAP;
+// Few tasks are planned far ahead, so most of the track is the past.
+const FUTURE_SHARE = 1 / 4;
 const MAX_TICK_HEIGHT = 20;
 // Days with this many tasks or more reach the full height.
 const FULL_DAY_TASKS = 10;
@@ -95,11 +97,12 @@ export const TimelineMinimap = ({
   const [hoveredDay, setHoveredDay] = useState<number | null>(null);
   const today = useCurrentDMY();
 
-  // Days on each side of today, which sits in the middle.
-  const sideDays = Math.max(0, Math.floor((width / PITCH - 1) / 2));
-  const trackDays = sideDays * 2 + 1;
+  const fitDays = Math.max(1, Math.floor(width / PITCH));
+  const futureDays = Math.floor((fitDays - 1) * FUTURE_SHARE);
+  const pastDays = fitDays - 1 - futureDays;
+  const trackDays = pastDays + 1 + futureDays;
   const trackStart =
-    differenceInCalendarDays(parseDMY(today), startDate) - sideDays;
+    differenceInCalendarDays(parseDMY(today), startDate) - pastDays;
   const railWidth = trackDays * PITCH;
   // The rail is centered in the track.
   const inset = (width - railWidth) / 2;
@@ -109,10 +112,10 @@ export const TimelineMinimap = ({
 
   const dmys = useMemo(
     () =>
-      Array.from({ length: sideDays * 2 + 1 }, (_, i) =>
-        getDMY(addDays(parseDMY(today), i - sideDays)),
+      Array.from({ length: trackDays }, (_, i) =>
+        getDMY(addDays(parseDMY(today), i - pastDays)),
       ),
-    [today, sideDays],
+    [today, trackDays, pastDays],
   );
   const counts = useDayTaskCounts(dmys[0]!, dmys[dmys.length - 1]!);
 
