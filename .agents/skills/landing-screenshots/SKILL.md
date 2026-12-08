@@ -89,10 +89,10 @@ Read the results before publishing (`magick montage -label '%f' "$OUT"/out/*.png
 ## Decisions (ask the user if they want to change them)
 
 - **Backgrounds:** use only *Majestic mountain peak* (`mmcSaJrRuCM`) or *A large ocean wave crests and breaks* (`vYc1k5x_f7I`), mixed for variety:
-  - mountain: timeline, today, desktop, phone and the quick-add wallpaper;
-  - ocean: project, mindmap and the desktop wallpaper.
+  - mountain: timeline, today, calendar-week, desktop, phone and the quick-add wallpaper;
+  - ocean: project, mindmap, calendar, the Finance phone and the desktop wallpaper.
   
-  The calendar has no picker. The mockup wallpapers come from `apps/web/public/backgrounds/<id>.webp`.
+  The mockup wallpapers come from `apps/web/public/backgrounds/<id>.webp`.
 - **Few tasks, so the background shows:**
   - timeline: 1–5 per day (`TIMELINE_KEEP`);
   - project: up to 6 per section (`PROJECT_KEEP`).

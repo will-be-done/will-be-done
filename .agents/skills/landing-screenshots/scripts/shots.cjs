@@ -121,14 +121,15 @@ async function shot(name, opts, fn) {
     await p.mouse.move(700, 900);
     await p.screenshot({ path: out });
   });
-  // The calendar has no background picker.
   await shot('calendar-week', { viewport: { width: 1400, height: 1003 } }, async (p, out) => {
     await go(p, '/spaces/demo/calendar');
+    await pickBg(p, 'mountain');
     await clickText(p, 'Set up staging environ');
     await p.screenshot({ path: out });
   });
   await shot('calendar', { viewport: { width: 1400, height: 1002 } }, async (p, out) => {
     await go(p, '/spaces/demo/calendar');
+    await pickBg(p, 'ocean');
     await clickText(p, 'Record product demo vid');
     await p.screenshot({ path: out });
   });
