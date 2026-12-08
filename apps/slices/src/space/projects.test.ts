@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   DB,
   SubscribableDB,
+  createAction,
   createSelector,
+  deleteRows,
+  selectFrom,
+  upsert,
   execSync,
   selectSync,
   syncDispatch,
@@ -11,7 +15,12 @@ import {
 import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
 import { dbIdTrait } from "../traits";
 import { appCanDrop, appHandleDrop } from "./app";
-import { addToDailyList } from "./dailyEntries";
+import {
+  addToDailyList,
+  deleteDailyEntriesByTaskIds,
+  removeFromDailyList,
+  scheduleTask,
+} from "./dailyEntries";
 import { addToStash, stashEntryByTaskId } from "./stashEntries";
 import { createDailyList } from "./dailyLists";
 import {
@@ -22,7 +31,9 @@ import {
   overdueTasksCountExceptDailiesCount,
 } from "./projects";
 import {
+  dailyTaskCountsInRange,
   installProjectTaskStatsHooks,
+  migrateDailyTaskCounts,
   migrateProjectSectionTaskStats,
   migrateScheduledTodoTasks,
   projectTasksCount,
@@ -38,8 +49,10 @@ import {
 import { projectSectionItemIds } from "./projectSectionItems";
 import { taskById, updateTask } from "./tasks";
 import {
+  DailyEntry,
   DailyList,
   dailyListsTable,
+  dailyTaskCountsTable,
   Project,
   projectSectionsTable,
   projectSectionTaskStatsTable,
@@ -79,6 +92,7 @@ function createDB() {
   execSync(
     db.loadTables([
       dailyListsTable,
+      dailyTaskCountsTable,
       projectSectionsTable,
       projectSectionTaskStatsTable,
       projectsTable,
@@ -449,6 +463,135 @@ describe("project task stats cache", () => {
     );
 
     expect(projectAfterSecondMigration?.overdueCount).toBe(1);
+  });
+});
+
+describe("daily task counts cache", () => {
+  const counts = (db: DB | SubscribableDB) =>
+    runSelector(
+      db,
+      function* () {
+        return yield* dailyTaskCountsInRange({
+          from: "2026-04-01",
+          to: "2026-04-30",
+        });
+      },
+      [],
+    );
+  const schedule = (db: DB | SubscribableDB, taskId: string, date: string) =>
+    syncDispatch(db, scheduleTask({ taskId, date, position: "append" }));
+  const action = createAction();
+
+  it("counts scheduled tasks on their day as they change", () => {
+    const db = createDBWithTaskStatsHooks();
+    const { section } = createProject(db);
+    const [a, b, c] = ["count-a", "count-b", "count-c"].map((id) =>
+      createTask(db, section.id, id),
+    );
+    schedule(db, a.id, "2026-04-18");
+    schedule(db, b.id, "2026-04-18");
+    schedule(db, c.id, "2026-04-19");
+    expect(counts(db)).toEqual([
+      { id: "2026-04-18", todo: 2, done: 0 },
+      { id: "2026-04-19", todo: 1, done: 0 },
+    ]);
+
+    syncDispatch(db, updateTask({ id: b.id, task: { state: "done" } }));
+    expect(counts(db)).toEqual([
+      { id: "2026-04-18", todo: 1, done: 1 },
+      { id: "2026-04-19", todo: 1, done: 0 },
+    ]);
+
+    // Moved: the emptied day loses its row.
+    schedule(db, c.id, "2026-04-18");
+    expect(counts(db)).toEqual([{ id: "2026-04-18", todo: 2, done: 1 }]);
+
+    syncDispatch(db, removeFromDailyList({ taskId: a.id }));
+    // As deleteTasks does: the task row, then its entries.
+    syncDispatch(
+      db,
+      action({
+        name: "deleteTaskRow",
+        args: {},
+        handler: function* () {
+          yield* deleteRows(tasksTable, [b.id]);
+          yield* deleteDailyEntriesByTaskIds({ taskIds: [b.id] });
+        },
+      })({}),
+    );
+    expect(counts(db)).toEqual([{ id: "2026-04-18", todo: 1, done: 0 }]);
+
+    syncDispatch(db, updateTask({ id: c.id, task: { state: "done" } }));
+    syncDispatch(db, updateTask({ id: c.id, task: { state: "todo" } }));
+    expect(counts(db)).toEqual([{ id: "2026-04-18", todo: 1, done: 0 }]);
+  });
+
+  it("leaves counts alone when a task's title changes", () => {
+    const db = createDBWithTaskStatsHooks();
+    const { section } = createProject(db);
+    const task = createTask(db, section.id, "count-title");
+    schedule(db, task.id, "2026-04-18");
+
+    let countWrites = 0;
+    db.afterChange(function* (_db, table) {
+      if (table === dailyTaskCountsTable) countWrites += 1;
+    });
+    syncDispatch(db, updateTask({ id: task.id, task: { title: "Renamed" } }));
+
+    expect(countWrites).toBe(0);
+    expect(counts(db)).toEqual([{ id: "2026-04-18", todo: 1, done: 0 }]);
+  });
+
+  it("stays exact when the same change is applied twice", () => {
+    const db = createDBWithTaskStatsHooks();
+    const { section } = createProject(db);
+    const task = createTask(db, section.id, "count-twice");
+    schedule(db, task.id, "2026-04-18");
+    const target = syncDispatch(
+      db,
+      createDailyList({ dailyList: { date: "2026-04-19" } }),
+    ) as DailyList;
+    const entry = runSelector(
+      db,
+      function* () {
+        return (yield* selectFrom(dailyEntriesTable, "byTaskId")
+          .where((q) => q.eq("taskId", task.id))
+          .first()) as DailyEntry;
+      },
+      [],
+    );
+    const moveEntry = action({
+      name: "moveEntryAsSyncWould",
+      args: {},
+      handler: function* () {
+        yield* upsert(dailyEntriesTable, [
+          { ...entry, dailyListId: target.id },
+        ]);
+      },
+    });
+
+    syncDispatch(db, moveEntry({}));
+    syncDispatch(db, moveEntry({}));
+
+    expect(counts(db)).toEqual([{ id: "2026-04-19", todo: 1, done: 0 }]);
+  });
+
+  it("migrates counts once from existing entries", () => {
+    const db = createDB();
+    const { section } = createProject(db);
+    const todo = createTask(db, section.id, "migrate-todo");
+    const done = createTask(db, section.id, "migrate-done");
+    syncDispatch(db, updateTask({ id: done.id, task: { state: "done" } }));
+    schedule(db, todo.id, "2026-04-18");
+    schedule(db, done.id, "2026-04-18");
+
+    syncDispatch(db, migrateDailyTaskCounts({}));
+    expect(counts(db)).toEqual([{ id: "2026-04-18", todo: 1, done: 1 }]);
+
+    // Without hooks only the migration writes counts, and it runs once.
+    schedule(db, createTask(db, section.id, "migrate-later").id, "2026-04-18");
+    syncDispatch(db, migrateDailyTaskCounts({}));
+    expect(counts(db)).toEqual([{ id: "2026-04-18", todo: 1, done: 1 }]);
   });
 });
 

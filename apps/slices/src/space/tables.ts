@@ -229,6 +229,16 @@ export const scheduledTodoTasksTable = defineTable("scheduled_todo_tasks", {
   .index("byProjectSectionId", ["projectSectionId"]);
 export type ScheduledTodoTask = ExtractSchema<typeof scheduledTodoTasksTable>;
 
+// Todo and done Tasks scheduled on a date, keyed by its "yyyy-MM-dd" so `byIds`
+// serves date ranges. Days without Tasks have no row. Derived per replica and
+// never synced; a DB that installs installProjectTaskStatsHooks must load it.
+export const dailyTaskCountsTable = defineTable("daily_task_counts", {
+  id: v.string(),
+  todo: v.number(),
+  done: v.number(),
+}).index("byIds", ["id"]);
+export type DailyTaskCounts = ExtractSchema<typeof dailyTaskCountsTable>;
+
 export const spaceMigrationsTable = defineTable("space_migrations", {
   id: v.string(),
   appliedAt: v.number(),

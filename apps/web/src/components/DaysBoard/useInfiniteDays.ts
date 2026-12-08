@@ -40,7 +40,7 @@ export const initialRenderedDays = (
 
 type Callbacks = {
   onRenderedChange: (rendered: RenderedDays) => void;
-  onFirstVisibleChange: (day: number) => void;
+  onVisibleChange: (first: number, last: number) => void;
   // At once on first layout, then after scrolling settles, so heavy views do
   // not follow every frame.
   onVisibleDaysChange: (first: number, last: number) => void;
@@ -54,7 +54,7 @@ class InfiniteDays {
   private anchor: { day: number; x: number } | null = null;
   private alignDay: number | null;
   private firstVisible: number;
-  private lastVisible = 0;
+  private lastVisible: number;
   // Brings `day` to the screen's start, or its end to the screen's end.
   private animation: {
     day: number;
@@ -75,6 +75,7 @@ class InfiniteDays {
     this.callbacks = callbacks;
     this.alignDay = initialDay;
     this.firstVisible = initialDay;
+    this.lastVisible = initialDay;
     this.rendered = initialRenderedDays(initialDay, overscan);
     this.observer = new ResizeObserver(this.update);
   }
@@ -191,15 +192,6 @@ class InfiniteDays {
   scrollBy(pixels: number) {
     this.stopAnimation();
     if (this.scroller) this.scroller.scrollLeft += pixels;
-  }
-
-  // Moves by the days that fit on screen.
-  page(direction: -1 | 1) {
-    const fullyVisible = Math.max(1, this.lastVisible - this.firstVisible);
-    this.scrollToDay(
-      (this.heading() ?? this.firstVisible) + direction * fullyVisible,
-      true,
-    );
   }
 
   // Moves by a day; a partly scrolled-off first day is revealed first.
@@ -324,11 +316,11 @@ class InfiniteDays {
 
     const firstDay = Number(first.dataset.day);
     const lastDay = Number(last.dataset.day);
-    this.lastVisible = lastDay;
     this.anchor = { day: firstDay, x: first.offsetLeft };
-    if (firstDay !== this.firstVisible) {
+    if (firstDay !== this.firstVisible || lastDay !== this.lastVisible) {
       this.firstVisible = firstDay;
-      this.callbacks.onFirstVisibleChange(firstDay);
+      this.lastVisible = lastDay;
+      this.callbacks.onVisibleChange(firstDay, lastDay);
     }
 
     // Keys move focus ahead of the scroll that follows it.
@@ -432,12 +424,15 @@ export function useInfiniteDays({
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
-  const [firstVisible, setFirstVisible] = useState(initialDay);
+  const [visible, setVisible] = useState({
+    first: initialDay,
+    last: initialDay,
+  });
   const [engine] = useState(
     () =>
       new InfiniteDays(overscan, initialDay, {
         onRenderedChange: () => {},
-        onFirstVisibleChange: () => {},
+        onVisibleChange: () => {},
         onVisibleDaysChange: () => {},
       }),
   );
@@ -446,7 +441,7 @@ export function useInfiniteDays({
   useLayoutEffect(() => {
     engine.setCallbacks({
       onRenderedChange: setRendered,
-      onFirstVisibleChange: setFirstVisible,
+      onVisibleChange: (first, last) => setVisible({ first, last }),
       onVisibleDaysChange,
     });
   }, [engine, onVisibleDaysChange]);
@@ -477,10 +472,6 @@ export function useInfiniteDays({
     (pixels: number) => engine.scrollBy(pixels),
     [engine],
   );
-  const page = useCallback(
-    (direction: -1 | 1) => engine.page(direction),
-    [engine],
-  );
 
   return {
     scrollerRef,
@@ -493,10 +484,10 @@ export function useInfiniteDays({
         mondaysBetween(rendered.base, rendered.from, monday) * WEEK_GAP,
       paddingRight: BLANK_DAYS * DAY_WIDTH,
     },
-    firstVisible,
+    firstVisible: visible.first,
+    lastVisible: visible.last,
     scrollToDay,
     scrollByDay,
     scrollBy,
-    page,
   };
 }

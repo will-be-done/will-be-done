@@ -50,7 +50,7 @@ import {
   OVERSCAN_DAYS,
   dataWindowDates,
 } from "./timelineWindow.ts";
-import { InfiniteScrollbar } from "./InfiniteScrollbar.tsx";
+import { TimelineMinimap } from "./TimelineMinimap.tsx";
 import { ProjectsSplit } from "../ProjectView/ProjectsSplit.tsx";
 import { SurfaceBackground } from "@/components/Background/Background.tsx";
 import {
@@ -338,10 +338,10 @@ const DaysTimeline = ({
     rendered,
     rowStyle,
     firstVisible,
+    lastVisible,
     scrollToDay,
     scrollByDay,
     scrollBy,
-    page,
   } = useInfiniteDays({
     overscan: OVERSCAN_DAYS,
     monday: (8 - startDate.getDay()) % 7,
@@ -504,11 +504,16 @@ const DaysTimeline = ({
                 })}
               </div>
             </div>
-            <InfiniteScrollbar
+            <TimelineMinimap
               areaRef={areaRef}
               scrollerRef={scrollerRef}
               scrollBy={scrollBy}
-              page={page}
+              scrollToDay={(day) => scrollToDay(day, false)}
+              startDate={startDate}
+              firstVisible={firstVisible}
+              lastVisible={lastVisible}
+              onJump={(day) => jumpTo(addDays(startDate, day))}
+              coveredWidth={stashTabInset + detailsInset}
             />
           </div>
         </div>
