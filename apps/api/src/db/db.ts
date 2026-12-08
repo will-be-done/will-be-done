@@ -45,6 +45,7 @@ import {
   migrateProjectSectionTaskStats,
   migrateScheduledTodoTasks,
   migrateDailyTaskCounts,
+  migratePresetBackgroundFiles,
   migrateSearchIndex,
   spaceStorageMigrationTables,
 } from "@will-be-done/slices/space";
@@ -384,6 +385,7 @@ export const getHyperDB = async (dbConfig: DBConfig) => {
       await asyncDispatch(hyperDB, migrateDailyTaskCounts({}));
       await migrateSearchIndex(hyperDB);
       await asyncDispatch(hyperDB, createInboxIfNotExists({}));
+      await asyncDispatch(hyperDB, migratePresetBackgroundFiles({}));
     }
 
     const result = { db: hyperDB, dbConfig, nextClock, clientId };

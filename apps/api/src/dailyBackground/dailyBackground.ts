@@ -1,4 +1,5 @@
 import {
+  type DB,
   asyncDispatch,
   selectAsync,
   selectFrom,
@@ -7,6 +8,7 @@ import {
 import { Clock, Effect, Schema } from "effect";
 import { action, selector } from "../builders";
 import { MainDatabase } from "../db/mainDatabase";
+import { getEnvConfig } from "../env";
 import { dailyBackgroundTable, type DailyBackground } from "./tables";
 
 const ROW_ID = "current";
@@ -25,6 +27,14 @@ export const currentDailyBackground = selector({
       .first();
   },
 });
+
+// Whether clients are offered a photo of the day, as the tRPC query answers.
+export const isDailyBackgroundAvailable = async (mainDB: DB) =>
+  Boolean(getEnvConfig().WBD_UNSPLASH_ACCESS_KEY) &&
+  (await selectAsync(mainDB, {
+    selector: currentDailyBackground,
+    args: {},
+  })) !== undefined;
 
 export const saveDailyBackground = action({
   name: "saveDailyBackground",

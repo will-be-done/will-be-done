@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
 import {
   dailyBackgroundAttachmentId,
+  type PresetBackground,
+  presetBackgroundAttachmentId,
+  presetBackgrounds,
+  presetByFileName,
   setBackground,
   setBackgroundPanelOpacity,
   timelineBackgroundParentId,
@@ -23,10 +27,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Slider } from "@/components/ui/slider.tsx";
 import {
-  type PresetBackground,
-  presetBackgrounds,
-  presetByFileName,
-  presetFileName,
+  presetUrl,
   unsplashAuthorUrl,
   unsplashUrl,
 } from "./presetBackgrounds.ts";
@@ -37,9 +38,6 @@ import {
 } from "./useBackground.ts";
 import { cn } from "@/lib/utils.ts";
 import { type DailyPhoto, useDailyPhoto } from "./dailyBackground.ts";
-
-const presetUrl = (preset: PresetBackground, thumb = false) =>
-  `${import.meta.env.BASE_URL}backgrounds/${thumb ? "thumbs/" : ""}${preset.id}.webp`;
 
 const linkClass = "underline underline-offset-2 hover:text-content";
 
@@ -90,41 +88,30 @@ export const BackgroundPicker = ({
     }
   };
 
-  const [pendingPresetId, setPendingPresetId] = useState<string>();
   const currentPreset =
-    current?.kind === "attachment"
-      ? presetByFileName(current.attachment.name)
-      : undefined;
+    current?.kind === "preset"
+      ? current.preset
+      : current?.kind === "attachment"
+        ? presetByFileName(current.attachment.name)
+        : undefined;
   const canUseDaily = parentId === timelineBackgroundParentId;
   const daily = useDailyPhoto(canUseDaily);
   const isDaily = current?.kind === "daily";
-  const pickDaily = () => {
-    if (isDaily) return;
+  const pick = (attachmentId: string) => {
     nextChoice();
-    void dispatch(
-      setBackground({ parentId, attachmentId: dailyBackgroundAttachmentId }),
-    ).catch((error: unknown) => {
-      toast("Couldn't set the background");
-      console.error("Couldn't set background", error);
-    });
+    void dispatch(setBackground({ parentId, attachmentId })).catch(
+      (error: unknown) => {
+        toast("Couldn't set the background");
+        console.error("Couldn't set background", error);
+      },
+    );
   };
-  const pickPreset = async (preset: PresetBackground) => {
-    if (preset.id === currentPreset?.id) return;
-    const thisChoice = nextChoice();
-    setPendingPresetId(preset.id);
-    try {
-      const response = await fetch(presetUrl(preset));
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const blob = await response.blob();
-      await upload(
-        new File([blob], presetFileName(preset), { type: "image/webp" }),
-        thisChoice,
-      );
-    } catch (error) {
-      toast("Couldn't load that photo");
-      console.error("Couldn't load preset background", error);
-    } finally {
-      setPendingPresetId(undefined);
+  const pickDaily = () => {
+    if (!isDaily) pick(dailyBackgroundAttachmentId);
+  };
+  const pickPreset = (preset: PresetBackground) => {
+    if (current?.kind !== "preset" || current.preset.id !== preset.id) {
+      pick(presetBackgroundAttachmentId(preset.id));
     }
   };
 
@@ -137,6 +124,13 @@ export const BackgroundPicker = ({
         <AttachmentThumb
           attachment={current.attachment}
           className="aspect-[16/9] h-auto w-full rounded-md"
+        />
+      )}
+      {current?.kind === "preset" && (
+        <img
+          src={presetUrl(current.preset)}
+          alt=""
+          className="aspect-[16/9] h-auto w-full rounded-md object-cover"
         />
       )}
       {isDaily && daily.url && (
@@ -261,11 +255,9 @@ export const BackgroundPicker = ({
               title={`${preset.alt}. Photo by ${preset.author}`}
               aria-label={`${preset.alt}, photo by ${preset.author}`}
               aria-pressed={currentPreset?.id === preset.id}
-              disabled={pendingPresetId !== undefined}
-              onClick={() => void pickPreset(preset)}
+              onClick={() => pickPreset(preset)}
               className={cn(
-                "relative aspect-[16/9] cursor-pointer overflow-hidden rounded-md bg-white/5 transition hover:brightness-110 disabled:cursor-wait",
-                pendingPresetId === preset.id && "animate-pulse",
+                "relative aspect-[16/9] cursor-pointer overflow-hidden rounded-md bg-white/5 transition hover:brightness-110",
                 currentPreset?.id === preset.id &&
                   "ring-2 ring-accent ring-inset",
               )}
@@ -360,7 +352,11 @@ export const SurfaceBackground = ({
     current?.kind === "attachment" ? current.attachment.id : undefined,
   );
   const daily = useDailyPhoto(isDaily);
-  const url = isDaily ? daily.url : attachmentUrl;
+  const url = isDaily
+    ? daily.url
+    : current?.kind === "preset"
+      ? presetUrl(current.preset)
+      : attachmentUrl;
   const windowPanelOpacity =
     coverWindow && url
       ? (current?.panelOpacity ?? defaultPanelOpacity)

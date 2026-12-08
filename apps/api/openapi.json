@@ -827,7 +827,7 @@
                           },
                           "backgroundAttachmentId": {
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
-                            "description": "Image attachment shown behind the project's board"
+                            "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board"
                           },
                           "isInbox": { "type": "boolean" },
                           "createdAt": {
@@ -1032,7 +1032,7 @@
                     ]
                   },
                   "backgroundAttachmentId": {
-                    "description": "An image attachment's ID to show behind the board",
+                    "description": "An image attachment's ID, or a built-in photo (`preset:<id>`), to show behind the board",
                     "anyOf": [
                       { "type": "string", "minLength": 1 },
                       { "type": "null" }
@@ -1148,7 +1148,7 @@
                         },
                         "backgroundAttachmentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
-                          "description": "Image attachment shown behind the project's board"
+                          "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board"
                         },
                         "isInbox": { "type": "boolean" },
                         "createdAt": {
@@ -1383,7 +1383,7 @@
                         },
                         "backgroundAttachmentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
-                          "description": "Image attachment shown behind the project's board"
+                          "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board"
                         },
                         "isInbox": { "type": "boolean" },
                         "createdAt": {
@@ -1587,7 +1587,7 @@
                     ]
                   },
                   "backgroundAttachmentId": {
-                    "description": "An image attachment's ID, or null to remove the background",
+                    "description": "An image attachment's ID, a built-in photo (`preset:<id>`), or null to remove the background",
                     "anyOf": [
                       { "type": "string", "minLength": 1 },
                       { "type": "null" }
@@ -1662,7 +1662,7 @@
                         },
                         "backgroundAttachmentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
-                          "description": "Image attachment shown behind the project's board"
+                          "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board"
                         },
                         "isInbox": { "type": "boolean" },
                         "createdAt": {
@@ -2172,7 +2172,7 @@
                         },
                         "backgroundAttachmentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
-                          "description": "Image attachment shown behind the project's board"
+                          "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board"
                         },
                         "isInbox": { "type": "boolean" },
                         "createdAt": {
@@ -13845,7 +13845,7 @@
                           },
                           "backgroundAttachmentId": {
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
-                            "description": "Image attachment shown behind the map"
+                            "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the map"
                           },
                           "createdAt": {
                             "type": "integer",
@@ -14047,7 +14047,7 @@
                 "properties": {
                   "title": { "type": "string", "minLength": 1 },
                   "backgroundAttachmentId": {
-                    "description": "An image attachment's ID to show behind the map",
+                    "description": "An image attachment's ID, or a built-in photo (`preset:<id>`), to show behind the map",
                     "anyOf": [
                       { "type": "string", "minLength": 1 },
                       { "type": "null" }
@@ -14092,7 +14092,7 @@
                         },
                         "backgroundAttachmentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
-                          "description": "Image attachment shown behind the map"
+                          "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the map"
                         },
                         "createdAt": {
                           "type": "integer",
@@ -14325,7 +14325,7 @@
                         },
                         "backgroundAttachmentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
-                          "description": "Image attachment shown behind the map"
+                          "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the map"
                         },
                         "createdAt": {
                           "type": "integer",
@@ -14615,7 +14615,7 @@
                     "type": "string"
                   },
                   "backgroundAttachmentId": {
-                    "description": "An image attachment's ID, or null to remove the background",
+                    "description": "An image attachment's ID, a built-in photo (`preset:<id>`), or null to remove the background",
                     "anyOf": [
                       { "type": "string", "minLength": 1 },
                       { "type": "null" }
@@ -14666,7 +14666,7 @@
                         },
                         "backgroundAttachmentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
-                          "description": "Image attachment shown behind the map"
+                          "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the map"
                         },
                         "createdAt": {
                           "type": "integer",

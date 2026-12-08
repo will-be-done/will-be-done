@@ -10,6 +10,7 @@ import {
   migrateProjectSectionTaskStats,
   migrateScheduledTodoTasks,
   migrateDailyTaskCounts,
+  migratePresetBackgroundFiles,
   projectSectionsTable,
   projectSectionTaskStatsTable,
   projectsTable,
@@ -33,6 +34,7 @@ import {
   spacesTable,
 } from "@will-be-done/slices/user";
 import type { SyncConfig } from "./syncTypes";
+import { requestDefaultBackgrounds } from "@/components/Background/defaultBackgrounds";
 import {
   demoGeneration,
   generateDemoBackup,
@@ -61,7 +63,7 @@ const installSpaceHooks = Effect.gen(function* () {
   installSearchIndexHooks(hyperDB);
 });
 
-const demoDbId = "e89b6c8f-1d6c-4bf4-9d27-478339773fc9";
+export const demoDbId = "e89b6c8f-1d6c-4bf4-9d27-478339773fc9";
 export const spaceDbType = "space";
 
 // Mindmap tables stay out so they load on demand when a mindmap is opened.
@@ -108,6 +110,7 @@ export const spaceDBConfig = (dbId: string) => {
       yield* database.dispatch(migrateProjectSectionTaskStats({}));
       yield* database.dispatch(migrateScheduledTodoTasks({}));
       yield* database.dispatch(migrateDailyTaskCounts({}));
+      yield* database.dispatch(migratePresetBackgroundFiles({}));
       installUndo(database.hyperDB);
       // Delayed so the first maintenance run does not slow down loading.
       yield* scheduleMaintenance(runSpaceMaintenance, "2 seconds");
@@ -133,11 +136,13 @@ export const demoSpaceDBConfig = () => {
           loadSpaceBackup({ backup: generateDemoBackup() }),
         );
         yield* database.dispatch(markDemoGenerated({ at: now }));
+        requestDefaultBackgrounds(demoDbId);
       }
       yield* database.preload(spacePreloadedTables);
       yield* database.dispatch(migrateProjectSectionTaskStats({}));
       yield* database.dispatch(migrateScheduledTodoTasks({}));
       yield* database.dispatch(migrateDailyTaskCounts({}));
+      yield* database.dispatch(migratePresetBackgroundFiles({}));
       installUndo(database.hyperDB);
       yield* scheduleMaintenance(runSpaceMaintenance, 0);
     }),

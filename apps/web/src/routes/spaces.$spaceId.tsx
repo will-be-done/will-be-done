@@ -15,6 +15,7 @@ import { initDbStore } from "@/store/load.ts";
 import { authUtils } from "@/lib/auth";
 import { isDemoMode } from "@/lib/demoMode";
 import {
+  demoDbId,
   demoSpaceDBConfig,
   spaceDBConfig,
   userDBConfig,
@@ -22,6 +23,7 @@ import {
 import { useFocusStore } from "@/store/focusSlice.ts";
 import { useEffect } from "react";
 import { captureWebAnalytics } from "@/lib/analytics";
+import { useDefaultBackgrounds } from "@/components/Background/useDefaultBackgrounds";
 import {
   InitialSyncGate,
   LoadingScreen,
@@ -81,6 +83,7 @@ function RouteComponent() {
 
               <GlobalListener />
               <ResetFocusOnNavigate />
+              <DefaultBackgrounds dbId={isDemoMode() ? demoDbId : spaceId} />
 
               <Outlet />
             </div>
@@ -89,6 +92,11 @@ function RouteComponent() {
       </ThemeProvider>
     </DBProvider>
   );
+}
+
+function DefaultBackgrounds({ dbId }: { dbId: string }) {
+  useDefaultBackgrounds(dbId);
+  return null;
 }
 
 function ResetFocusOnNavigate() {

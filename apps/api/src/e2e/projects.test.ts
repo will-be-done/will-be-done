@@ -133,6 +133,27 @@ test("covers every project operation", async () => {
       await updateProject(
         space.id,
         projectA.id,
+        { backgroundAttachmentId: "preset:mmcSaJrRuCM" },
+        options,
+      ),
+      200,
+    ).data.project.backgroundAttachmentId,
+  ).toBe("preset:mmcSaJrRuCM");
+  expect(
+    (
+      await updateProject(
+        space.id,
+        projectA.id,
+        { backgroundAttachmentId: "preset:unknown" },
+        options,
+      )
+    ).status,
+  ).toBe(400);
+  expect(
+    expectResponseStatus(
+      await updateProject(
+        space.id,
+        projectA.id,
         { backgroundAttachmentId: null },
         options,
       ),
