@@ -10,7 +10,7 @@ Under the hood, Will Be Done runs on [HyperDB](https://github.com/will-be-done/h
 
 [Try the live demo](https://demo.will-be-done.app) | [Use the cloud app](https://app.will-be-done.app/signup) | [Download desktop app](https://github.com/will-be-done/will-be-done/releases)
 
-<img width="3002" height="1908" alt="Will Be Done weekly planning view" src="https://github.com/user-attachments/assets/b36b1797-83f5-4eca-92c3-75dd7b42a2ac" />
+<img width="2904" height="1992" alt="Will Be Done weekly planning view" src="apps/landing/src/assets/timeline.png" />
 
 <img width="2000" height="1433" alt="Will Be Done weekly calendar view" src="apps/landing/src/assets/calendar-week.png" />
 
