@@ -1174,9 +1174,28 @@ export const setBackgroundPanelOpacity = action({
 
 const presetBackgroundIdsMigrationId = "preset-background-ids";
 
-// Presets used to be uploaded as files. Each replica rewrites the backgrounds
-// that show one to its preset ID once; link IDs are derived, so replicas
-// converge, and the server sweep deletes the files nothing lists anymore.
+function* allBackgroundLinks() {
+  return yield* selectFrom(itemAttachmentsTable, "byParentOrder").where((q) =>
+    q.eq("parentType", attachmentBackgroundType),
+  );
+}
+
+// The presets any surface shows, so the client can keep them offline.
+export const presetBackgroundIdsInUse = selector({
+  name: "presetBackgroundIdsInUse",
+  args: {},
+  handler: function* presetBackgroundIdsInUse() {
+    const ids = (yield* allBackgroundLinks()).flatMap(
+      (link) => presetBackgroundOf(link.attachmentId)?.id ?? [],
+    );
+    return [...new Set(ids)].sort();
+  },
+});
+
+// Presets used to be uploaded as files. Each replica rewrites links to such a
+// file to its preset ID once. In place, so a removal synced from a device
+// that has not migrated still deletes the link. The server sweep deletes the
+// files nothing lists anymore.
 export const migratePresetBackgroundFiles = action({
   name: "migratePresetBackgroundFiles",
   args: {},
@@ -1186,24 +1205,23 @@ export const migratePresetBackgroundFiles = action({
       .first();
     if (applied) return;
 
-    const shownLinks = new Map(
-      (yield* selectFrom(itemAttachmentsTable, "byParentOrder").where((q) =>
-        q.eq("parentType", attachmentBackgroundType),
-      )).map((link) => [link.parentId, link]),
-    );
-    const files = new Map(
+    const links = yield* allBackgroundLinks();
+    const presetOf = new Map(
       (yield* attachmentsByIds({
-        ids: [...new Set([...shownLinks.values()].map((l) => l.attachmentId))],
-      })).map((file) => [file.id, file]),
+        ids: [...new Set(links.map((link) => link.attachmentId))],
+      })).flatMap((file) => {
+        const preset = presetByFileName(file.name);
+        return preset ? [[file.id, preset] as const] : [];
+      }),
     );
-    for (const [parentId, link] of shownLinks) {
-      const file = files.get(link.attachmentId);
-      const preset = file && presetByFileName(file.name);
-      if (!preset || !(yield* backgroundOwnerExists(parentId))) continue;
-      yield* setBackground({
-        parentId,
-        attachmentId: presetBackgroundAttachmentId(preset.id),
-      });
+    const migrated = links.flatMap((link) => {
+      const preset = presetOf.get(link.attachmentId);
+      return preset
+        ? [{ ...link, attachmentId: presetBackgroundAttachmentId(preset.id) }]
+        : [];
+    });
+    if (migrated.length > 0) {
+      yield* withoutUndo(() => upsert(itemAttachmentsTable, migrated));
     }
     yield* upsert(spaceMigrationsTable, [
       { id: presetBackgroundIdsMigrationId, appliedAt: Date.now() },

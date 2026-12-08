@@ -1319,7 +1319,12 @@ describe("attachments", () => {
       }),
     );
 
+    const linkIdOf = (parentId: string) =>
+      read(db).links.find((link) => link.parentId === parentId)?.id;
+    const inboxLinkId = linkIdOf(inboxParent);
     syncDispatch(db, migratePresetBackgroundFiles({}));
+    // Same row, so a removal from a device that has not migrated deletes it.
+    expect(linkIdOf(inboxParent)).toBe(inboxLinkId);
     const backgroundOf = (parentId: string) =>
       selectSync(db, { selector: background, args: { parentId } });
     expect(backgroundOf(inboxParent)).toMatchObject({

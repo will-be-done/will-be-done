@@ -10,12 +10,18 @@ export const requestDefaultBackgrounds = (dbId: string) => {
   }
 };
 
-export const takeDefaultBackgroundsRequest = (dbId: string) => {
+export const hasDefaultBackgroundsRequest = (dbId: string) => {
   try {
-    const requested = localStorage.getItem(markerKey(dbId)) !== null;
-    localStorage.removeItem(markerKey(dbId));
-    return requested;
+    return localStorage.getItem(markerKey(dbId)) !== null;
   } catch {
     return false;
+  }
+};
+
+export const clearDefaultBackgroundsRequest = (dbId: string) => {
+  try {
+    localStorage.removeItem(markerKey(dbId));
+  } catch (error) {
+    console.warn("Couldn't clear the default backgrounds request", error);
   }
 };

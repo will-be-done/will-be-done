@@ -23,7 +23,10 @@ import {
 import { useFocusStore } from "@/store/focusSlice.ts";
 import { useEffect } from "react";
 import { captureWebAnalytics } from "@/lib/analytics";
-import { useDefaultBackgrounds } from "@/components/Background/useDefaultBackgrounds";
+import {
+  useDefaultBackgrounds,
+  usePresetBackgroundsOffline,
+} from "@/components/Background/useDefaultBackgrounds";
 import {
   InitialSyncGate,
   LoadingScreen,
@@ -83,7 +86,7 @@ function RouteComponent() {
 
               <GlobalListener />
               <ResetFocusOnNavigate />
-              <DefaultBackgrounds dbId={isDemoMode() ? demoDbId : spaceId} />
+              <Backgrounds dbId={isDemoMode() ? demoDbId : spaceId} />
 
               <Outlet />
             </div>
@@ -94,8 +97,9 @@ function RouteComponent() {
   );
 }
 
-function DefaultBackgrounds({ dbId }: { dbId: string }) {
+function Backgrounds({ dbId }: { dbId: string }) {
   useDefaultBackgrounds(dbId);
+  usePresetBackgroundsOffline();
   return null;
 }
 
