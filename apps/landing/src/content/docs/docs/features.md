@@ -23,7 +23,7 @@ upload your own image or pick one of the built-in photos from Unsplash, and
 remove it from the same menu. It shows behind the project's board, and behind
 its tasks in the projects panel under the timeline, calendar, and mindmaps.
 The timeline and each mindmap take their own background from the image button
-in their header; Today shares the timeline's. The timeline can also show a
+in their header; Today and the calendar share the timeline's. The timeline can also show a
 photo of the day: a new photo from Unsplash each day, which stays on your
 device and keeps showing while you're offline. With a background set, the panel
 opacity slider makes the cards and panels over it more or less see-through.

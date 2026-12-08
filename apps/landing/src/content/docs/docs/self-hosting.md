@@ -87,7 +87,7 @@ addresses.
 
 ## Photo of the day
 
-The timeline and Today can show a new background photo from Unsplash every
+The timeline, Today, and the calendar can show a new background photo from Unsplash every
 day. The server picks one photo a day for all users, and each device keeps its
 last photo so it still shows offline. The option stays hidden until you give
 the server an Unsplash access key:
