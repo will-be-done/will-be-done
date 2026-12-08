@@ -49,8 +49,14 @@ Release-note `.webp` files are history; never touch them. Several files in `src/
 | `assets/desktop.png` | today page in a macOS window over a wallpaper | 1200x799 @2, composed to 2604x1748 |
 | `assets/quick-add-full.png`, `quick-add.png` | desktop quick-add popup over a wallpaper, plus a crop | 500x160 @2, composed |
 | `assets/phone.png` | mobile today page in an iPhone frame | 393x852 @3, composed to 1284x2778 |
+| `assets/mobile.png` | README only: two phones (today, Finance project trimmed to 2 per section) | `phone` + `phone-project`, composed to 1920x1920 |
 
-The README embeds `timeline.png`, `calendar-week.png` and `mindmap.png` straight from `apps/landing/src/assets`. Do not use GitHub `user-attachments` URLs: you cannot upload to them.
+The README uses only local files: `timeline`, `calendar-week`, `mindmap`, `mobile` from `apps/landing/src/assets`, and `public/project.png` and `public/today.png` in its Screenshots table.
+
+Before finishing, grep the README for `user-attachments`. Any image hosted on GitHub never updates with the landing files:
+1. Download it: `curl -sL -o x https://github.com/user-attachments/assets/<id>`. These URLs are public.
+2. See which page it shows.
+3. Point it at the matching local file, or add a capture for it as was done for `mobile.png`. You cannot upload to `user-attachments`.
 
 The homepage carousel sizes every slide from `timeline.png` through an invisible `<img>`, so keep that file's aspect ratio. Every other file keeps its old pixel size, so no page code needs to change.
 
@@ -111,7 +117,7 @@ Read the results before publishing (`magick montage -label '%f' "$OUT"/out/*.png
 - **iPhone frame:**
   - The committed `phone.png` is a composite, so it can't be used as the frame again. `assets/iphone-frame.png` is the original frame (old app screen inside) and is the only input `compose.sh` uses.
   - Screen rect: x 73–1211, y 152–2627, radius about 170. The app starts at y 289, under the status bar.
-  - A browser capture has no safe area, so the 137px status strip is filled by stretching the capture's top row (sky). The frame's status text, recoloured dark (`STATUS_COLOR`), and the dynamic island are pasted back on top.
+  - A browser capture has no safe area, so the 137px status strip is filled by stretching the capture's top 20 rows and blurring them. A single stretched row made visible vertical streaks over the ocean photo. The frame's status text, recoloured dark (`STATUS_COLOR`), and the dynamic island are pasted back on top.
   - If you change backgrounds, check the status bar contrast.
 - **Dates move.** The demo seeds relative to today, and the click targets ("Set up staging environment", "Record product demo vid", "Audit accessibility on form inputs", "Implement JWT refresh") are demo titles. If a shot fails, look at a raw capture and pick another visible title. `bad_day2` uses last week's Monday.
 - **`publish.sh` maps `project`, `today` and `screen` to `public/`.** `src/assets/project.png` exists but is unused.

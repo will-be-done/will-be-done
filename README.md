@@ -98,14 +98,14 @@ The Docker server hosts the web app, stores server-side data under `/var/lib/wil
   <tr>
     <td width="50%">
       <img
-        src="https://github.com/user-attachments/assets/4f9f5973-e1ba-4d03-af28-5f04f5891ed8"
+        src="apps/landing/public/project.png"
         alt="Project board"
         width="100%"
       />
     </td>
     <td width="50%">
       <img
-        src="https://github.com/user-attachments/assets/7d9f606e-1203-4dce-a82b-9b39ce631a99"
+        src="apps/landing/src/assets/timeline.png"
         alt="Weekly timeline"
         width="100%"
       />
@@ -118,14 +118,14 @@ The Docker server hosts the web app, stores server-side data under `/var/lib/wil
   <tr>
     <td width="50%">
       <img
-        src="https://github.com/user-attachments/assets/effaffd0-4d59-4631-a785-af0b459030c5"
+        src="apps/landing/public/today.png"
         alt="Today view"
         width="100%"
       />
     </td>
     <td width="50%">
       <img
-        src="https://github.com/user-attachments/assets/36d60659-8725-49cc-807b-79cfa21b88ce"
+        src="apps/landing/src/assets/mobile.png"
         alt="Mobile view"
         width="100%"
       />

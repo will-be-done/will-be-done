@@ -39,20 +39,31 @@ magick $T/wp_d.png $T/win_sh.png -geometry +22+19 -composite $T/win_r.png -geome
 
 # Phone. Frame screen: x 73..1211 (1139 wide), y 152..2627, corner radius ~170.
 # The browser has no status bar, so the app starts 137px (47pt) lower; fill that strip by
-# stretching the capture's top row (sky), then paste back the frame's status text (recoloured
+# stretching and blurring the capture's top 20 rows (sky), then paste back the frame's status text (recoloured
 # dark for a light photo) and dynamic island, and redraw the home indicator.
-magick raw/phone.png -resize 1139x $T/ph_full.png
-magick $T/ph_full.png -crop 1139x1+0+2 +repage -resize 1139x137! $T/ph_top.png
-magick -size 1139x2475 xc:none $T/ph_top.png -geometry +0+0 -composite \( $T/ph_full.png -crop 1139x2338+0+0 +repage \) -geometry +0+137 -composite \
-  \( -size 1139x2475 xc:none -fill white -draw "roundrectangle 0,0,1138,2474,170,170" \) -compose DstIn -composite $T/ph_layer.png
-magick $T/ph_layer.png -fill 'rgba(255,255,255,0.9)' -draw "roundrectangle 374,2596,764,2610,7,7" $T/ph_layer.png
 STATUS_COLOR=${STATUS_COLOR:-black}
 magick "$FRAME" -crop 220x80+150+192 +repage -colorspace gray -level 10%,90% $T/st_l_a.png
 magick "$FRAME" -crop 270x80+890+192 +repage -colorspace gray -level 10%,90% $T/st_r_a.png
 magick -size 220x80 xc:$STATUS_COLOR $T/st_l_a.png -alpha off -compose CopyOpacity -composite $T/st_l.png
 magick -size 270x80 xc:$STATUS_COLOR $T/st_r_a.png -alpha off -compose CopyOpacity -composite $T/st_r.png
 magick "$FRAME" -crop 370x96+458+186 +repage \( -size 370x96 xc:none -fill white -draw "roundrectangle 4,4,365,91,44,44" \) -compose DstIn -composite $T/island.png
-magick "$FRAME" $T/ph_layer.png -geometry +73+152 -composite $T/st_l.png -geometry +150+192 -composite \
-  $T/st_r.png -geometry +890+192 -composite $T/island.png -geometry +458+186 -composite out/phone.png
+phone() { # raw-capture out
+  magick "$1" -resize 1139x $T/ph_full.png
+  magick $T/ph_full.png -crop 1139x20+0+0 +repage -resize 1139x137! -blur 0x10 $T/ph_top.png
+  magick -size 1139x2475 xc:none $T/ph_top.png -geometry +0+0 -composite \( $T/ph_full.png -crop 1139x2338+0+0 +repage \) -geometry +0+137 -composite \
+    \( -size 1139x2475 xc:none -fill white -draw "roundrectangle 0,0,1138,2474,170,170" \) -compose DstIn -composite $T/ph_layer.png
+  magick $T/ph_layer.png -fill 'rgba(255,255,255,0.9)' -draw "roundrectangle 374,2596,764,2610,7,7" $T/ph_layer.png
+  magick "$FRAME" $T/ph_layer.png -geometry +73+152 -composite $T/st_l.png -geometry +150+192 -composite \
+    $T/st_r.png -geometry +890+192 -composite $T/island.png -geometry +458+186 -composite "$2"
+}
+phone raw/phone.png out/phone.png
+
+# README mobile.png: today and a project side by side, 1920x1920, over the darkened mountain photo.
+if [ -f raw/phone-project.png ]; then
+  phone raw/phone-project.png $T/phone-project.png
+  magick "$BG/mmcSaJrRuCM.webp" -resize 1920x1920^ -gravity center -extent 1920x1920 -blur 0x12 -fill black -colorize 45% $T/wp_m.png
+  magick out/phone.png -resize 50% $T/m1.png; magick $T/phone-project.png -resize 50% $T/m2.png
+  magick $T/wp_m.png $T/m1.png -gravity NorthWest -geometry +258+265 -composite $T/m2.png -geometry +1020+265 -composite out/mobile.png
+fi
 
 identify out/*.png | awk '{print $1, $3}'

@@ -28,10 +28,10 @@ async function trimTimeline(p, route = '/spaces/demo/timeline') {
   await trimColumns(p, 'dailyList', 'KeyR', TIMELINE_KEEP);
   await go(p, route);
 }
-async function trimProject(p) {
-  await go(p, PROJECT);
-  await trimColumns(p, 'projectSection', 'KeyD', PROJECT_KEEP);
-  await go(p, PROJECT); // also drops the undo toast
+async function trimProject(p, route = PROJECT, keeps = PROJECT_KEEP) {
+  await go(p, route);
+  await trimColumns(p, 'projectSection', 'KeyD', keeps);
+  await go(p, route); // also drops the undo toast
 }
 const clickText = async (p, t) => {
   await p.getByText(t, { exact: false }).first().click();
@@ -153,6 +153,13 @@ async function shot(name, opts, fn) {
   await shot('phone', { viewport: { width: 393, height: 852 }, dpr: 3, mobile: true }, async (p, out) => {
     await go(p, '/spaces/demo/dates');
     await pickBg(p, 'mountain');
+    await p.screenshot({ path: out });
+  });
+
+  // Second phone of the README's mobile.png.
+  await shot('phone-project', { viewport: { width: 393, height: 852 }, dpr: 3, mobile: true }, async (p, out) => {
+    await trimProject(p, '/spaces/demo/projects/p-finance', [2]);
+    await pickProjectBg(p, 'ocean');
     await p.screenshot({ path: out });
   });
 
