@@ -213,15 +213,6 @@ const everythingElse = [
               </svg>
               GitHub
             </a>
-            <button
-              data-open-modal
-              class="inline-flex cursor-pointer items-center gap-1.5 text-slate-400 transition-colors hover:text-white"
-            >
-              <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M8 5v14l11-7z" />
-              </svg>
-              Watch the demo
-            </button>
             <a
               href="/download/"
               class="group inline-flex items-center gap-1.5 text-slate-400 transition-colors hover:text-white"
@@ -1500,34 +1491,6 @@ const everythingElse = [
     </main>
 
     <SiteFooter />
-
-    <!-- Video modal (native dialog) -->
-    <dialog
-      id="video-modal"
-      class="m-auto w-full max-w-4xl overflow-visible rounded-xl bg-transparent p-4 backdrop:bg-black/80 backdrop:backdrop-blur-sm"
-    >
-      <div class="relative">
-        <button
-          id="close-modal"
-          class="absolute right-0 z-10 rounded-full bg-black/70 p-2 text-white/70 ring-1 ring-white/10 backdrop-blur-sm transition-colors hover:text-white"
-          style="top: -50px;"
-          aria-label="Close video"
-        >
-          <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-        <video
-          id="modal-video"
-          controls
-          playsinline
-          class="w-full rounded-xl bg-black shadow-2xl ring-1 ring-white/10"
-        >
-          <source src="/site_embed_1080p.webm" type="video/webm" />
-          <source src="/site_embed_1080p.mp4" type="video/mp4" />
-        </video>
-      </div>
-    </dialog>
   </PageBackdrop>
 
   <script type="application/ld+json" is:inline set:html={serialiseJsonLd(faqSchema)} />
@@ -1540,80 +1503,6 @@ const everythingElse = [
 </style>
 
 <script>
-  // Video modal
-  const modal = document.getElementById('video-modal') as HTMLDialogElement;
-  const modalVideo = document.getElementById('modal-video') as HTMLVideoElement;
-  let videoSessionOpen = false;
-  let videoCompleted = false;
-  let videoCloseReason = 'unknown';
-
-  const playbackProperties = () => {
-    const watchedSeconds = Math.round(modalVideo.currentTime * 10) / 10;
-    const durationSeconds = Number.isFinite(modalVideo.duration)
-      ? Math.round(modalVideo.duration * 10) / 10
-      : 0;
-    const watchedPercentage = durationSeconds > 0
-      ? Math.min(100, Math.round((watchedSeconds / durationSeconds) * 100))
-      : 0;
-
-    return {
-      watched_seconds: watchedSeconds,
-      watched_percentage: watchedPercentage,
-      video_duration_seconds: durationSeconds,
-    };
-  };
-
-  const closeVideo = (reason: string) => {
-    if (!modal.open) return;
-    videoCloseReason = reason;
-    modal.close();
-  };
-
-  document.querySelectorAll('[data-open-modal]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      videoSessionOpen = true;
-      videoCompleted = false;
-      videoCloseReason = 'unknown';
-      modal.showModal();
-      void modalVideo.play();
-      window.posthog?.capture('demo_video_opened');
-    });
-  });
-
-  document.getElementById('close-modal')?.addEventListener('click', () => {
-    closeVideo('button');
-  });
-
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal) {
-      closeVideo('backdrop');
-    }
-  });
-
-  modal.addEventListener('cancel', () => {
-    videoCloseReason = 'escape';
-  });
-
-  modal.addEventListener('close', () => {
-    if (!videoSessionOpen) return;
-
-    window.posthog?.capture('demo_video_closed', {
-      ...playbackProperties(),
-      close_reason: videoCloseReason,
-      completed: videoCompleted,
-    });
-    modalVideo.pause();
-    modalVideo.currentTime = 0;
-    videoSessionOpen = false;
-  });
-
-  modalVideo.addEventListener('ended', () => {
-    if (!videoSessionOpen || videoCompleted) return;
-
-    videoCompleted = true;
-    window.posthog?.capture('demo_video_completed', playbackProperties());
-  });
-
   // Screenshot carousel
   (() => {
     const AUTO_INTERVAL = 9000;
