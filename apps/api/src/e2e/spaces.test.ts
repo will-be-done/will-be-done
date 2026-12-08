@@ -25,7 +25,7 @@ test("covers every space operation and authentication boundaries", async () => {
     expect(
       projects.data.projects.find(({ isInbox }) => isInbox)
         ?.backgroundAttachmentId,
-    ).toBe("preset:vYc1k5x_f7I");
+    ).toBeNull();
   }
 
   const listed = await coverOperation("listSpaces", listSpaces(options), 200);

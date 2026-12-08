@@ -1343,37 +1343,37 @@ describe("attachments", () => {
     expect(attachmentIdOf(backgroundOf(inboxParent))).toBe("wave");
   });
 
-  test("default backgrounds fill only surfaces without one", () => {
-    const backgroundsOf = (db: HyperDB, inboxId: string) =>
-      [timelineBackgroundParentId, projectBackgroundParentId(inboxId)].map(
-        (parentId) =>
-          read(db).links.find((link) => link.parentId === parentId)
-            ?.attachmentId,
-      );
+  test("the default background fills only an empty timeline", () => {
+    const timeline = (db: HyperDB) =>
+      read(db).links.map(({ parentId, attachmentId }) => [
+        parentId,
+        attachmentId,
+      ]);
 
     const fresh = createDB();
-    const freshInbox = syncDispatch(fresh, createInboxIfNotExists({}));
+    syncDispatch(fresh, createInboxIfNotExists({}));
     syncDispatch(fresh, setDefaultBackgrounds({ timelineDaily: false }));
-    expect(backgroundsOf(fresh, freshInbox.id)).toEqual([
-      "preset:mmcSaJrRuCM",
-      "preset:vYc1k5x_f7I",
+    expect(timeline(fresh)).toEqual([
+      [timelineBackgroundParentId, "preset:mmcSaJrRuCM"],
     ]);
 
     const daily = createDB();
-    const dailyInbox = syncDispatch(daily, createInboxIfNotExists({}));
-    addFile(daily, "f1");
+    syncDispatch(daily, setDefaultBackgrounds({ timelineDaily: true }));
+    expect(timeline(daily)).toEqual([
+      [timelineBackgroundParentId, dailyBackgroundAttachmentId],
+    ]);
+
+    const chosen = createDB();
+    addFile(chosen, "f1");
     syncDispatch(
-      daily,
+      chosen,
       setBackground({
-        parentId: projectBackgroundParentId(dailyInbox.id),
+        parentId: timelineBackgroundParentId,
         attachmentId: "f1",
       }),
     );
-    syncDispatch(daily, setDefaultBackgrounds({ timelineDaily: true }));
-    expect(backgroundsOf(daily, dailyInbox.id)).toEqual([
-      dailyBackgroundAttachmentId,
-      "f1",
-    ]);
+    syncDispatch(chosen, setDefaultBackgrounds({ timelineDaily: true }));
+    expect(timeline(chosen)).toEqual([[timelineBackgroundParentId, "f1"]]);
   });
 
   test("a background keeps its panel opacity when its image is replaced", () => {

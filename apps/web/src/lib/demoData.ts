@@ -1,7 +1,15 @@
 import { format, startOfWeek, addDays, subWeeks } from "date-fns";
 import { generateNKeysBetween } from "fractional-indexing-jittered";
 import { selectFrom, upsert, v } from "@will-be-done/hyperdb";
-import { type Backup, spaceMigrationsTable } from "@will-be-done/slices/space";
+import {
+  type Backup,
+  attachmentBackgroundType,
+  mindmapBackgroundParentId,
+  presetBackgroundAttachmentId,
+  presetBackgrounds,
+  projectBackgroundParentId,
+  spaceMigrationsTable,
+} from "@will-be-done/slices/space";
 import { action, selector } from "@/store/builders";
 import { generateTimelineTasks } from "./demoTimelineTasks";
 
@@ -1607,6 +1615,7 @@ export function generateDemoBackup(): Backup {
     },
   ];
 
+  const mindmapRows = demoMindmapRows(t(2_000_000));
   return {
     projects,
     projectSections,
@@ -1616,6 +1625,35 @@ export function generateDemoBackup(): Backup {
     // Retain the serialized key for backup compatibility.
     dailyEntries: [...dailyEntries, ...timeline.dailyEntries],
     notes,
-    ...demoMindmapRows(t(2_000_000)),
+    ...mindmapRows,
+    itemAttachments: randomPresetBackgrounds(
+      [
+        ...projects
+          .filter((project) => !project.isInbox)
+          .map((project) => projectBackgroundParentId(project.id)),
+        ...(mindmapRows.mindmaps ?? []).map((mindmap) =>
+          mindmapBackgroundParentId(mindmap.id),
+        ),
+      ],
+      base,
+    ),
   };
 }
+
+// A different random photo behind each surface while there are enough.
+const randomPresetBackgrounds = (
+  parentIds: string[],
+  createdAt: number,
+): NonNullable<Backup["itemAttachments"]> => {
+  const shuffled = [...presetBackgrounds].sort(() => Math.random() - 0.5);
+  return parentIds.map((parentId, index) => ({
+    id: `demo-background-${parentId}`,
+    attachmentId: presetBackgroundAttachmentId(
+      shuffled[index % shuffled.length]!.id,
+    ),
+    parentType: attachmentBackgroundType,
+    parentId,
+    orderToken: K[0]!,
+    createdAt,
+  }));
+};

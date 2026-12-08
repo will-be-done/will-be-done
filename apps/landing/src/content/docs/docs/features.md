@@ -27,8 +27,8 @@ in their header; Today and the calendar share the timeline's. The timeline can a
 photo of the day: a new photo from Unsplash each day, which stays on your
 device and keeps showing while you're offline. With a background set, the panel
 opacity slider makes the cards and panels over it more or less see-through. A new
-space starts with a photo behind the timeline and the inbox; change or remove
-them from the same menus.
+space starts with a photo behind the timeline; change or remove it from the
+same menu.
 
 Spaces separate your projects and schedules. For example, work and personal
 tasks can live in different spaces.

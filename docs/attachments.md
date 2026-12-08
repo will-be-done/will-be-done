@@ -42,13 +42,14 @@ the rules that keep the two halves consistent.
   shows no background for one, as with `unsplash:daily`, so this needed no
   sync version bump.
   A new space starts with `setDefaultBackgrounds`: the photo of the day (or a
-  preset when the server has none) on the timeline and a preset on the inbox.
+  preset when the server has none) on the timeline.
   The v1 API calls it on `createSpace`. The web calls it only on the device
   that created the space, from a localStorage marker cleared once the
   defaults persist, because a space that merely looks empty may not have
   synced yet
   ([`defaultBackgrounds.ts`](../apps/web/src/components/Background/defaultBackgrounds.ts)).
-  The demo sets the same marker whenever it regenerates.
+  The demo sets the same marker whenever it regenerates, and its backup gives
+  each project but the inbox, and each mindmap, a random preset.
   The service worker caches preset images only once requested, so the space
   page requests the presets its surfaces show to keep them offline.
 - **Inline references** are `![name](wbd-attachment:<id>)` in a title or
