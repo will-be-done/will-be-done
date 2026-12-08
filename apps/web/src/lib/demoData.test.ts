@@ -38,7 +38,13 @@ describe("generateDemoBackup", () => {
 });
 
 describe("demo timeline", () => {
-  it("fills 120 days around today with 1-10 tasks, done in the past", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("fills 120 days around today with 1-10 tasks, done only in the past", () => {
+    const today = new Date(2026, 11, 9, 12);
+    vi.useFakeTimers({ now: today });
     const backup = generateDemoBackup();
     const tasksById = new Map(backup.tasks.map((task) => [task.id, task]));
     const listDates = new Map(
@@ -50,7 +56,6 @@ describe("demo timeline", () => {
       byDate.set(date, [...(byDate.get(date) ?? []), entry.taskId!]);
     }
 
-    const today = new Date();
     for (let offset = -120; offset <= 120; offset++) {
       const date = format(addDays(today, offset), "yyyy-MM-dd");
       const taskIds = byDate.get(date) ?? [];
@@ -59,6 +64,12 @@ describe("demo timeline", () => {
       if (offset < -14) {
         expect(
           taskIds.every((id) => tasksById.get(id)?.state === "done"),
+          date,
+        ).toBe(true);
+      }
+      if (offset > 0) {
+        expect(
+          taskIds.every((id) => tasksById.get(id)?.state === "todo"),
           date,
         ).toBe(true);
       }

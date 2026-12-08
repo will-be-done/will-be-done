@@ -33,7 +33,9 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog.tsx";
 import { generateTestBackup } from "@/lib/generateTestData.ts";
-import { generateDemoBackup } from "@/lib/demoData.ts";
+import { generateDemoBackup, markDemoGenerated } from "@/lib/demoData.ts";
+import { isDemoMode } from "@/lib/demoMode";
+import { asyncDispatch } from "@will-be-done/hyperdb";
 import { captureWebAnalytics } from "@/lib/analytics";
 import { useOpenProject } from "@/hooks/useOpenProject.ts";
 import {
@@ -455,7 +457,16 @@ const GenerateTestDataButton = () => {
                 "Replace all data in this space with the demo data? This can't be undone.",
               )
             ) {
-              void restoreSpaceBackup(db, generateDemoBackup());
+              void (async () => {
+                await restoreSpaceBackup(db, generateDemoBackup());
+                // Otherwise the next start can replace it as stale.
+                if (isDemoMode()) {
+                  await asyncDispatch(
+                    db,
+                    markDemoGenerated({ at: Date.now() }),
+                  );
+                }
+              })();
             }
           }}
           className="cursor-pointer text-[11px] text-content-tinted/40 hover:text-accent transition-colors"

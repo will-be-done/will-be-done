@@ -1519,6 +1519,19 @@ export function generateDemoBackup(): Backup {
     ],
   ];
 
+  // Nothing scheduled after today can be done yet.
+  const todayDMY = dmy(today);
+  const futureTaskIds = new Set(
+    days.flatMap((date, i) =>
+      dmy(date) > todayDMY ? (dailyEntrySlots[i] ?? []) : [],
+    ),
+  );
+  const curatedTasks = backupTasks.map((task) =>
+    futureTaskIds.has(task.id)
+      ? { ...task, state: "todo" as const, lastToggledAt: 0 }
+      : task,
+  );
+
   // Previous week: mix of completed tasks and overdue tasks not done last week.
   const previousDailyEntrySlots: string[][] = [
     /* Mon */ ["tk-ov-1", "tk-ov-2", "tk-rd-2", "tk-hr-2"],
@@ -1597,7 +1610,7 @@ export function generateDemoBackup(): Backup {
   return {
     projects,
     projectSections,
-    tasks: [...backupTasks, ...timeline.tasks],
+    tasks: [...curatedTasks, ...timeline.tasks],
     taskTemplates: [],
     dailyLists: [...dailyLists, ...timeline.dailyLists],
     // Retain the serialized key for backup compatibility.
