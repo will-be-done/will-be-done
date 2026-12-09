@@ -7,6 +7,7 @@ import {
   SubscribableDB,
 } from "@will-be-done/hyperdb";
 import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
+import { exposeHyperDBTraces } from "@will-be-done/hyperdb/tracing";
 import { hyperDBStrictOptions } from "@will-be-done/slices";
 import { dbIdTrait } from "@will-be-done/slices/traits";
 import { getDevtoolsEnabled } from "@/lib/devtools";
@@ -21,6 +22,8 @@ import {
 } from "@will-be-done/slices/space";
 
 const startupQueues = new Map<string, Promise<void>>();
+
+let tracesExposed = false;
 
 const READS_QUIET_MS = 50;
 const READS_SETTLE_MAX_MS = 3000;
@@ -77,6 +80,11 @@ export const createStoreDbs = async (
     process.env.NODE_ENV === "development" || getDevtoolsEnabled()
       ? "default"
       : "disabled";
+  if (tracer !== "disabled" && !tracesExposed) {
+    // Agents and e2e tests read traces from globalThis.__hyperdbTraces.
+    exposeHyperDBTraces({ record: true, maxTraces: 10_000 });
+    tracesExposed = true;
+  }
 
   const persistentDB = await withStoreStartupLock(dbName, async () => {
     const persistentDriver = await openPersistentDriver(dbName);
@@ -89,7 +97,7 @@ export const createStoreDbs = async (
       });
 
     if (syncConfig.dbType === "space") {
-      const migrationDB = createPersistentDB("migration");
+      const migrationDB = createPersistentDB(`${syncConfig.dbType}-migration`);
       await execAsync(migrationDB.loadTables([spaceMigrationsTable]));
       const migrationApplied = await selectAsync(migrationDB, {
         selector: areSpaceStorageMigrationsApplied,
@@ -102,7 +110,7 @@ export const createStoreDbs = async (
       }
     }
 
-    const db = createPersistentDB("persistent");
+    const db = createPersistentDB(syncConfig.dbType);
     await execAsync(db.loadTables(syncConfig.persistDBTables));
     await preparePersistentDB?.(db);
     if (syncConfig.dbType === "space") await migrateSearchIndex(db);
@@ -113,7 +121,7 @@ export const createStoreDbs = async (
     traits: [dbIdTrait(syncConfig.dbType, syncConfig.dbId)],
     tracer,
     ...hyperDBStrictOptions,
-    dbName: "hybrid-cache",
+    dbName: `${syncConfig.dbType}-cache`,
   });
   let lastStorageReadAt = 0;
   const syncSubDb = new SubscribableDB(

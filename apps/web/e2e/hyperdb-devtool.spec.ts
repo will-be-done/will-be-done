@@ -44,7 +44,7 @@ test("shows new HyperDB actions when the devtool is enabled", async ({
     .locator("option")
     .evaluateAll((options) =>
       options
-        .filter((option) => option.textContent === "persistent")
+        .filter((option) => option.textContent === "space")
         .at(-1)
         ?.getAttribute("value"),
     );

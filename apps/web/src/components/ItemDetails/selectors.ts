@@ -5,7 +5,6 @@ import {
   dailyEntryDateOfTask,
   type Item,
   itemAttachments,
-  mindmapsOfItem,
   noteType,
   projectOfProjectSectionOrDefault,
   projectSectionsByProjectId,
@@ -28,7 +27,7 @@ const detailsArgs = {
 };
 
 // Reads what the details bodies show besides the item itself. Keep it in step
-// with the bodies' selectors. It takes plain fields so a conversion can read
+// with the bodies' selectors, except the mindmaps row, which loads on its own. It takes plain fields so a conversion can read
 // ahead for an item that doesn't exist yet.
 export const itemDetailsData = selector({
   name: "itemDetailsData",
@@ -44,7 +43,6 @@ export const itemDetailsData = selector({
     });
     yield* projectSectionsByProjectId({ projectId: project.id });
     yield* itemAttachments({ parentType: type, parentId: id });
-    yield* mindmapsOfItem({ id });
     if (type === noteType) return;
 
     yield* checklistItemChildren({ parentId: id, parentType: type });
