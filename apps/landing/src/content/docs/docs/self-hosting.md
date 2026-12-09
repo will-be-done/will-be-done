@@ -65,6 +65,38 @@ For HTTPS access, put a reverse proxy in front of port 3000 and allow WebSocket
 connections for sync. Use the resulting base URL in your browser or
 [desktop app](/docs/install/).
 
+Your server is separate from the cloud app. An account on it is a new account,
+even with the same email and password, and it never syncs with the cloud. To
+sync your devices through your server, sign in to it on each of them: open its
+address in the browser, or set it as the desktop app's **Server URL**. To move
+existing data, export a [space backup](/docs/features/#imports-and-space-backups)
+from the cloud app and import it on your server.
+
+## Google sign-in
+
+The sign-in page offers Google once you give the server a Google OAuth client:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials),
+   configure the OAuth consent screen, then choose **Create credentials →
+   OAuth client ID**.
+2. Choose **Web application**, and add your server's address followed by
+   `/api/auth/google/callback` as an authorized redirect URI, for example
+   `https://todo.example.com/api/auth/google/callback`.
+3. Pass the client ID, the client secret, and your server's address to the
+   container, and recreate it:
+
+   ```sh
+   -e WBD_GOOGLE_CLIENT_ID=<client id> \
+   -e WBD_GOOGLE_CLIENT_SECRET=<client secret> \
+   -e WBD_GOOGLE_PUBLIC_APP_URL=https://todo.example.com
+   ```
+
+   With Docker Compose, add them under `environment:`.
+
+Set all three together. The address must use HTTPS, except on `localhost`, and
+have no path such as `/app`. The desktop app signs in with Google
+through the same server.
+
 ## Calendar connections
 
 The server fetches events from the calendars users connect, so it stores their

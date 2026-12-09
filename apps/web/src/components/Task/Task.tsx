@@ -94,6 +94,7 @@ import {
   useFocusStore,
   parseColumnKey,
   scrollFocusedIntoView,
+  removePreparedTextInput,
 } from "@/store/focusSlice.ts";
 
 import { useCurrentDate } from "../DaysBoard/hooks";
@@ -1399,6 +1400,7 @@ export const PreloadedTaskComp = ({
   }, []);
 
   const handleTitleFocus = useCallback(() => {
+    removePreparedTextInput();
     setTitleCaretOffset(undefined);
     useFocusStore.getState().editByKey(focusableItemKey);
   }, [focusableItemKey]);
@@ -1717,7 +1719,6 @@ export const PreloadedTaskComp = ({
               )}
               {isEditing ? (
                 <div
-                  data-task-title-input
                   className={cn(
                     "min-h-5 w-full",
                     isTask(item) && item.state === "done" && "line-through",

@@ -4,7 +4,7 @@ import {
   redactGoogleAuthSpanData,
 } from "./google/privacy";
 import * as Sentry from "@sentry/bun";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 
 type SentryEnvironment = Readonly<Record<string, string | undefined>>;
 
@@ -79,6 +79,7 @@ if (config) {
       return breadcrumb;
     },
     integrations: [
+      Sentry.fastifyIntegration(),
       Sentry.consoleLoggingIntegration({ levels: ["warn", "error"] }),
     ],
   });
@@ -94,8 +95,41 @@ if (config) {
   console.info("Sentry initialized", diagnostics);
 }
 
+const requestScopes = new WeakMap<FastifyRequest, Sentry.Scope>();
+
+export function setSentryRequestUser(
+  request: FastifyRequest,
+  id: string | null,
+) {
+  requestScopes.get(request)?.setUser(id ? { id } : null);
+}
+
 export function setupSentryErrorHandler(server: FastifyInstance) {
-  if (config) Sentry.setupFastifyErrorHandler(server);
+  if (!Sentry.isInitialized()) return;
+
+  server.addHook("onRequest", (request, _reply, done) => {
+    Sentry.withIsolationScope((scope) => {
+      scope.setUser(null);
+      requestScopes.set(request, scope);
+      done();
+    });
+  });
+  Sentry.setupFastifyErrorHandler(server, {
+    shouldHandleError(error, request, reply) {
+      const status =
+        "statusCode" in error && typeof error.statusCode === "number"
+          ? error.statusCode
+          : reply.statusCode;
+      if (status >= 400 && status < 500) return false;
+      if (request.routeOptions?.url?.startsWith("/api/sync/v4/")) {
+        return !(
+          error.name === "DatabaseAccessDeniedError" ||
+          error.name === "ResourceNotFoundError"
+        );
+      }
+      return true;
+    },
+  });
 }
 
 export function captureException(error: unknown) {

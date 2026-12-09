@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/react";
+import { authUtils } from "./lib/auth";
 
 export function shouldEnableSentry(dsn: string | undefined): dsn is string {
   return Boolean(dsn?.trim());
@@ -24,6 +25,14 @@ export function initSentry(
     integrations: [Sentry.tanstackRouterBrowserTracingIntegration(router)],
     tracesSampleRate: 0.1,
   });
+
+  const syncUser = () => {
+    const id = authUtils.isAuthenticated() ? authUtils.getUserId() : null;
+    Sentry.setUser(id ? { id } : null);
+  };
+  syncUser();
+  authUtils.subscribe(syncUser);
+  window.addEventListener("storage", syncUser);
 
   return true;
 }

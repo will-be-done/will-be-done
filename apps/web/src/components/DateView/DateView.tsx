@@ -19,7 +19,6 @@ import {
 import { cn } from "@/lib/utils.ts";
 import {
   buildFocusKey,
-  focusTaskTitleTextareaByKey,
   prepareTextInputFocus,
   useFocusStore,
 } from "@/store/focusSlice.ts";
@@ -328,10 +327,6 @@ export const DateView = ({ selectedDate }: { selectedDate: Date }) => {
   const occurrencesOf = useUpcomingOccurrences(days);
   const dispatch = useAsyncDispatch();
   const select = useSelectAsync();
-  const { data: inboxId = "" } = useAsyncSelector({
-    selector: inboxProjectId,
-    args: {},
-  });
   const stashOffset = useStashDesktopOffset();
   // The day shares the timeline's background.
   const background = useBackground(timelineBackgroundParentId);
@@ -350,6 +345,7 @@ export const DateView = ({ selectedDate }: { selectedDate: Date }) => {
       prepareTextInputFocus();
 
       void (async () => {
+        const inboxId = await select({ selector: inboxProjectId, args: {} });
         const task = await dispatch(
           createTaskInList({
             dailyListId: dailyList.id,
@@ -374,15 +370,9 @@ export const DateView = ({ selectedDate }: { selectedDate: Date }) => {
 
         const focusKey = buildFocusKey(entry.id, dailyEntryType);
         useFocusStore.getState().editByKey(focusKey);
-
-        if (focusTaskTitleTextareaByKey(focusKey)) return;
-
-        window.requestAnimationFrame(() => {
-          focusTaskTitleTextareaByKey(focusKey);
-        });
       })();
     },
-    [dispatch, inboxId, select],
+    [dispatch, select],
   );
 
   return (

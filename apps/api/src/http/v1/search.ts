@@ -1,5 +1,5 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { authenticateBearerToken } from "../../services/authentication";
+import { authenticateRequest } from "../../services/authentication";
 import { searchSpace } from "../../services/search";
 import { sendError, unauthorized } from "../errors";
 import {
@@ -33,7 +33,7 @@ export const searchRoutes: FastifyPluginAsyncZod = async (server) => {
       },
     },
     async (request, reply) => {
-      const user = await authenticateBearerToken(request.headers.authorization);
+      const user = await authenticateRequest(request);
       if (!user) return unauthorized(reply);
 
       try {

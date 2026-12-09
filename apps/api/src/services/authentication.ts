@@ -1,5 +1,6 @@
 import { asyncDispatch, type DB } from "@will-be-done/hyperdb";
 import type { FastifyRequest } from "fastify";
+import { setSentryRequestUser } from "../instrument";
 import { getMainHyperDB } from "../db/db";
 import { validateToken } from "../slices/authSlice";
 
@@ -70,5 +71,6 @@ export async function authenticateRequest(
     ...(userAgent !== undefined ? { userAgent } : {}),
   });
   authenticatedRequestUsers.set(request, user);
+  setSentryRequestUser(request, user?.id ?? null);
   return user;
 }
