@@ -264,6 +264,7 @@ describe("cross-tab changes", () => {
       const crossTabChanges = inScope(
         receiverDB,
         makeCrossTabChanges({
+          ready: Effect.void,
           clientId: "receiver",
           syncConfig,
           nextClock,

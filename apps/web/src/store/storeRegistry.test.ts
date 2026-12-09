@@ -1,11 +1,25 @@
-import { DB, execSync, SubscribableDB } from "@will-be-done/hyperdb";
+import {
+  DB,
+  defineTable,
+  execSync,
+  selectAsync,
+  selectFrom,
+  SubscribableDB,
+  createSelector,
+  v,
+} from "@will-be-done/hyperdb";
 import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
-import { changesTable, syncStateTable } from "@will-be-done/slices/common";
+import {
+  changesTable,
+  formatHlc,
+  syncStateTable,
+  type Change,
+} from "@will-be-done/slices/common";
 import { Effect, Layer } from "effect";
 import { Digest } from "effect/crypto";
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
-import { BackupDatabase } from "@/services/browser";
+import { BackupDatabase, TabChannels } from "@/services/browser";
 import {
   makeTestLogger,
   makeTestPage,
@@ -16,16 +30,20 @@ import {
 } from "@/services/testing";
 import { DatabaseError } from "./database";
 import { makeStoreRegistry, StoreStorage } from "./storeRegistry";
+import { syncChannelName } from "./syncCompatibility";
 import { clientSyncV4Tables } from "./syncV4Tables";
 import type { SyncConfig } from "./syncTypes";
 
-const setup = () => {
+const setup = ({
+  readsSettled = Effect.void,
+}: { readsSettled?: Effect.Effect<void> } = {}) => {
   const tabs = makeTestTabs();
   const page = makeTestPage();
   const opened: string[] = [];
   const storage = Layer.succeed(StoreStorage, {
     driverKind: () => Effect.succeed("indexeddb"),
     clientId: () => "client-1",
+    readsSettled: () => readsSettled,
     open: (dbName, syncConfig) =>
       Effect.sync(() => {
         opened.push(dbName);
@@ -50,6 +68,22 @@ const setup = () => {
   );
   return { registry, tabs, page, opened };
 };
+
+const itemsTable = defineTable("registry_test_items", {
+  id: v.string(),
+  title: v.string(),
+}).index("byIds", ["id"]);
+const itemById = createSelector()({
+  name: "registryTestItem",
+  args: { id: v.string() },
+  handler: function* ({ id }) {
+    return yield* selectFrom(itemsTable, "byId")
+      .where((q) => q.eq("id", id))
+      .firstOr(null);
+  },
+});
+// Lets every queued microtask and forked fiber run.
+const flushTasks = () => new Promise((resolve) => setImmediate(resolve));
 
 const userConfig = (
   dbId: string,
@@ -97,6 +131,70 @@ describe("store registry", () => {
         userConfig("user-3", Effect.fail(new DatabaseError({ cause: quota }))),
       ),
     ).rejects.toBe(quota);
+  });
+
+  it("merges other tabs' changes only after the deferred preload", async () => {
+    let settle!: () => void;
+    const settled = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    const { registry, tabs } = setup({
+      readsSettled: Effect.promise(() => settled),
+    });
+    const db = await registry.init({
+      ...userConfig("user-4"),
+      persistDBTables: [
+        itemsTable,
+        changesTable,
+        syncStateTable,
+        ...clientSyncV4Tables,
+      ],
+      syncableDBTables: [itemsTable],
+      tableNameMap: { [itemsTable.tableName]: itemsTable },
+      deferredPreload: [{ table: changesTable, scanIndex: "byUpdatedAtId" }],
+      disableSync: true,
+    });
+
+    const clock = formatHlc({
+      physical: 1_700_000_000_000,
+      logical: 0,
+      actorId: "other-tab",
+    });
+    const row = { id: "item-1", title: "From another tab" };
+    const change: Change = {
+      id: `${itemsTable.tableName}:${row.id}`,
+      entityId: row.id,
+      tableName: itemsTable.tableName,
+      createdAt: clock,
+      updatedAt: clock,
+      deletedAt: null,
+      clientId: "other-tab",
+      changes: { id: clock, title: clock },
+    };
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const channel = yield* (yield* TabChannels).channel(
+            syncChannelName("changes", "client-1"),
+          );
+          channel.post({
+            changeset: [
+              { tableName: itemsTable.tableName, data: [{ row, change }] },
+            ],
+          });
+        }),
+      ).pipe(Effect.provide(tabs.layer)),
+    );
+    await flushTasks();
+    expect(
+      await selectAsync(db, { selector: itemById, args: { id: row.id } }),
+    ).toBeNull();
+
+    settle();
+    await flushTasks();
+    expect(
+      await selectAsync(db, { selector: itemById, args: { id: row.id } }),
+    ).toEqual(row);
   });
 
   it("starts one store for concurrent calls with the same config", async () => {

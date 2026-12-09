@@ -22,6 +22,22 @@ import {
 
 const startupQueues = new Map<string, Promise<void>>();
 
+const READS_QUIET_MS = 50;
+const READS_SETTLE_MAX_MS = 3000;
+
+const nextFrame = () =>
+  new Promise<void>((resolve) => {
+    if (typeof requestAnimationFrame === "undefined") setTimeout(resolve, 0);
+    else requestAnimationFrame(() => resolve());
+  });
+
+const readsSettledByDB = new WeakMap<SubscribableDB, () => Promise<void>>();
+
+// Resolves once a frame has painted and no read has fallen through to storage
+// for a short while: the page's first queries are done.
+export const readsSettled = (db: SubscribableDB): Promise<void> =>
+  readsSettledByDB.get(db)?.() ?? Promise.resolve();
+
 export async function withStoreStartupLock<T>(
   dbName: string,
   callback: () => Promise<T>,
@@ -95,11 +111,32 @@ export const createStoreDbs = async (
     ...hyperDBStrictOptions,
     dbName: "hybrid-cache",
   });
+  let lastStorageReadAt = 0;
   const syncSubDb = new SubscribableDB(
     new HybridDB(persistentDB, cacheDB, {
       uncachedTables: syncConfig.uncachedTables,
+      debug: (event) => {
+        if (event.type === "persistent-scan") {
+          lastStorageReadAt = performance.now();
+        }
+      },
     }),
   );
+  readsSettledByDB.set(syncSubDb, async () => {
+    const start = performance.now();
+    await nextFrame();
+    await nextFrame();
+    for (;;) {
+      const now = performance.now();
+      const quietFor = now - lastStorageReadAt;
+      if (quietFor >= READS_QUIET_MS || now - start >= READS_SETTLE_MAX_MS) {
+        return;
+      }
+      await new Promise((resolve) =>
+        setTimeout(resolve, READS_QUIET_MS - quietFor),
+      );
+    }
+  });
   await execAsync(syncSubDb.loadTables(syncConfig.persistDBTables));
 
   // const canPreloadChanges = syncConfig.persistDBTables.includes(changesTable);

@@ -12,6 +12,8 @@ import { z } from "zod";
 import { type SubscribableDB } from "@will-be-done/hyperdb";
 import { DBProvider } from "@will-be-done/hyperdb/react";
 import { initDbStore } from "@/store/load.ts";
+import { readsSettled } from "@/store/storeDbs";
+import { preloadRichTextEditor } from "@/components/RichText/loadRichTextEditor";
 import { authUtils } from "@/lib/auth";
 import { isDemoMode } from "@/lib/demoMode";
 import {
@@ -67,6 +69,10 @@ async function loadSpaceDb(spaceId: string) {
 function RouteComponent() {
   const newStore = Route.useLoaderData();
   const { spaceId } = Route.useParams();
+
+  useEffect(() => {
+    void readsSettled(newStore as SubscribableDB).then(preloadRichTextEditor);
+  }, [newStore]);
 
   useEffect(() => {
     if (isDemoMode()) return;

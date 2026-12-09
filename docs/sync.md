@@ -253,6 +253,20 @@ it writes a Change record, it also upserts that Change's row so subscribers
 receive the row operation. The `skip-sync` trait still prevents those writes
 from producing a second local change record or upload echo.
 
+That residency starts after the first page has rendered: the space store
+loads `changes` and then the domain tables, in pages so taps are not held up,
+once the page's own reads from storage have settled (`deferredPreload` in
+[`storeRegistry.ts`](../apps/web/src/store/storeRegistry.ts)). Until it
+finishes, cross-tab merges and the sync loop wait. A merge that ran earlier
+could read a stored change record newer than a row this tab cached for its
+first page, and skip that row as already converged. The preload reads all of
+`changes` before any domain table, so every row it loads is at least as new as
+its change record in memory and replaces any such stale row. A change record
+another tab rewrites meanwhile gets a newer `updatedAt`, so it lands in a later
+`byUpdatedAtId` page and is read in its new form. One gap remains: a local
+edit made before the preload finishes, to a row another tab changed after
+this tab read it, derives its field clocks from the other tab's stored record.
+
 Derived tables kept only in storage, such as the search index, are not
 re-derived by a cross-tab merge: the sending tab persisted them in the same
 batch as the change. Concurrent edits to different fields can leave the index

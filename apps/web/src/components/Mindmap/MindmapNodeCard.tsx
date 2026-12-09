@@ -17,7 +17,7 @@ import { ListTodo, Plus, StickyNote, Trash2, Unlink } from "lucide-react";
 import { cn } from "@/lib/utils.ts";
 import { useFocusStore } from "@/store/focusSlice.ts";
 import { CheckboxComp, ChecklistItems } from "@/components/Checklist/Checklist";
-import { RichTextEditor } from "@/components/RichText/RichTextEditor";
+import { RichTextEditor } from "@/components/RichText/LazyRichTextEditor";
 import { RichTextView } from "@/components/RichText/RichTextView";
 import { viewTextOffset } from "@/components/RichText/caret";
 import { useSavedRichText } from "@/components/RichText/useSavedRichText";

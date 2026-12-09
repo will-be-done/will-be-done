@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import {
   HeadContent,
   Outlet,
@@ -8,11 +9,16 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { TRPCProvider, trpcClient } from "@/lib/trpc";
 import { queryClient } from "@/lib/query";
 import { PromptDialogHost } from "@/components/ui/prompt-dialog";
-import { HyperDBDevtools } from "@will-be-done/hyperdb-devtool/react";
 import { useDevtoolsEnabled } from "@/lib/devtools";
 import { Toaster } from "@/components/ui/sonner";
 import { EmailVerificationReminder } from "@/components/Auth/EmailVerificationReminder";
 import { PwaUpdateController } from "@/components/PwaUpdateController";
+
+const HyperDBDevtools = lazy(() =>
+  import("@will-be-done/hyperdb-devtool/react").then(({ HyperDBDevtools }) => ({
+    default: HyperDBDevtools,
+  })),
+);
 
 export const Route = createRootRoute({
   component: RouteComponent,
@@ -48,11 +54,13 @@ function ApplicationRoot() {
       <Toaster />
       <PromptDialogHost />
       {devtoolsEnabled && (
-        <HyperDBDevtools
-          position="bottom"
-          buttonPosition="bottom-right"
-          maxTraces={1000}
-        />
+        <Suspense fallback={null}>
+          <HyperDBDevtools
+            position="bottom"
+            buttonPosition="bottom-right"
+            maxTraces={1000}
+          />
+        </Suspense>
       )}
 
       {/* <TanStackRouterDevtools position="bottom-right" /> */}

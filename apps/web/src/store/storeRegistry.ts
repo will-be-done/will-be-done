@@ -6,6 +6,7 @@ import {
 } from "@will-be-done/slices/common";
 import {
   Context,
+  Deferred,
   Effect,
   Exit,
   type Layer,
@@ -38,6 +39,8 @@ export class StoreStorage extends Context.Service<
       dbName: string,
     ) => Effect.Effect<PersistentDriverKind>;
     readonly clientId: (dbName: string, kind: PersistentDriverKind) => string;
+    // Completes once the page's first reads no longer hit storage.
+    readonly readsSettled: (db: SubscribableDB) => Effect.Effect<void>;
     readonly open: (
       dbName: string,
       syncConfig: SyncConfig,
@@ -91,10 +94,14 @@ const startStore = (
           syncState.lastServerAppliedRevision === undefined &&
           syncState.lastServerAppliedClock === "",
       });
+      // Merges diff against the in-memory change log, so they wait until the
+      // deferred preload has made it resident (docs/sync.md).
+      const preloaded = yield* Deferred.make<void>();
       const crossTabChanges = yield* makeCrossTabChanges({
         clientId,
         syncConfig,
         nextClock,
+        ready: Deferred.await(preloaded),
         onApplied: () => syncer.forceSync(),
       });
       yield* makeLocalPersistQueue({
@@ -114,11 +121,36 @@ const startStore = (
 
       if (!syncConfig.disableSync) {
         syncByDB.set(syncSubDb, syncer);
-        syncer.startLoop();
+        yield* Deferred.await(preloaded).pipe(
+          Effect.andThen(Effect.sync(() => syncer.startLoop())),
+          Effect.forkScoped({ startImmediately: true }),
+        );
         yield* makeAutoBackup(dbName, readSpaceBackup);
       }
 
       yield* syncConfig.afterInit;
+
+      const preloadTables = syncConfig.deferredPreload;
+      const preload = preloadTables
+        ? database.preload(preloadTables)
+        : Effect.void;
+      if (
+        !preloadTables ||
+        (!syncConfig.disableSync && syncer.initialSync.get())
+      ) {
+        // A database that never synced is empty: nothing to wait for.
+        yield* preload;
+        yield* Deferred.succeed(preloaded, undefined);
+      } else {
+        yield* storage.readsSettled(syncSubDb).pipe(
+          Effect.andThen(preload),
+          Effect.andThen(Deferred.succeed(preloaded, undefined)),
+          Effect.catchCause((cause) =>
+            Effect.logError("Deferred preload failed", cause),
+          ),
+          Effect.forkScoped({ startImmediately: true }),
+        );
+      }
     }).pipe(Effect.provideService(Database, database));
 
     return syncSubDb;
