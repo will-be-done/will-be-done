@@ -100,8 +100,9 @@ export const freezeSyncV4Upload = action({
     after: v.pass<ClientCursor | null>(),
     registeredSyncableTableNameMap: syncableTableNameMapSchema,
     now: v.number(),
-    // With `changes` kept in storage: the snapshot stops before the first
-    // record this tab does not hold with its row.
+    // With `changes` kept in storage: if any record after the cursor is not
+    // held with its row, nothing is frozen and those records are returned,
+    // so one upload still carries every change after the cursor.
     isHeldWithRow: v.optional(v.pass<(change: Change) => boolean>()),
     // Called inside the transaction, so a record stamped after the freeze
     // sorts after its cursor.
@@ -115,6 +116,17 @@ export const freezeSyncV4Upload = action({
     isHeldWithRow,
     observeClock,
   }) {
+    if (isHeldWithRow) {
+      const notHeld: Change[] = [];
+      for (let cursor = after; ; ) {
+        const page = yield* pageChangesAfter(cursor, SYNC_V4_MAX_CHUNK_CHANGES);
+        if (page.length === 0) break;
+        notHeld.push(...page.filter((change) => !isHeldWithRow(change)));
+        cursor = clientCursorFromChange(page.at(-1)!);
+      }
+      if (notHeld.length > 0) return { notHeld };
+    }
+
     let cursor = after;
     let through = after;
     let sequence = 0;
@@ -155,17 +167,8 @@ export const freezeSyncV4Upload = action({
       pendingBytes = 2;
     };
 
-    let notHeld: Change[] = [];
-    while (notHeld.length === 0) {
-      const fetched = yield* pageChangesAfter(
-        cursor,
-        SYNC_V4_MAX_CHUNK_CHANGES,
-      );
-      const isNotHeld = (change: Change) =>
-        !!isHeldWithRow && !isHeldWithRow(change);
-      const cut = fetched.findIndex(isNotHeld);
-      const page = cut === -1 ? fetched : fetched.slice(0, cut);
-      if (cut !== -1) notHeld = fetched.slice(cut).filter(isNotHeld);
+    while (true) {
+      const page = yield* pageChangesAfter(cursor, SYNC_V4_MAX_CHUNK_CHANGES);
       if (page.length === 0) break;
       const byTable = new Map<string, Change[]>();
       for (const change of page) {
@@ -236,10 +239,7 @@ export const freezeSyncV4Upload = action({
     ]);
     if (through) observeClock?.(through.clock);
     return {
-      throughCursor: through,
-      changeCount,
-      chunkCount: sequence,
-      notHeld,
+      snapshot: { throughCursor: through, changeCount, chunkCount: sequence },
     };
   },
 });

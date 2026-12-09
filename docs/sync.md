@@ -273,11 +273,11 @@ second local change record or upload echo.
 The leader uploads `changes` by `[updatedAt, id]`, read from storage, so a
 freeze can read a record this tab does not hold with its row: another tab's
 write whose broadcast has not arrived, or a record not read since startup.
-Paired with the cached row, it would upload old values under new clocks. The
-freeze therefore stops before the first record whose `updatedAt` differs from
-the one this tab loaded, wrote or merged; the syncer loads those pairs from
-storage and syncs again. After a reload no record is held yet, so pending
-changes upload one freeze page (256 records) per session.
+Paired with the cached row, it would upload old values under new clocks. So
+when any record after the cursor has an `updatedAt` other than the one this
+tab loaded, wrote or merged, the freeze writes nothing and returns those
+records; the syncer loads their pairs from storage and freezes again. Stopping
+partway instead would split a local transaction across two server commits.
 
 A sender's clock, or the clock of the merge of its change, can sort below a
 cursor the leader froze meanwhile, so the leader stamps a receipt clock on
@@ -293,14 +293,17 @@ settled (`deferredPreload` in
 [`storeRegistry.ts`](../apps/web/src/store/storeRegistry.ts)). A space that
 has never synced is empty and preloads before its first page instead. Until
 the preload finishes, cross-tab merges and the sync loop wait; a failed preload
-is retried, never skipped.
+is retried, never skipped. The preload replaces cached rows from storage
+without their records, so it then rereads every pair the tab holds. No merge
+has run yet, so storage has everything this tab knows of them.
 
 One gap remains: the first edit of a row whose record has not loaded yet reads
 the record from storage inside the write, beside the cached row. If another
 tab changed that row and its broadcast has not arrived, the edit pairs the
 other tab's clocks with this tab's older values. When the broadcast merges,
 each field the edit did not touch carries one clock with two values and keeps
-whichever value sorts higher, possibly the older one.
+whichever value sorts higher, possibly the older one. An edit made during the
+preload to a row the preload has not reached yet has the same exposure.
 
 Derived tables kept only in storage, such as the search index, are not
 re-derived inside a cross-tab merge. The receiving tab queues the item and

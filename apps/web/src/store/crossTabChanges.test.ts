@@ -676,6 +676,7 @@ describe("cross-tab changes", () => {
 
     it("uploads another tab's stored record only with its stored row", async () => {
       const {
+        otherTab,
         changeRecords,
         shared,
         edited,
@@ -683,17 +684,53 @@ describe("cross-tab changes", () => {
         renameElsewhere,
         freeze,
       } = await openLeader();
+      // A held record that sorts before the rename: an upload of it alone
+      // could split one transaction across two server commits.
+      const early = { id: "early", title: "Early" };
+      const earlyChange = recordOf(early, {
+        id: otherClock,
+        title: otherClock,
+      });
+      await writeTo(otherTab, early, earlyChange);
+      const earlyRef = {
+        tableName: crossTabItemsTable.tableName,
+        entityId: early.id,
+      };
+      await changeRecords.loadPairs([earlyRef]);
       // Its broadcast has not arrived here.
       await renameElsewhere();
 
       const first = await freeze("first", null);
       expect(first.uploaded).toEqual([]);
-      expect(first.frozen.notHeld).toEqual([editedChange]);
+      expect(first.frozen).toEqual({ notHeld: [editedChange] });
 
       await changeRecords.loadPairs(shared);
-      expect((await freeze("second", null)).uploaded).toEqual([
-        { change: editedChange, row: edited },
-      ]);
+      const second = await freeze("second", null);
+      expect(second.uploaded).toEqual(
+        expect.arrayContaining([
+          { change: earlyChange, row: early },
+          { change: editedChange, row: edited },
+        ]),
+      );
+    });
+
+    it("rereads held pairs after the preload replaces their rows", async () => {
+      const { db, changeRecords, edited, editedChange, renameElsewhere } =
+        await openLeader();
+      await renameElsewhere();
+      // The deferred preload pages rows in from storage without records.
+      await execAsync(
+        db.preloadTables([{ table: crossTabItemsTable, scanIndex: "byIds" }]),
+      );
+      await changeRecords.reloadHeld();
+
+      const state = await selectAsync(db, {
+        selector: crossTabState,
+        args: { id: edited.id },
+      });
+      expect(state.row).toEqual(edited);
+      expect(state.changes).toEqual([editedChange]);
+      expect(changeRecords.isHeldWithRow(editedChange)).toBe(true);
     });
 
     it("uploads a received record stamped below a cursor the leader froze", async () => {
@@ -716,7 +753,7 @@ describe("cross-tab changes", () => {
         { tableName: crossTabItemsTable.tableName, entityId: ahead.id },
       ]);
       const first = await freeze("first", null);
-      expect(first.frozen.changeCount).toBe(2);
+      expect(first.frozen.snapshot!.changeCount).toBe(2);
 
       // Another tab creates a row; its clock sorts below the frozen cursor.
       // This tab never held its record, so the merge leaves it as received.
@@ -750,7 +787,7 @@ describe("cross-tab changes", () => {
       );
 
       expect(
-        (await freeze("second", first.frozen.throughCursor)).uploaded,
+        (await freeze("second", first.frozen.snapshot!.throughCursor)).uploaded,
       ).toEqual([
         {
           change: { ...theirsChange, updatedAt: expect.any(String) },

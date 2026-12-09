@@ -150,7 +150,16 @@ const startStore = (
 
       const preloadTables = syncConfig.deferredPreload;
       const preload = preloadTables
-        ? database.preload(preloadTables)
+        ? database.preload(preloadTables).pipe(
+            Effect.andThen(
+              changeRecords
+                ? Effect.tryPromise({
+                    try: () => changeRecords.reloadHeld(),
+                    catch: (cause) => new DatabaseError({ cause }),
+                  })
+                : Effect.void,
+            ),
+          )
         : Effect.void;
       if (
         !preloadTables ||

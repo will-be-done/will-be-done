@@ -20,10 +20,14 @@ export type ChangeRecords = {
   // Rereads the entities' rows and change records from storage in one read,
   // replacing the cached rows. Only for records not held with their row: this
   // tab has no edit or merge of them that storage could lack.
-  readonly loadPairs: (
-    changes: readonly Pick<Change, "tableName" | "entityId">[],
-  ) => Promise<void>;
+  readonly loadPairs: (changes: readonly EntityRef[]) => Promise<void>;
+  // Rereads every held pair. The deferred preload replaces cached rows from
+  // storage without their records; it runs before any merge, so storage holds
+  // all this tab knows of them.
+  readonly reloadHeld: () => Promise<void>;
 };
+
+type EntityRef = Pick<Change, "tableName" | "entityId">;
 
 // The `changes` table stays in storage. A record is loaded together with its
 // row, so a merge, an edit or an upload never pairs one tab's clocks with
@@ -33,8 +37,8 @@ export const makeChangeRecords = (
   tableNameMap: SyncConfig["tableNameMap"],
 ): ChangeRecords => {
   const syncable = new Set(Object.values(tableNameMap));
-  // `updatedAt` of each record this tab loaded, wrote or merged with its row.
-  const loaded = new Map<string, string>();
+  // Each record this tab loaded, wrote or merged with its row.
+  const loaded = new Map<string, Pick<Change, "updatedAt"> & EntityRef>();
   // A refresh mirrors storage: other tabs already have it and nothing here is
   // a local edit.
   const mirror = syncSubDb.withTraits(
@@ -43,7 +47,7 @@ export const makeChangeRecords = (
   ) as SubscribableDB;
 
   const isHeldWithRow = (change: Change) =>
-    loaded.get(change.id) === change.updatedAt;
+    loaded.get(change.id)?.updatedAt === change.updatedAt;
 
   const cachedRecords = async (ids: readonly string[]) =>
     ids.length === 0
@@ -60,11 +64,11 @@ export const makeChangeRecords = (
     for (const op of ops) {
       if (op.table !== changesTable) continue;
       if (op.type === "delete") loaded.delete(op.oldValue.id);
-      else loaded.set(op.newValue.id, (op.newValue as Change).updatedAt);
+      else loaded.set(op.newValue.id, op.newValue as Change);
     }
   });
 
-  const loadEntities = async (entities: EntityRefs) => {
+  const loadEntities = async (entities: EntityRefs, force = false) => {
     const recordIdsByTable = new Map<TableDefinition, Map<string, string>>();
     for (const [table, ids] of entities) {
       recordIdsByTable.set(
@@ -74,15 +78,17 @@ export const makeChangeRecords = (
     }
     // Loaded ids are covered by the cache, so reading them costs no storage.
     const current = new Set(
-      (
-        await cachedRecords(
-          [...recordIdsByTable.values()].flatMap((ids) =>
-            [...ids.keys()].filter((id) => loaded.has(id)),
-          ),
-        )
-      )
-        .filter(isHeldWithRow)
-        .map((record) => record.id),
+      force
+        ? []
+        : (
+            await cachedRecords(
+              [...recordIdsByTable.values()].flatMap((ids) =>
+                [...ids.keys()].filter((id) => loaded.has(id)),
+              ),
+            )
+          )
+            .filter(isHeldWithRow)
+            .map((record) => record.id),
     );
     const reads: { table: TableDefinition; ids: string[] }[] = [];
     const recordIds: string[] = [];
@@ -97,7 +103,7 @@ export const makeChangeRecords = (
       mirror.refresh([...reads, { table: changesTable, ids: recordIds }]),
     );
     for (const record of await cachedRecords(recordIds)) {
-      loaded.set(record.id, record.updatedAt);
+      loaded.set(record.id, record);
     }
   };
 
@@ -132,9 +138,7 @@ export const makeChangeRecords = (
     },
   );
 
-  const loadPairs = (
-    changes: readonly Pick<Change, "tableName" | "entityId">[],
-  ) => {
+  const entitiesOf = (changes: Iterable<EntityRef>) => {
     const entities = new Map<TableDefinition, string[]>();
     for (const { tableName, entityId } of changes) {
       const table = tableNameMap[tableName];
@@ -143,8 +147,12 @@ export const makeChangeRecords = (
       ids.push(entityId);
       entities.set(table, ids);
     }
-    return loadEntities(entities);
+    return entities;
   };
 
-  return { isHeldWithRow, loadPairs };
+  return {
+    isHeldWithRow,
+    loadPairs: (changes) => loadEntities(entitiesOf(changes)),
+    reloadHeld: () => loadEntities(entitiesOf(loaded.values()), true),
+  };
 };

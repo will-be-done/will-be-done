@@ -566,26 +566,29 @@ export class Syncer {
           }),
         );
         this.setStatus({ phase: "preparing" });
-        const frozen = yield* this.dispatchSkipSync(
-          freezeSyncV4Upload({
-            uploadId,
-            after: session.uploadFromCursor,
-            registeredSyncableTableNameMap: this.syncConfig.tableNameMap,
-            now: yield* Clock.currentTimeMillis,
-            isHeldWithRow: changeRecords?.isHeldWithRow,
-            observeClock: (clock) => this.nextClock.observe([clock]),
-          }),
-        );
-        if (changeRecords && frozen.notHeld.length > 0) {
+        for (;;) {
+          const frozen = yield* this.dispatchSkipSync(
+            freezeSyncV4Upload({
+              uploadId,
+              after: session.uploadFromCursor,
+              registeredSyncableTableNameMap: this.syncConfig.tableNameMap,
+              now: yield* Clock.currentTimeMillis,
+              isHeldWithRow: changeRecords?.isHeldWithRow,
+              observeClock: (clock) => this.nextClock.observe([clock]),
+            }),
+          );
+          if (frozen.snapshot) {
+            snapshot = frozen.snapshot;
+            break;
+          }
           // Another tab's records, or ones not read since startup: load them
-          // with their rows and upload them in the next session.
+          // with their rows, then freeze again.
+          const { notHeld } = frozen;
           yield* Effect.tryPromise({
-            try: () => changeRecords.loadPairs(frozen.notHeld),
+            try: () => changeRecords!.loadPairs(notHeld),
             catch: (cause) => new SyncStorageError({ cause }),
           });
-          this.forceSync();
         }
-        snapshot = frozen;
       }
       // A resumed cursor can carry another tab's clock; a record this tab
       // stamps later must sort after it to be uploaded.
