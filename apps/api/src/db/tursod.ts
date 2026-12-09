@@ -155,6 +155,7 @@ export class TursodSqlExecutor implements AsyncSQLiteDB {
   private readonly baseUrl: string;
   private connectionId: string;
   private transactionState: TransactionState = "autocommit";
+  private abortedTransactionError: TursodHttpError | undefined;
   private readonly state = new State<ExecutorState>({
     jobs: [],
     closing: false,
@@ -205,6 +206,15 @@ export class TursodSqlExecutor implements AsyncSQLiteDB {
     sql: string,
     params: SqlValue[],
   ): Promise<TursodResult> {
+    if (this.abortedTransactionError) {
+      // The server already rolled back the savepoint and its outer transaction.
+      if (/^(?:ROLLBACK\s+TO|RELEASE)\s+hyperdb_write$/i.test(sql.trim())) {
+        return emptyResult();
+      }
+      if (!isRollbackStatement(sql)) throw this.abortedTransactionError;
+      this.abortedTransactionError = undefined;
+    }
+
     const controller = new AbortController();
     const timeout = setTimeout(
       () => controller.abort(),
@@ -239,6 +249,12 @@ export class TursodSqlExecutor implements AsyncSQLiteDB {
 
       if (!response.ok) {
         const error = await this.responseError(response);
+        if (
+          this.transactionState === "active" &&
+          error.transactionStateAfter === "autocommit"
+        ) {
+          this.abortedTransactionError = error;
+        }
         if (isTransactionState(error.transactionStateAfter)) {
           this.transactionState = error.transactionStateAfter;
         }

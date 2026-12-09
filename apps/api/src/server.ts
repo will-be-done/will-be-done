@@ -107,7 +107,7 @@ export function createServer({
     routePrefix: "/api/docs",
     configuration: {
       title: "Will Be Done API",
-      url: "/api/openapi.json",
+      content: () => server.swagger(),
       persistAuth: true,
       authentication: {
         preferredSecurityScheme: "bearerAuth",

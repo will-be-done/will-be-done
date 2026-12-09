@@ -48,7 +48,11 @@ complete materialized change set.
 
 Request-serving database connections serialize transactions. Concurrent requests
 wait for the active transaction instead of overlapping writes or failing because
-another transaction is open.
+another transaction is open. If Tursod reports that it rolled back an active
+transaction, the API completes HyperDB's savepoint cleanup locally. The API
+rejects other statements with the original error until HyperDB rolls back the
+outer transaction. If a stale SQLite snapshot aborts an upload handshake, the
+API retries the handshake transaction once after Tursod confirms the rollback.
 
 The engine provides:
 

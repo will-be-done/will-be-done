@@ -125,6 +125,40 @@ describe("taskTemplates timezone consistency", () => {
     vi.useRealTimers();
   });
 
+  it("generates one task when the spring clock change maps two occurrences to one instant", () => {
+    const db = createDB(300);
+    const transition = Date.parse("2026-03-08T07:00:00Z");
+    vi.spyOn(Date.prototype, "getTimezoneOffset").mockImplementation(function (
+      this: Date,
+    ) {
+      return this.getTime() < transition ? 300 : 240;
+    });
+
+    const createdAt = Date.parse("2026-03-08T08:30:00Z");
+    const toDate = Date.parse("2026-03-08T12:00:00Z");
+    insertTemplate(db, {
+      type: "template",
+      id: "spring-hourly",
+      title: "Hourly template",
+      orderToken: "a0",
+      repeatRule: "FREQ=HOURLY",
+      repeatRuleDtStart: createdAt,
+      createdAt,
+      lastGeneratedAt: createdAt,
+      projectSectionId: "section-1",
+    });
+
+    expect(
+      getNewTasksInRange(db, new Date(createdAt), new Date(toDate)),
+    ).toHaveLength(2);
+    expect(
+      syncDispatch(
+        db,
+        generateTasksForTemplate({ templateId: "spring-hourly", toDate }),
+      ),
+    ).toBe(2);
+  });
+
   it("generates tasks with the SAME IDs regardless of timezone", () => {
     // Template created at a fixed epoch: March 1, 2026, 10:00:00 UTC
     const createdAtEpoch = new Date("2026-03-01T10:00:00Z").getTime();

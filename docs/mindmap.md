@@ -163,9 +163,9 @@ toast instead.
 Items created from a map go to the `projectSectionId` argument while that
 section exists; otherwise to the **first** section of the project shown in
 the page's bottom panel (the `projectId` argument), or of the inbox when none
-is given or the project is gone (`sectionForNewItem`). It is the first section
-rather than a fixed one because sections, including the inbox's original one,
-can be deleted:
+is given or the project has no sections. If the inbox is empty, the operation
+creates a fresh section so it can add the item without restoring a deleted
+section (`sectionForNewItem`).
 
 - `createMindmapTask` / `createMindmapNote` create an empty item and place it;
 - `convertMindmapNodeToTask` / `convertMindmapNodeToNote` turn a topic into an

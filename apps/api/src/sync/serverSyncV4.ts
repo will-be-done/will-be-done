@@ -15,6 +15,7 @@ import {
   type SyncSessionResponse,
 } from "@will-be-done/slices/common";
 import type { DBConfig } from "../db/db";
+import { TursodHttpError } from "../db/tursod";
 import {
   acknowledgeDownload,
   commitSyncUpload,
@@ -60,14 +61,24 @@ export const createServerSyncV4 = ({
       throw new SyncInvalidRequestError("Database path and body differ");
     }
     const startedAt = now();
-    const result = await asyncDispatch(
-      db.withTraits({ type: "skip-sync" }),
-      startSyncUpload({
-        userId,
-        request,
-        now: startedAt,
-        expiresAt: startedAt + SYNC_V4_SESSION_TTL_MS,
-      }),
+    const session = startSyncUpload({
+      userId,
+      request,
+      now: startedAt,
+      expiresAt: startedAt + SYNC_V4_SESSION_TTL_MS,
+    });
+    const stagingDB = db.withTraits({ type: "skip-sync" });
+    const result = await asyncDispatch(stagingDB, session).catch(
+      (error: unknown) => {
+        if (
+          error instanceof TursodHttpError &&
+          error.code === "BUSY_SNAPSHOT" &&
+          error.transactionStateAfter === "autocommit"
+        ) {
+          return asyncDispatch(stagingDB, session);
+        }
+        throw error;
+      },
     );
     return {
       ...result,

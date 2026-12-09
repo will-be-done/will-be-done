@@ -67,6 +67,14 @@ impl TursodError {
         match self {
             Self::InvalidConnectionId { .. } => "INVALID_CONNECTION_ID",
             Self::DatabaseNotOpened { .. } => "DATABASE_NOT_OPENED",
+            Self::QueryFailed {
+                source: turso::Error::BusySnapshot(_),
+                ..
+            }
+            | Self::RowLoadFailed {
+                source: turso::Error::BusySnapshot(_),
+                ..
+            } => "BUSY_SNAPSHOT",
             Self::PrepareFailed { .. } => "PREPARE_FAILED",
             Self::QueryFailed { .. } => "QUERY_FAILED",
             Self::QueryGetValueFailed { .. } => "QUERY_GET_VALUE_FAILED",
