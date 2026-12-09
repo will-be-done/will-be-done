@@ -25,10 +25,14 @@ const startupQueues = new Map<string, Promise<void>>();
 const READS_QUIET_MS = 50;
 const READS_SETTLE_MAX_MS = 3000;
 
+// Hidden tabs pause animation frames; the timer keeps this from waiting until
+// the tab is shown.
 const nextFrame = () =>
   new Promise<void>((resolve) => {
-    if (typeof requestAnimationFrame === "undefined") setTimeout(resolve, 0);
-    else requestAnimationFrame(() => resolve());
+    setTimeout(resolve, 100);
+    if (typeof requestAnimationFrame !== "undefined") {
+      requestAnimationFrame(() => resolve());
+    }
   });
 
 const readsSettledByDB = new WeakMap<SubscribableDB, () => Promise<void>>();

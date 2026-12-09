@@ -256,8 +256,10 @@ from producing a second local change record or upload echo.
 That residency starts after the first page has rendered: the space store
 loads `changes` and then the domain tables, in pages so taps are not held up,
 once the page's own reads from storage have settled (`deferredPreload` in
-[`storeRegistry.ts`](../apps/web/src/store/storeRegistry.ts)). Until it
-finishes, cross-tab merges and the sync loop wait. A merge that ran earlier
+[`storeRegistry.ts`](../apps/web/src/store/storeRegistry.ts)). A space that
+has never synced is empty and preloads before its first page instead. Until
+the preload finishes, cross-tab merges and the sync loop wait; a failed preload
+is retried, never skipped. A merge that ran earlier
 could read a stored change record newer than a row this tab cached for its
 first page, and skip that row as already converged. The preload reads all of
 `changes` before any domain table, so every row it loads is at least as new as

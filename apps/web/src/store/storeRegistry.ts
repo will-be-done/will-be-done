@@ -11,6 +11,7 @@ import {
   Exit,
   type Layer,
   ManagedRuntime,
+  Schedule,
   Scope,
   Semaphore,
 } from "effect";
@@ -142,14 +143,26 @@ const startStore = (
         yield* preload;
         yield* Deferred.succeed(preloaded, undefined);
       } else {
-        yield* storage.readsSettled(syncSubDb).pipe(
-          Effect.andThen(preload),
-          Effect.andThen(Deferred.succeed(preloaded, undefined)),
-          Effect.catchCause((cause) =>
-            Effect.logError("Deferred preload failed", cause),
+        // Merges and sync must not start on a partly loaded change log, so a
+        // failed preload is retried rather than released.
+        const retryPreload = preload.pipe(
+          Effect.tapCause((cause) =>
+            Effect.logError("Deferred preload failed, retrying", cause),
           ),
-          Effect.forkScoped({ startImmediately: true }),
+          Effect.retry({
+            schedule: Schedule.min([
+              Schedule.exponential("50 millis"),
+              Schedule.spaced("30 seconds"),
+            ]),
+          }),
         );
+        yield* storage
+          .readsSettled(syncSubDb)
+          .pipe(
+            Effect.andThen(retryPreload),
+            Effect.andThen(Deferred.succeed(preloaded, undefined)),
+            Effect.forkScoped({ startImmediately: true }),
+          );
       }
     }).pipe(Effect.provideService(Database, database));
 

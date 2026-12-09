@@ -36,7 +36,11 @@ import type { SyncConfig } from "./syncTypes";
 
 const setup = ({
   readsSettled = Effect.void,
-}: { readsSettled?: Effect.Effect<void> } = {}) => {
+  preloadTables,
+}: {
+  readsSettled?: Effect.Effect<void>;
+  preloadTables?: SubscribableDB["preloadTables"];
+} = {}) => {
   const tabs = makeTestTabs();
   const page = makeTestPage();
   const opened: string[] = [];
@@ -49,6 +53,7 @@ const setup = ({
         opened.push(dbName);
         const db = new SubscribableDB(new DB(new BptreeInmemDriver()));
         execSync(db.loadTables(syncConfig.persistDBTables));
+        if (preloadTables) db.preloadTables = preloadTables;
         return db;
       }),
   });
@@ -82,8 +87,6 @@ const itemById = createSelector()({
       .firstOr(null);
   },
 });
-// Lets every queued microtask and forked fiber run.
-const flushTasks = () => new Promise((resolve) => setImmediate(resolve));
 
 const userConfig = (
   dbId: string,
@@ -96,6 +99,63 @@ const userConfig = (
   tableNameMap: {},
   afterInit,
 });
+
+// Lets every queued microtask and forked fiber run.
+const flushTasks = () => new Promise((resolve) => setImmediate(resolve));
+
+const itemsConfig = (dbId: string): SyncConfig => ({
+  ...userConfig(dbId),
+  persistDBTables: [
+    itemsTable,
+    changesTable,
+    syncStateTable,
+    ...clientSyncV4Tables,
+  ],
+  syncableDBTables: [itemsTable],
+  tableNameMap: { [itemsTable.tableName]: itemsTable },
+  deferredPreload: [{ table: changesTable, scanIndex: "byUpdatedAtId" }],
+  disableSync: true,
+});
+
+const otherTabItem = { id: "item-1", title: "From another tab" };
+
+const itemOf = (db: SubscribableDB) =>
+  selectAsync(db, { selector: itemById, args: { id: otherTabItem.id } });
+
+const postOtherTabItem = (tabs: ReturnType<typeof makeTestTabs>) => {
+  const clock = formatHlc({
+    physical: 1_700_000_000_000,
+    logical: 0,
+    actorId: "other-tab",
+  });
+  const change: Change = {
+    id: `${itemsTable.tableName}:${otherTabItem.id}`,
+    entityId: otherTabItem.id,
+    tableName: itemsTable.tableName,
+    createdAt: clock,
+    updatedAt: clock,
+    deletedAt: null,
+    clientId: "other-tab",
+    changes: { id: clock, title: clock },
+  };
+  return Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const channel = yield* (yield* TabChannels).channel(
+          syncChannelName("changes", "client-1"),
+        );
+        channel.post({
+          changeset: [
+            {
+              tableName: itemsTable.tableName,
+              data: [{ row: otherTabItem, change }],
+            },
+          ],
+        });
+      }),
+    ).pipe(Effect.provide(tabs.layer)),
+  );
+};
 
 describe("store registry", () => {
   it("tears down a failed startup so a retry runs a single sync loop", async () => {
@@ -141,60 +201,40 @@ describe("store registry", () => {
     const { registry, tabs } = setup({
       readsSettled: Effect.promise(() => settled),
     });
-    const db = await registry.init({
-      ...userConfig("user-4"),
-      persistDBTables: [
-        itemsTable,
-        changesTable,
-        syncStateTable,
-        ...clientSyncV4Tables,
-      ],
-      syncableDBTables: [itemsTable],
-      tableNameMap: { [itemsTable.tableName]: itemsTable },
-      deferredPreload: [{ table: changesTable, scanIndex: "byUpdatedAtId" }],
-      disableSync: true,
-    });
+    const db = await registry.init(itemsConfig("user-4"));
 
-    const clock = formatHlc({
-      physical: 1_700_000_000_000,
-      logical: 0,
-      actorId: "other-tab",
-    });
-    const row = { id: "item-1", title: "From another tab" };
-    const change: Change = {
-      id: `${itemsTable.tableName}:${row.id}`,
-      entityId: row.id,
-      tableName: itemsTable.tableName,
-      createdAt: clock,
-      updatedAt: clock,
-      deletedAt: null,
-      clientId: "other-tab",
-      changes: { id: clock, title: clock },
-    };
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* () {
-          const channel = yield* (yield* TabChannels).channel(
-            syncChannelName("changes", "client-1"),
-          );
-          channel.post({
-            changeset: [
-              { tableName: itemsTable.tableName, data: [{ row, change }] },
-            ],
-          });
-        }),
-      ).pipe(Effect.provide(tabs.layer)),
-    );
+    await postOtherTabItem(tabs);
     await flushTasks();
-    expect(
-      await selectAsync(db, { selector: itemById, args: { id: row.id } }),
-    ).toBeNull();
+    expect(await itemOf(db)).toBeNull();
 
     settle();
     await flushTasks();
-    expect(
-      await selectAsync(db, { selector: itemById, args: { id: row.id } }),
-    ).toEqual(row);
+    expect(await itemOf(db)).toEqual(otherTabItem);
+  });
+
+  it("retries a failed deferred preload and merges only once it succeeds", async () => {
+    let attempts = 0;
+    let retried!: () => void;
+    const retriedPromise = new Promise<void>((resolve) => {
+      retried = resolve;
+    });
+    const { registry, tabs } = setup({
+      preloadTables: (() => {
+        if (attempts++ === 0) throw new Error("storage busy");
+        retried();
+        return [][Symbol.iterator]();
+      }) as unknown as SubscribableDB["preloadTables"],
+    });
+    const db = await registry.init(itemsConfig("user-5"));
+
+    await postOtherTabItem(tabs);
+    await flushTasks();
+    expect(attempts).toBe(1);
+    expect(await itemOf(db)).toBeNull();
+
+    await retriedPromise;
+    await flushTasks();
+    expect(await itemOf(db)).toEqual(otherTabItem);
   });
 
   it("starts one store for concurrent calls with the same config", async () => {
