@@ -95,7 +95,6 @@ const syncTransferPreloads = [
 
 // Mindmap tables stay out so they load on demand when a mindmap is opened.
 const spacePreloadedTables = [
-  { table: changesTable, scanIndex: "byUpdatedAtId", pageSize },
   { table: tasksTable, scanIndex: "byIds", pageSize },
   { table: taskTemplatesTable, scanIndex: "byIds", pageSize },
   { table: notesTable, scanIndex: "byIds", pageSize },
@@ -135,6 +134,7 @@ export const spaceDBConfig = (dbId: string) => {
     tableNameMap: registeredSpaceSyncableTableNameMap,
     beforeInit: installSpaceHooks,
     deferredPreload: spacePreloadedTables,
+    changesInStorage: true,
     afterInit: Effect.gen(function* () {
       const database = yield* Database;
       yield* database.dispatch(createInboxIfNotExists({}));

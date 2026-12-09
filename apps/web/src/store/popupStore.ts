@@ -10,7 +10,6 @@ import {
   syncStateTable,
   ChangesetArrayType,
   migrateSyncV4Clocks,
-  getLatestChangeCursor,
 } from "@will-be-done/slices/common";
 import { hyperDBStrictOptions } from "@will-be-done/slices";
 import { dbIdTrait } from "@will-be-done/slices/traits";
@@ -107,8 +106,6 @@ export async function initPopupStore(spaceId: string) {
           ]);
 
           // Create change record
-          const latest = yield* getLatestChangeCursor({});
-          nextClock.observe([latest?.clock]);
           const change = yield* insertChangeFromInsert({
             tableDef: tasksTable,
             row: task,
