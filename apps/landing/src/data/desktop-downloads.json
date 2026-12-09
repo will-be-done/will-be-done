@@ -1,42 +1,42 @@
 {
-  "tag": "v0.16.0",
-  "version": "0.16.0",
-  "publishedAt": "2026-12-02T13:53:55Z",
-  "releaseUrl": "https://github.com/will-be-done/will-be-done/releases/tag/v0.16.0",
+  "tag": "v0.17.0",
+  "version": "0.17.0",
+  "publishedAt": "2026-12-09T21:03:48Z",
+  "releaseUrl": "https://github.com/will-be-done/will-be-done/releases/tag/v0.17.0",
   "files": {
     "mac-dmg": {
-      "name": "will-be-done-0.16.0.dmg",
-      "url": "https://github.com/will-be-done/will-be-done/releases/download/v0.16.0/will-be-done-0.16.0.dmg",
-      "size": 209914423
+      "name": "will-be-done-0.17.0.dmg",
+      "url": "https://github.com/will-be-done/will-be-done/releases/download/v0.17.0/will-be-done-0.17.0.dmg",
+      "size": 209916773
     },
     "windows-exe": {
-      "name": "will-be-done-0.16.0-setup.exe",
-      "url": "https://github.com/will-be-done/will-be-done/releases/download/v0.16.0/will-be-done-0.16.0-setup.exe",
-      "size": 104157818
+      "name": "will-be-done-0.17.0-setup.exe",
+      "url": "https://github.com/will-be-done/will-be-done/releases/download/v0.17.0/will-be-done-0.17.0-setup.exe",
+      "size": 104157988
     },
     "linux-appimage": {
-      "name": "will-be-done-0.16.0.AppImage",
-      "url": "https://github.com/will-be-done/will-be-done/releases/download/v0.16.0/will-be-done-0.16.0.AppImage",
-      "size": 117990718
+      "name": "will-be-done-0.17.0.AppImage",
+      "url": "https://github.com/will-be-done/will-be-done/releases/download/v0.17.0/will-be-done-0.17.0.AppImage",
+      "size": 117990724
     },
     "linux-deb": {
-      "name": "will-be-done_0.16.0_amd64.deb",
-      "url": "https://github.com/will-be-done/will-be-done/releases/download/v0.16.0/will-be-done_0.16.0_amd64.deb",
-      "size": 93628792
+      "name": "will-be-done_0.17.0_amd64.deb",
+      "url": "https://github.com/will-be-done/will-be-done/releases/download/v0.17.0/will-be-done_0.17.0_amd64.deb",
+      "size": 93628452
     },
     "linux-rpm": {
-      "name": "will-be-done-0.16.0.x86_64.rpm",
-      "url": "https://github.com/will-be-done/will-be-done/releases/download/v0.16.0/will-be-done-0.16.0.x86_64.rpm",
-      "size": 82752187
+      "name": "will-be-done-0.17.0.x86_64.rpm",
+      "url": "https://github.com/will-be-done/will-be-done/releases/download/v0.17.0/will-be-done-0.17.0.x86_64.rpm",
+      "size": 82761627
     },
     "linux-flatpak": {
-      "name": "will-be-done-0.16.0.flatpak",
-      "url": "https://github.com/will-be-done/will-be-done/releases/download/v0.16.0/will-be-done-0.16.0.flatpak",
-      "size": 83960720
+      "name": "will-be-done-0.17.0.flatpak",
+      "url": "https://github.com/will-be-done/will-be-done/releases/download/v0.17.0/will-be-done-0.17.0.flatpak",
+      "size": 83906520
     },
     "linux-snap": {
-      "name": "will-be-done_0.16.0_amd64.snap",
-      "url": "https://github.com/will-be-done/will-be-done/releases/download/v0.16.0/will-be-done_0.16.0_amd64.snap",
+      "name": "will-be-done_0.17.0_amd64.snap",
+      "url": "https://github.com/will-be-done/will-be-done/releases/download/v0.17.0/will-be-done_0.17.0_amd64.snap",
       "size": 99454976
     }
   }
