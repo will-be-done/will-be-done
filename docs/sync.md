@@ -74,11 +74,14 @@ width form:
 <16-digit physical milliseconds>-<8-digit logical counter>-<actor id>
 ```
 
-Before producing a local timestamp, a writer observes the latest persisted
-clock and any received clocks. Browser windows use an ephemeral writer suffix
-in addition to the stable client ID, preventing simultaneous tabs from
-producing the same timestamp. Existing legacy clocks are canonicalized when a
-database is opened.
+A writer observes the latest persisted clock when it opens and every clock it
+receives. Before stamping an edit, it also observes the clocks of the record it
+edits, which can be another tab's write this tab has not merged yet; the edit
+must stamp after the values it overwrites. The browser does not reread the
+latest persisted clock on each write, the server does. Browser windows use an
+ephemeral writer suffix in addition to the stable client ID, preventing
+simultaneous tabs from producing the same timestamp. Existing legacy clocks are
+canonicalized when a database is opened.
 
 The session handshake returns the server's current Unix time. The browser
 anchors HLC physical time to that value and advances it with a process-local
@@ -242,32 +245,47 @@ would show server changes only after a reload. A receiving window observes the
 incoming clocks and runs the normal idempotent merge with `skip-sync`, so this
 coordination path cannot create another local change record or an upload echo.
 
-The persistent write may already be visible to the receiving runtime before
-the merge starts. The web runtime is a `HybridDB` that keeps `changes` and
-every domain table except the mindmap tables resident in memory
-([`configs.ts`](../apps/web/src/store/configs.ts)). The merge therefore diffs
-against the receiver's in-memory changes, not the sender's stored ones, and
-HybridDB persists inserts as idempotent upserts. A mindmap row is read from
-storage on demand, so the merge can see the sender's row unchanged; whenever
-it writes a Change record, it also upserts that Change's row so subscribers
-receive the row operation. The `skip-sync` trait still prevents those writes
-from producing a second local change record or upload echo.
+The persistent write is already in shared storage when the merge starts. The
+web runtime is a `HybridDB` that keeps every space domain table except the
+mindmap tables in memory, but keeps `changes` in storage
+([`configs.ts`](../apps/web/src/store/configs.ts)). Only the set of change IDs
+is in memory, so a new row's missing record is known without a storage read.
 
-That residency starts after the first page has rendered: the space store
-loads `changes` and then the domain tables, in pages so taps are not held up,
-once the page's own reads from storage have settled (`deferredPreload` in
+A merge or an edit pairs a record's field clocks with a row's values, so both
+must come from one snapshot. A record therefore enters a tab's memory only
+together with its row, read in one storage transaction (HybridDB `refresh` in
+[`changeRecords.ts`](../apps/web/src/store/changeRecords.ts)), or when the tab
+writes it. Records of rows a view reads load this way in the background, so
+a tap finds its record in memory.
+
+A record this tab has not loaded has no edit or merge from this tab that
+storage could lack, so storage wins: before merging, the receiving tab
+reloads each such entity's row and record from storage, which replaces its
+cached row and notifies subscribers. The merge then finds the state already
+converged. A record already in memory merges against this tab's own pair, as
+any merge does. The `skip-sync` trait prevents those writes from producing a
+second local change record or upload echo.
+
+The leader uploads `changes` by `[updatedAt, id]`, read from storage. A
+sender's clock can sort below a cursor the leader already froze, so the
+leader stamps a receipt clock on every received record its merge left at the
+sender's `updatedAt`. It observes each frozen cursor first, so that stamp
+sorts after it. Followers do not stamp.
+
+The space store loads the domain tables after the first page has rendered,
+in pages so taps are not held up, once the page's own reads from storage have
+settled (`deferredPreload` in
 [`storeRegistry.ts`](../apps/web/src/store/storeRegistry.ts)). A space that
 has never synced is empty and preloads before its first page instead. Until
 the preload finishes, cross-tab merges and the sync loop wait; a failed preload
-is retried, never skipped. A merge that ran earlier
-could read a stored change record newer than a row this tab cached for its
-first page, and skip that row as already converged. The preload reads all of
-`changes` before any domain table, so every row it loads is at least as new as
-its change record in memory and replaces any such stale row. A change record
-another tab rewrites meanwhile gets a newer `updatedAt`, so it lands in a later
-`byUpdatedAtId` page and is read in its new form. One gap remains: a local
-edit made before the preload finishes, to a row another tab changed after
-this tab read it, derives its field clocks from the other tab's stored record.
+is retried, never skipped.
+
+One gap remains: the first edit of a row whose record has not loaded yet reads
+the record from storage inside the write, beside the cached row. If another
+tab changed that row and its broadcast has not arrived, the edit pairs the
+other tab's clocks with this tab's older values. When the broadcast merges,
+each field the edit did not touch carries one clock with two values and keeps
+whichever value sorts higher, possibly the older one.
 
 Derived tables kept only in storage, such as the search index, are not
 re-derived by a cross-tab merge: the sending tab persisted them in the same

@@ -5,6 +5,7 @@ import {
   createSelector,
   DB,
   defineTable,
+  deleteRows,
   execSync,
   execAsync,
   PreloadedHybridDB,
@@ -215,5 +216,66 @@ describe("persisted startup clock", () => {
     });
     expect(change).toBeDefined();
     expect(compareHlc(change!.createdAt, newerStateClock)).toBeGreaterThan(0);
+  });
+
+  it("stamps an edit after the clocks of the record it overwrites", async () => {
+    const db = new SubscribableDB(new DB(new BptreeInmemDriver()));
+    execSync(db.loadTables([itemsTable, changesTable, syncStateTable]));
+    // Another tab's write: this tab's clock never observed it.
+    const otherTabClock = formatHlc({
+      physical: 9_500_000_000_000,
+      logical: 3,
+      actorId: "other-tab",
+    });
+    syncDispatch(
+      db,
+      action({
+        name: "seedOtherTabItem",
+        args: {},
+        handler: function* () {
+          yield* upsert(itemsTable, [{ id: "shared", title: "Theirs" }]);
+          yield* upsert(changesTable, [
+            {
+              id: `${itemsTable.tableName}:shared`,
+              entityId: "shared",
+              tableName: itemsTable.tableName,
+              createdAt: olderChangeClock,
+              updatedAt: otherTabClock,
+              deletedAt: null,
+              clientId: "other-tab",
+              changes: { id: olderChangeClock, title: otherTabClock },
+            },
+          ]);
+        },
+      })({}),
+    );
+
+    registerSyncChangeHooks({
+      syncSubDb: db,
+      syncableDBTables: [itemsTable],
+      clientId: "client",
+      nextClock: createHlcClock("writer"),
+    });
+    for (const operation of ["update", "delete", "restore"] as const) {
+      syncDispatch(
+        db,
+        action({
+          name: "editOtherTabItem",
+          args: {},
+          handler: function* () {
+            if (operation === "delete") {
+              yield* deleteRows(itemsTable, ["shared"]);
+            } else {
+              yield* upsert(itemsTable, [{ id: "shared", title: operation }]);
+            }
+          },
+        })({}),
+      );
+      const change = selectSync(db, {
+        selector: changeById,
+        args: { id: `${itemsTable.tableName}:shared` },
+      });
+      expect(compareHlc(change!.updatedAt, otherTabClock)).toBeGreaterThan(0);
+    }
   });
 });

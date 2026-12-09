@@ -565,6 +565,9 @@ export class Syncer {
           }),
         );
       }
+      // The cursor can carry another tab's clock; a record this tab stamps
+      // later must sort after it to be uploaded.
+      this.nextClock.observe([snapshot.throughCursor?.clock]);
       // Yields undefined after discarding an upload the server can no longer
       // accept; a fresh session then freezes the current local changes.
       const restartIfFrozenUploadIsStale = <A, R>(

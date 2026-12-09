@@ -16,6 +16,7 @@ import {
 import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
 import {
   changesTable,
+  compareHlc,
   createHlcClock,
   formatHlc,
   type Change,
@@ -25,6 +26,7 @@ import { Effect, Exit, Layer, Scope } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PageEvents, TabChannels } from "@/services/browser";
 import { makeTestLogger, makeTestPage, makeTestTabs } from "@/services/testing";
+import { makeChangeRecords } from "./changeRecords";
 import { makeCrossTabChanges } from "./crossTabChanges";
 import { Database } from "./database";
 import { makeLocalPersistQueue } from "./localPersistQueue";
@@ -344,4 +346,246 @@ describe("cross-tab changes", () => {
       expect(onApplied).toHaveBeenCalledOnce();
     },
   );
+
+  describe("with changes kept in storage", () => {
+    const otherClock = formatHlc({
+      physical: 1_700_000_000_000,
+      logical: 1,
+      actorId: "other-tab",
+    });
+    const syncConfig = {
+      dbId: "cross-tab-test",
+      dbType: "user",
+      persistDBTables: [crossTabItemsTable, changesTable],
+      syncableDBTables: [crossTabItemsTable],
+      tableNameMap: { [crossTabItemsTable.tableName]: crossTabItemsTable },
+      afterInit: Effect.void,
+    } satisfies SyncConfig;
+    const recordOf = (row: { id: string }, changes: Record<string, string>) =>
+      ({
+        id: `${crossTabItemsTable.tableName}:${row.id}`,
+        entityId: row.id,
+        tableName: crossTabItemsTable.tableName,
+        createdAt: otherClock,
+        updatedAt: Object.values(changes).sort().at(-1)!,
+        deletedAt: null,
+        clientId: "other-tab",
+        changes,
+      }) satisfies Change;
+    const writeTo = (
+      db: DB,
+      row: { id: string; title: string },
+      change: Change,
+    ) =>
+      asyncDispatch(
+        db,
+        action({
+          name: "writeStoredPair",
+          args: {},
+          handler: function* () {
+            yield* upsert(crossTabItemsTable, [row]);
+            yield* upsert(changesTable, [change]);
+          },
+        })({}),
+      );
+
+    // A tab that cached the row at startup, before another tab changed it.
+    const openReceiver = async () => {
+      const driver = new BptreeInmemDriver();
+      const otherTab = new DB(driver);
+      await execAsync(otherTab.loadTables([crossTabItemsTable, changesTable]));
+      const db = new SubscribableDB(
+        new HybridDB(new DB(driver), new DB(new BptreeInmemDriver())),
+      );
+      await execAsync(db.loadTables([crossTabItemsTable, changesTable]));
+      const original = { id: "shared", title: "Original" };
+      await writeTo(
+        otherTab,
+        original,
+        recordOf(original, { id: otherClock, title: otherClock }),
+      );
+      await execAsync(
+        db.preloadTables([{ table: crossTabItemsTable, scanIndex: "byIds" }]),
+      );
+      await execAsync(db.preloadIds([changesTable]));
+      const nextClock = createHlcClock("receiver");
+      registerSyncChangeHooks({
+        syncSubDb: db,
+        syncableDBTables: [crossTabItemsTable],
+        clientId: "receiver",
+        nextClock,
+      });
+      const changeRecords = makeChangeRecords(db, [crossTabItemsTable]);
+      const edited = { ...original, title: "Edited elsewhere" };
+      const editClock = formatHlc({
+        physical: 1_700_000_000_500,
+        logical: 0,
+        actorId: "other-tab",
+      });
+      const editedChange = recordOf(edited, {
+        id: otherClock,
+        title: editClock,
+      });
+      await writeTo(otherTab, edited, editedChange);
+      return { db, nextClock, changeRecords, edited, editedChange };
+    };
+
+    it.each([{ leader: false }, { leader: true }])(
+      "takes another tab's stored pair for a record not in memory (leader: $leader)",
+      async ({ leader }) => {
+        const { db, nextClock, changeRecords, edited, editedChange } =
+          await openReceiver();
+        const publications: (readonly Op[])[] = [];
+        db.subscribe((ops) => publications.push(ops));
+        const crossTabChanges = inScope(
+          db,
+          makeCrossTabChanges({
+            ready: Effect.void,
+            clientId: "receiver",
+            syncConfig,
+            nextClock,
+            onApplied: vi.fn(),
+            changeRecords,
+            isLeader: () => leader,
+          }),
+        );
+        const postChanges = vi.spyOn(crossTabChanges, "postChanges");
+        inScope(
+          db,
+          makeLocalPersistQueue({
+            postChanges: crossTabChanges.postChanges,
+            onPersisted: vi.fn(),
+          }),
+        );
+
+        await Effect.runPromise(
+          crossTabChanges.applyChanges({
+            changeset: [
+              {
+                tableName: crossTabItemsTable.tableName,
+                data: [{ row: edited, change: editedChange }],
+              },
+            ],
+          }),
+        );
+
+        const state = await selectAsync(db, {
+          selector: crossTabState,
+          args: { id: edited.id },
+        });
+        expect(state.row).toEqual(edited);
+        expect(state.changes).toEqual([
+          { ...editedChange, updatedAt: expect.any(String) },
+        ]);
+        // Only the leader stamps a receipt clock, so it uploads the record.
+        expect(
+          compareHlc(state.changes[0]!.updatedAt, editedChange.updatedAt),
+        ).toBe(leader ? 1 : 0);
+        expect(
+          publications
+            .flat()
+            .some(
+              (op) => op.table === crossTabItemsTable && op.type === "upsert",
+            ),
+        ).toBe(true);
+        expect(postChanges).not.toHaveBeenCalled();
+      },
+    );
+
+    it("loads a viewed row's record with its stored row, so an edit keeps the other tab's field", async () => {
+      const notesTable = defineTable("cross_tab_test_notes", {
+        id: v.string(),
+        title: v.string(),
+        note: v.string(),
+      }).index("byIds", ["id"]);
+      const noteById = selector({
+        name: "crossTabTestNote",
+        args: { id: v.string() },
+        handler: function* ({ id }) {
+          return yield* selectFrom(notesTable, "byId")
+            .where((q) => q.eq("id", id))
+            .first();
+        },
+      });
+      const driver = new BptreeInmemDriver();
+      const otherTab = new DB(driver);
+      await execAsync(otherTab.loadTables([notesTable, changesTable]));
+      const db = new SubscribableDB(
+        new HybridDB(new DB(driver), new DB(new BptreeInmemDriver())),
+      );
+      await execAsync(db.loadTables([notesTable, changesTable]));
+      const writePair = (
+        row: Record<string, string> & { id: string },
+        change: Change,
+      ) =>
+        asyncDispatch(
+          otherTab,
+          action({
+            name: "writeStoredNote",
+            args: {},
+            handler: function* () {
+              yield* upsert(notesTable, [row as never]);
+              yield* upsert(changesTable, [change]);
+            },
+          })({}),
+        );
+      const record = (titleClock: string): Change => ({
+        id: `${notesTable.tableName}:shared`,
+        entityId: "shared",
+        tableName: notesTable.tableName,
+        createdAt: otherClock,
+        updatedAt: titleClock,
+        deletedAt: null,
+        clientId: "other-tab",
+        changes: { id: otherClock, title: titleClock, note: otherClock },
+      });
+      const original = { id: "shared", title: "Original", note: "" };
+      await writePair(original, record(otherClock));
+      await execAsync(
+        db.preloadTables([{ table: notesTable, scanIndex: "byIds" }]),
+      );
+      await execAsync(db.preloadIds([changesTable]));
+      registerSyncChangeHooks({
+        syncSubDb: db,
+        syncableDBTables: [notesTable],
+        clientId: "receiver",
+        nextClock: createHlcClock("receiver"),
+      });
+      makeChangeRecords(db, [notesTable]);
+
+      // Another tab renames the note; its broadcast has not arrived here.
+      const editClock = formatHlc({
+        physical: 1_700_000_000_500,
+        logical: 0,
+        actorId: "other-tab",
+      });
+      await writePair({ ...original, title: "Renamed" }, record(editClock));
+
+      const refreshed = new Promise<void>((resolve) => {
+        db.subscribe((ops) => {
+          if (ops.some((op) => op.table === notesTable)) resolve();
+        });
+      });
+      // The view reads the stale cached row; its record loads behind it.
+      await selectAsync(db, { selector: noteById, args: { id: "shared" } });
+      await refreshed;
+
+      await asyncDispatch(
+        db,
+        action({
+          name: "editNoteOnThisTab",
+          args: {},
+          handler: function* () {
+            const row = yield* selectFrom(notesTable, "byId")
+              .where((q) => q.eq("id", "shared"))
+              .first();
+            yield* upsert(notesTable, [{ ...row!, note: "Mine" }]);
+          },
+        })({}),
+      );
+      await expect(
+        selectAsync(db, { selector: noteById, args: { id: "shared" } }),
+      ).resolves.toEqual({ id: "shared", title: "Renamed", note: "Mine" });
+    });
+  });
 });

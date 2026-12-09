@@ -215,7 +215,7 @@ export const isDeletedChange = (change: {
   change.deletedAt !== null &&
   compareOptionalHlc(change.deletedAt, change.restoredAt) > 0;
 
-const getChangeByEntityAndTableName = selector({
+export const getChangeByEntityAndTableName = selector({
   name: "getChangeByEntityAndTableName",
   args: {
     entityId: v.string(),
