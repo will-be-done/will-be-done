@@ -5,6 +5,8 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
+  '@will-be-done/hyperdb': link:/home/quolpr/Projects/hyperdb-trace-sync/packages/hyperdb
+  '@will-be-done/hyperdb-devtool': link:/home/quolpr/Projects/hyperdb-trace-sync/packages/hyperdb-devtool
   '@types/react': 19.2.17
   '@types/react-dom': 19.2.3
   react: 19.2.7
@@ -76,8 +78,8 @@ importers:
         specifier: ^1.4.0
         version: 1.4.0
       '@will-be-done/hyperdb':
-        specifier: ^0.14.0
-        version: 0.14.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+        specifier: link:/home/quolpr/Projects/hyperdb-trace-sync/packages/hyperdb
+        version: link:../../../../../../Projects/hyperdb-trace-sync/packages/hyperdb
       '@will-be-done/slices':
         specifier: workspace:*
         version: link:../slices
@@ -292,8 +294,8 @@ importers:
   apps/slices:
     dependencies:
       '@will-be-done/hyperdb':
-        specifier: ^0.14.0
-        version: 0.14.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+        specifier: link:/home/quolpr/Projects/hyperdb-trace-sync/packages/hyperdb
+        version: link:../../../../../../Projects/hyperdb-trace-sync/packages/hyperdb
       date-fns:
         specifier: ^4.1.0
         version: 4.4.0
@@ -491,11 +493,11 @@ importers:
         specifier: workspace:*
         version: link:../api
       '@will-be-done/hyperdb':
-        specifier: ^0.14.0
-        version: 0.14.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+        specifier: link:/home/quolpr/Projects/hyperdb-trace-sync/packages/hyperdb
+        version: link:../../../../../../Projects/hyperdb-trace-sync/packages/hyperdb
       '@will-be-done/hyperdb-devtool':
-        specifier: ^0.4.13
-        version: 0.4.13(@will-be-done/hyperdb@0.14.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(csstype@3.2.3)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+        specifier: link:/home/quolpr/Projects/hyperdb-trace-sync/packages/hyperdb-devtool
+        version: link:../../../../../../Projects/hyperdb-trace-sync/packages/hyperdb-devtool
       '@will-be-done/slices':
         specifier: workspace:*
         version: link:../slices
@@ -4684,19 +4686,6 @@ packages:
   '@vitest/utils@4.1.9':
     resolution: {integrity: sha512-A51o8ymO5PpqlWNnBP9ZHPXDIpuMtTLlGSjN7la4US+LJzoUMyhwjA5QXlm39JexgwHKW4Xjs8Z2d3dLCXOeuA==}
 
-  '@will-be-done/hyperdb-devtool@0.4.13':
-    resolution: {integrity: sha512-A44w/81HJAU9UxHgPVtPLlRZsivUHjxWeA1qbp7oAlBolVKHFIIAYiNfSOyf0h1/uCQuLLiJ2IN4l7qrDlgBKg==}
-    peerDependencies:
-      '@will-be-done/hyperdb': '>=0.11.0 <1.0.0'
-      react: 19.2.7
-      react-dom: 19.2.7
-
-  '@will-be-done/hyperdb@0.14.0':
-    resolution: {integrity: sha512-9pIH0I1yE6z6albhrKg2afvi4FJ1A5t1/kMEaoye1RFlptyRVxiDI17ZmQXAi+9pDu3mlHp/3WPVqv8zw+OQOA==}
-    peerDependencies:
-      react: 19.2.7
-      react-dom: 19.2.7
-
   '@xmldom/xmldom@0.8.13':
     resolution: {integrity: sha512-KRYzxepc14G/CEpEGc3Yn+JKaAeT63smlDr+vjB8jRfgTBBI9wRj/nkQEO+ucV8p8I9bfKLWp37uHgFrbntPvw==}
     engines: {node: '>=10.0.0'}
@@ -7127,10 +7116,6 @@ packages:
   neotraverse@0.6.18:
     resolution: {integrity: sha512-Z4SmBUweYa09+o6pG+eASabEpP6QkQ70yHj351pQoEXIs8uHbaU2DWVmzBANKgflPa47A50PtB2+NgRpQvr7vA==}
     engines: {node: '>= 10'}
-
-  neverthrow@8.2.0:
-    resolution: {integrity: sha512-kOCT/1MCPAxY5iUV3wytNFUMUolzuwd/VF/1KCx7kf6CutrOsTie+84zTGTpgQycjvfLdBBdvBvFLqFD2c0wkQ==}
-    engines: {node: '>=18'}
 
   nlcst-to-string@4.0.0:
     resolution: {integrity: sha512-YKLBCcUYKAg0FNlOBT6aI91qFmSiFKiluk655WzPF+DDMA02qIyy8uiRqI8QXtcFpEvll12LpL5MXqEmAZ+dcA==}
@@ -13641,21 +13626,6 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.1.0
 
-  '@will-be-done/hyperdb-devtool@0.4.13(@will-be-done/hyperdb@0.14.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(csstype@3.2.3)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)':
-    dependencies:
-      '@will-be-done/hyperdb': 0.14.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
-      goober: 2.1.19(csstype@3.2.3)
-      react: 19.2.7
-      react-dom: 19.2.7(react@19.2.7)
-    transitivePeerDependencies:
-      - csstype
-
-  '@will-be-done/hyperdb@0.14.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)':
-    dependencies:
-      neverthrow: 8.2.0
-      react: 19.2.7
-      react-dom: 19.2.7(react@19.2.7)
-
   '@xmldom/xmldom@0.8.13': {}
 
   abbrev@4.0.0: {}
@@ -16877,10 +16847,6 @@ snapshots:
   natural-compare@1.4.0: {}
 
   neotraverse@0.6.18: {}
-
-  neverthrow@8.2.0:
-    optionalDependencies:
-      '@rollup/rollup-linux-x64-gnu': 4.62.2
 
   nlcst-to-string@4.0.0:
     dependencies:
