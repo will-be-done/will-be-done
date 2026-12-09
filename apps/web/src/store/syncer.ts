@@ -1,4 +1,4 @@
-import { entitiesOfChanges, type ChangeRecords } from "./changeRecords";
+import type { ChangeRecords } from "./changeRecords";
 import type { ActionGenerator } from "@will-be-done/hyperdb";
 import {
   Cause,
@@ -145,7 +145,6 @@ export class Syncer {
       changeRecords,
     }: {
       readonly initialSync?: boolean;
-      // Set when `changes` stays in storage instead of memory.
       readonly changeRecords?: ChangeRecords;
     } = {},
   ): Effect.Effect<Syncer, never, SyncerServices | Scope.Scope> {
@@ -573,21 +572,15 @@ export class Syncer {
             after: session.uploadFromCursor,
             registeredSyncableTableNameMap: this.syncConfig.tableNameMap,
             now: yield* Clock.currentTimeMillis,
-            isCurrent: changeRecords?.isCurrent,
+            isHeldWithRow: changeRecords?.isHeldWithRow,
             observeClock: (clock) => this.nextClock.observe([clock]),
           }),
         );
-        if (changeRecords && frozen.notCurrent.length > 0) {
+        if (changeRecords && frozen.notHeld.length > 0) {
           // Another tab's records, or ones not read since startup: load them
           // with their rows and upload them in the next session.
           yield* Effect.tryPromise({
-            try: () =>
-              changeRecords.loadPairs(
-                entitiesOfChanges(
-                  frozen.notCurrent,
-                  this.syncConfig.tableNameMap,
-                ),
-              ),
+            try: () => changeRecords.loadPairs(frozen.notHeld),
             catch: (cause) => new SyncStorageError({ cause }),
           });
           this.forceSync();

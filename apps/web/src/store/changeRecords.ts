@@ -11,31 +11,18 @@ import {
 } from "@will-be-done/slices/common";
 import type { SyncConfig } from "./syncTypes";
 
-export type EntityRefs = ReadonlyMap<TableDefinition, readonly string[]>;
+type EntityRefs = ReadonlyMap<TableDefinition, readonly string[]>;
 
 export type ChangeRecords = {
   // Whether `change` is the record this tab holds with its cached row. A scan
   // that reads `changes` from storage can return another tab's newer record.
-  readonly isCurrent: (change: Change) => boolean;
-  // Rereads each entity's row and change record from storage in one read,
-  // replacing the cached row. Only for entities whose record is not current:
-  // this tab has no edit or merge of them that storage could lack.
-  readonly loadPairs: (entities: EntityRefs) => Promise<void>;
-};
-
-export const entitiesOfChanges = (
-  changes: readonly Pick<Change, "tableName" | "entityId">[],
-  tableNameMap: SyncConfig["tableNameMap"],
-): EntityRefs => {
-  const entities = new Map<TableDefinition, string[]>();
-  for (const { tableName, entityId } of changes) {
-    const table = tableNameMap[tableName];
-    if (!table) continue;
-    const ids = entities.get(table) ?? [];
-    ids.push(entityId);
-    entities.set(table, ids);
-  }
-  return entities;
+  readonly isHeldWithRow: (change: Change) => boolean;
+  // Rereads the entities' rows and change records from storage in one read,
+  // replacing the cached rows. Only for records not held with their row: this
+  // tab has no edit or merge of them that storage could lack.
+  readonly loadPairs: (
+    changes: readonly Pick<Change, "tableName" | "entityId">[],
+  ) => Promise<void>;
 };
 
 // The `changes` table stays in storage. A record is loaded together with its
@@ -43,9 +30,9 @@ export const entitiesOfChanges = (
 // another tab's values (docs/sync.md, Cross-window visibility).
 export const makeChangeRecords = (
   syncSubDb: SubscribableDB,
-  syncableTables: readonly TableDefinition[],
+  tableNameMap: SyncConfig["tableNameMap"],
 ): ChangeRecords => {
-  const syncable = new Set(syncableTables);
+  const syncable = new Set(Object.values(tableNameMap));
   // `updatedAt` of each record this tab loaded, wrote or merged with its row.
   const loaded = new Map<string, string>();
   // A refresh mirrors storage: other tabs already have it and nothing here is
@@ -55,7 +42,7 @@ export const makeChangeRecords = (
     { type: "cross-tab" },
   ) as SubscribableDB;
 
-  const isCurrent = (change: Change) =>
+  const isHeldWithRow = (change: Change) =>
     loaded.get(change.id) === change.updatedAt;
 
   const cachedRecords = async (ids: readonly string[]) =>
@@ -77,7 +64,7 @@ export const makeChangeRecords = (
     }
   });
 
-  const loadPairs = async (entities: EntityRefs) => {
+  const loadEntities = async (entities: EntityRefs) => {
     const recordIdsByTable = new Map<TableDefinition, Map<string, string>>();
     for (const [table, ids] of entities) {
       recordIdsByTable.set(
@@ -94,7 +81,7 @@ export const makeChangeRecords = (
           ),
         )
       )
-        .filter(isCurrent)
+        .filter(isHeldWithRow)
         .map((record) => record.id),
     );
     const reads: { table: TableDefinition; ids: string[] }[] = [];
@@ -124,7 +111,7 @@ export const makeChangeRecords = (
       [...queued].map(([table, ids]) => [table, [...ids]] as const),
     );
     queued = new Map();
-    loadPairs(entities).catch((error: unknown) => {
+    loadEntities(entities).catch((error: unknown) => {
       console.error("Loading change records failed", error);
     });
   };
@@ -145,5 +132,19 @@ export const makeChangeRecords = (
     },
   );
 
-  return { isCurrent, loadPairs };
+  const loadPairs = (
+    changes: readonly Pick<Change, "tableName" | "entityId">[],
+  ) => {
+    const entities = new Map<TableDefinition, string[]>();
+    for (const { tableName, entityId } of changes) {
+      const table = tableNameMap[tableName];
+      if (!table) continue;
+      const ids = entities.get(table) ?? [];
+      ids.push(entityId);
+      entities.set(table, ids);
+    }
+    return loadEntities(entities);
+  };
+
+  return { isHeldWithRow, loadPairs };
 };

@@ -21,6 +21,7 @@ import {
   formatHlc,
   type Change,
   type ChangesetArrayType,
+  type ClientCursor,
 } from "@will-be-done/slices/common";
 import { Effect, Exit, Layer, Scope } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -417,7 +418,7 @@ describe("cross-tab changes", () => {
         clientId: "receiver",
         nextClock,
       });
-      const changeRecords = makeChangeRecords(db, [crossTabItemsTable]);
+      const changeRecords = makeChangeRecords(db, syncConfig.tableNameMap);
       const edited = { ...original, title: "Edited elsewhere" };
       const editClock = formatHlc({
         physical: 1_700_000_000_500,
@@ -553,7 +554,7 @@ describe("cross-tab changes", () => {
         clientId: "receiver",
         nextClock: createHlcClock("receiver"),
       });
-      makeChangeRecords(db, [notesTable]);
+      makeChangeRecords(db, { [notesTable.tableName]: notesTable });
 
       // Another tab renames the note; its broadcast has not arrived here.
       const editClock = formatHlc({
@@ -590,7 +591,9 @@ describe("cross-tab changes", () => {
       ).resolves.toEqual({ id: "shared", title: "Renamed", note: "Mine" });
     });
 
-    it("uploads another tab's stored record only with its stored row", async () => {
+    // A leader holding the shared row with its record, before another tab
+    // renames it.
+    const openLeader = async () => {
       const driver = new BptreeInmemDriver();
       const tables = [crossTabItemsTable, changesTable, ...clientSyncV4Tables];
       const otherTab = new DB(driver);
@@ -609,11 +612,19 @@ describe("cross-tab changes", () => {
         db.preloadTables([{ table: crossTabItemsTable, scanIndex: "byIds" }]),
       );
       await execAsync(db.preloadIds([changesTable]));
-      const changeRecords = makeChangeRecords(db, [crossTabItemsTable]);
-      const entities = new Map([[crossTabItemsTable, [original.id]]]);
-      await changeRecords.loadPairs(entities);
+      const nextClock = createHlcClock("leader");
+      registerSyncChangeHooks({
+        syncSubDb: db,
+        syncableDBTables: [crossTabItemsTable],
+        clientId: "leader",
+        nextClock,
+      });
+      const changeRecords = makeChangeRecords(db, syncConfig.tableNameMap);
+      const shared = [
+        { tableName: crossTabItemsTable.tableName, entityId: original.id },
+      ];
+      await changeRecords.loadPairs(shared);
 
-      // Another tab renames the row; its broadcast has not arrived here.
       const edited = { ...original, title: "Renamed" };
       const editedChange = recordOf(edited, {
         id: otherClock,
@@ -623,17 +634,18 @@ describe("cross-tab changes", () => {
           actorId: "other-tab",
         }),
       });
-      await writeTo(otherTab, edited, editedChange);
+      const renameElsewhere = () => writeTo(otherTab, edited, editedChange);
 
-      const freeze = async (uploadId: string) => {
+      const freeze = async (uploadId: string, after: ClientCursor | null) => {
         const frozen = await asyncDispatch(
           db,
           freezeSyncV4Upload({
             uploadId,
-            after: null,
+            after,
             registeredSyncableTableNameMap: syncConfig.tableNameMap,
             now: 0,
-            isCurrent: changeRecords.isCurrent,
+            isHeldWithRow: changeRecords.isHeldWithRow,
+            observeClock: (clock) => nextClock.observe([clock]),
           }),
         );
         const chunk = await asyncDispatch(
@@ -649,14 +661,101 @@ describe("cross-tab changes", () => {
             : [],
         };
       };
+      return {
+        db,
+        otherTab,
+        nextClock,
+        changeRecords,
+        shared,
+        edited,
+        editedChange,
+        renameElsewhere,
+        freeze,
+      };
+    };
 
-      const first = await freeze("first");
+    it("uploads another tab's stored record only with its stored row", async () => {
+      const {
+        changeRecords,
+        shared,
+        edited,
+        editedChange,
+        renameElsewhere,
+        freeze,
+      } = await openLeader();
+      // Its broadcast has not arrived here.
+      await renameElsewhere();
+
+      const first = await freeze("first", null);
       expect(first.uploaded).toEqual([]);
-      expect(first.frozen.notCurrent).toEqual([editedChange]);
+      expect(first.frozen.notHeld).toEqual([editedChange]);
 
-      await changeRecords.loadPairs(entities);
-      expect((await freeze("second")).uploaded).toEqual([
+      await changeRecords.loadPairs(shared);
+      expect((await freeze("second", null)).uploaded).toEqual([
         { change: editedChange, row: edited },
+      ]);
+    });
+
+    it("uploads a received record stamped below a cursor the leader froze", async () => {
+      const { db, otherTab, nextClock, changeRecords, freeze } =
+        await openLeader();
+      // A record stamped by a tab whose clock runs ahead of this one's, held
+      // here with its row, becomes the frozen cursor.
+      const ahead = { id: "ahead", title: "Ahead" };
+      const aheadClock = formatHlc({
+        physical: 9_500_000_000_000,
+        logical: 0,
+        actorId: "other-tab",
+      });
+      await writeTo(
+        otherTab,
+        ahead,
+        recordOf(ahead, { id: aheadClock, title: aheadClock }),
+      );
+      await changeRecords.loadPairs([
+        { tableName: crossTabItemsTable.tableName, entityId: ahead.id },
+      ]);
+      const first = await freeze("first", null);
+      expect(first.frozen.changeCount).toBe(2);
+
+      // Another tab creates a row; its clock sorts below the frozen cursor.
+      // This tab never held its record, so the merge leaves it as received.
+      const theirs = { id: "theirs", title: "Theirs" };
+      const theirsChange = recordOf(theirs, {
+        id: otherClock,
+        title: otherClock,
+      });
+      await writeTo(otherTab, theirs, theirsChange);
+      const crossTabChanges = inScope(
+        db,
+        makeCrossTabChanges({
+          ready: Effect.void,
+          clientId: "leader",
+          syncConfig,
+          nextClock,
+          onApplied: vi.fn(),
+          changeRecords,
+          isLeader: () => true,
+        }),
+      );
+      await Effect.runPromise(
+        crossTabChanges.applyChanges({
+          changeset: [
+            {
+              tableName: crossTabItemsTable.tableName,
+              data: [{ row: theirs, change: theirsChange }],
+            },
+          ],
+        }),
+      );
+
+      expect(
+        (await freeze("second", first.frozen.throughCursor)).uploaded,
+      ).toEqual([
+        {
+          change: { ...theirsChange, updatedAt: expect.any(String) },
+          row: theirs,
+        },
       ]);
     });
   });

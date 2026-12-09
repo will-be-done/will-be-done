@@ -88,7 +88,7 @@ const startStore = (
         try: () => execAsync(syncSubDb.preloadIds([changesTable])),
         catch: (cause) => new DatabaseError({ cause }),
       });
-      changeRecords = makeChangeRecords(syncSubDb, syncConfig.syncableDBTables);
+      changeRecords = makeChangeRecords(syncSubDb, syncConfig.tableNameMap);
     }
 
     registerSyncChangeHooks({

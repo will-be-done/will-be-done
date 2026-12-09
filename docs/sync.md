@@ -276,13 +276,16 @@ write whose broadcast has not arrived, or a record not read since startup.
 Paired with the cached row, it would upload old values under new clocks. The
 freeze therefore stops before the first record whose `updatedAt` differs from
 the one this tab loaded, wrote or merged; the syncer loads those pairs from
-storage and syncs again.
+storage and syncs again. After a reload no record is held yet, so pending
+changes upload one freeze page (256 records) per session.
 
 A sender's clock, or the clock of the merge of its change, can sort below a
 cursor the leader froze meanwhile, so the leader stamps a receipt clock on
 every received record left at either. The freeze observes its cursor inside
 its transaction and the stamp takes its clock inside its own, so the stamp
-sorts after the cursor. Followers do not stamp.
+sorts after the cursor. Followers do not stamp, and the stamp is not
+broadcast: a tab that later becomes leader finds those records not held and
+reloads them before uploading.
 
 The space store loads the domain tables after the first page has rendered,
 in pages so taps are not held up, once the page's own reads from storage have

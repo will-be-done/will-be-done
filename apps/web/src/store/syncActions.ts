@@ -100,9 +100,9 @@ export const freezeSyncV4Upload = action({
     after: v.pass<ClientCursor | null>(),
     registeredSyncableTableNameMap: syncableTableNameMapSchema,
     now: v.number(),
-    // With `changes` kept in storage: whether this tab holds a record with
-    // its row. The snapshot stops before the first record it does not.
-    isCurrent: v.optional(v.pass<(change: Change) => boolean>()),
+    // With `changes` kept in storage: the snapshot stops before the first
+    // record this tab does not hold with its row.
+    isHeldWithRow: v.optional(v.pass<(change: Change) => boolean>()),
     // Called inside the transaction, so a record stamped after the freeze
     // sorts after its cursor.
     observeClock: v.optional(v.pass<(clock: string) => void>()),
@@ -112,7 +112,7 @@ export const freezeSyncV4Upload = action({
     after,
     registeredSyncableTableNameMap,
     now,
-    isCurrent,
+    isHeldWithRow,
     observeClock,
   }) {
     let cursor = after;
@@ -155,20 +155,18 @@ export const freezeSyncV4Upload = action({
       pendingBytes = 2;
     };
 
-    let notCurrent: Change[] = [];
-    while (notCurrent.length === 0) {
-      let page = yield* pageChangesAfter(cursor, SYNC_V4_MAX_CHUNK_CHANGES);
+    let notHeld: Change[] = [];
+    while (notHeld.length === 0) {
+      const fetched = yield* pageChangesAfter(
+        cursor,
+        SYNC_V4_MAX_CHUNK_CHANGES,
+      );
+      const isNotHeld = (change: Change) =>
+        !!isHeldWithRow && !isHeldWithRow(change);
+      const cut = fetched.findIndex(isNotHeld);
+      const page = cut === -1 ? fetched : fetched.slice(0, cut);
+      if (cut !== -1) notHeld = fetched.slice(cut).filter(isNotHeld);
       if (page.length === 0) break;
-      const firstNotCurrent = isCurrent
-        ? page.findIndex((change) => !isCurrent(change))
-        : -1;
-      if (firstNotCurrent !== -1) {
-        notCurrent = page
-          .slice(firstNotCurrent)
-          .filter((change) => !isCurrent!(change));
-        page = page.slice(0, firstNotCurrent);
-        if (page.length === 0) break;
-      }
       const byTable = new Map<string, Change[]>();
       for (const change of page) {
         const list = byTable.get(change.tableName) ?? [];
@@ -241,7 +239,7 @@ export const freezeSyncV4Upload = action({
       throughCursor: through,
       changeCount,
       chunkCount: sequence,
-      notCurrent,
+      notHeld,
     };
   },
 });

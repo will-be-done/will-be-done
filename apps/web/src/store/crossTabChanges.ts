@@ -10,7 +10,7 @@ import { mergeSpaceChanges } from "@will-be-done/slices/space";
 import { Effect, type Scope } from "effect";
 import { TabChannels } from "@/services/browser";
 import { action } from "./builders";
-import { entitiesOfChanges, type ChangeRecords } from "./changeRecords";
+import type { ChangeRecords } from "./changeRecords";
 import { Database, DatabaseError } from "./database";
 import type { ChangePersistedEvent, SyncConfig } from "./syncTypes";
 import { syncChannelName } from "./syncCompatibility";
@@ -21,7 +21,6 @@ type CreateCrossTabChangesArgs = {
   nextClock: HlcClock;
   ready: Effect.Effect<void>;
   onApplied: () => void;
-  // Set when this tab keeps `changes` in storage instead of memory.
   changeRecords?: ChangeRecords;
   isLeader?: () => boolean;
 };
@@ -38,21 +37,23 @@ const restampReceivedChanges = action({
     nextClock: v.pass<() => string>(),
   },
   handler: function* ({ received, mergedAt, nextClock }) {
-    const restamped: Change[] = [];
-    let updatedAt: string | undefined;
-    for (const { id, updatedAt: receivedAt } of received) {
-      const current = (yield* selectFrom(changesTable, "byId")
-        .where((q) => q.eq("id", id))
-        .first()) as Change | undefined;
-      if (
-        current?.updatedAt === receivedAt ||
-        current?.updatedAt === mergedAt
-      ) {
-        updatedAt ??= nextClock();
-        restamped.push({ ...current, updatedAt });
-      }
-    }
-    yield* upsert(changesTable, restamped);
+    if (received.length === 0) return;
+    const receivedAt = new Map(received.map((c) => [c.id, c.updatedAt]));
+    const left = (
+      (yield* selectFrom(changesTable, "byId").where((q) =>
+        [...receivedAt.keys()].map((id) => q.eq("id", id)),
+      )) as Change[]
+    ).filter(
+      (current) =>
+        current.updatedAt === receivedAt.get(current.id) ||
+        current.updatedAt === mergedAt,
+    );
+    if (left.length === 0) return;
+    const updatedAt = nextClock();
+    yield* upsert(
+      changesTable,
+      left.map((current) => ({ ...current, updatedAt })),
+    );
   },
 });
 
@@ -93,10 +94,7 @@ export const makeCrossTabChanges = ({
           // Storage already holds the sender's pair; the merge then sees no
           // difference and the cached row is replaced from storage.
           yield* Effect.tryPromise({
-            try: () =>
-              changeRecords.loadPairs(
-                entitiesOfChanges(received, syncConfig.tableNameMap),
-              ),
+            try: () => changeRecords.loadPairs(received),
             catch: (cause) => new DatabaseError({ cause }),
           });
         }
