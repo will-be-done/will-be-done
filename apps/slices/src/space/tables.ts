@@ -398,6 +398,16 @@ export const searchIndexTables = [
   searchStatsTable,
 ];
 
+// Items whose index rows are out of date, on runtimes that index after the
+// writing transaction. `rev` changes on every enqueue, so a drain that read an
+// older entry leaves the newer one queued.
+export const searchQueueTable = defineTable("search_queue", {
+  id: v.string(),
+  docType: searchDocType,
+  rev: v.string(),
+}).index("byIds", ["id"]);
+export type SearchQueueEntry = ExtractSchema<typeof searchQueueTable>;
+
 export const attachmentType = "attachment";
 // A file in the space's library. Its bytes live outside the database: in each
 // browser's blob store and in the server's attachment storage, keyed by ID.

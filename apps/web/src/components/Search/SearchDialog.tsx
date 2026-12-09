@@ -15,7 +15,7 @@ import {
   Search,
   StickyNote,
 } from "lucide-react";
-import { useAsyncSelector } from "@will-be-done/hyperdb/react";
+import { useAsyncSelector, useDB } from "@will-be-done/hyperdb/react";
 import { richTextMarkdownToPlainText } from "@will-be-done/slices/common";
 import {
   mindmapsWithTitlesByIds,
@@ -35,6 +35,7 @@ import { ProjectIcon } from "@/components/ui/emoji";
 import { mindmapTitle } from "@/components/Mindmap/useCreateMindmap";
 import { useFocusStore } from "@/store/focusSlice";
 import { useOpenItemPage } from "@/components/ItemPage/useOpenItemPage";
+import { onSearchIndexed } from "@/store/searchIndexer";
 import { isEditingText } from "@/utils/isEditingText";
 import { closeSearch, openSearch, useSearchOpen } from "./searchStore";
 
@@ -99,11 +100,17 @@ function SearchPalette({ spaceId }: { spaceId: string }) {
   const listId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const deferredQuery = useDeferredValue(query);
-  const { data: hits = [], isPlaceholderData } = useAsyncSelector({
+  const {
+    data: hits = [],
+    isPlaceholderData,
+    refetch,
+  } = useAsyncSelector({
     selector: searchSpace,
     args: { query: deferredQuery, limit: resultLimit },
     placeholderData: (previous) => previous ?? [],
   });
+  const db = useDB();
+  useEffect(() => onSearchIndexed(db, () => void refetch()), [db, refetch]);
   const mindmapIds = [
     ...new Set(
       hits.flatMap((hit) =>

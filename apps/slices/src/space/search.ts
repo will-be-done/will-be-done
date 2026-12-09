@@ -1,6 +1,7 @@
 import {
   asyncDispatch,
   deleteRows,
+  execMaybeAsync,
   selectAsync,
   selectFrom,
   upsert,
@@ -12,13 +13,16 @@ import {
   type SubscribableDB,
   type TableDefinition,
 } from "@will-be-done/hyperdb";
+import { uuidv7 } from "uuidv7";
 import { action, selector } from "../builders";
 import { richTextMarkdownToPlainText } from "../common/richText";
 import {
   mindmapNodesTable,
   mindmapsTable,
   notesTable,
+  searchDocType,
   searchDocsTable,
+  searchQueueTable,
   searchStatsTable,
   searchTokensTable,
   spaceMigrationsTable,
@@ -386,27 +390,34 @@ const emptyStats: SearchStats = {
   contentLength: 0,
 };
 
-/** Updates the search index for writes made without the index hook. */
-export function* applySearchIndexOps(
-  table: TableDefinition,
-  ops: readonly Op[],
-): ActionGenerator<void> {
-  const changes = ops.flatMap((op) => {
+const indexedTables: readonly TableDefinition[] = [
+  tasksTable,
+  notesTable,
+  mindmapNodesTable,
+];
+
+const textChangesOf = (table: TableDefinition, ops: readonly Op[]) =>
+  ops.flatMap((op) => {
     const oldText =
       op.type !== "insert" && op.oldValue
         ? indexedTextOf(table, op.oldValue)
         : undefined;
     const newText =
       op.type !== "delete" ? indexedTextOf(table, op.newValue) : undefined;
-    return sameText(oldText, newText) ? [] : [{ oldText, newText }];
+    const text = newText ?? oldText;
+    return text && !sameText(oldText, newText)
+      ? [{ id: text.id, docType: text.docType, text: newText }]
+      : [];
   });
+
+type DocChange = { id: string; text: IndexedText | undefined };
+
+function* writeSearchIndex(changes: DocChange[]): ActionGenerator<void> {
   if (changes.length === 0) return;
 
   // Totals move by the difference from the stored doc rows, not from the
   // old text, so applying a change twice or to an unindexed item stays exact.
-  const ids = [
-    ...new Set(changes.map(({ oldText, newText }) => (newText ?? oldText)!.id)),
-  ];
+  const ids = [...new Set(changes.map(({ id }) => id))];
   const storedDocs = new Map(
     (yield* selectFrom(searchDocsTable, "byId").where((q) =>
       ids.map((id) => q.eq("id", id)),
@@ -430,9 +441,8 @@ export function* applySearchIndexOps(
   const docDeletes = new Set<string>();
   const delta = { docs: 0, titleLength: 0, contentLength: 0 };
 
-  for (const { oldText, newText } of changes) {
-    const id = (newText ?? oldText)!.id;
-    const newIndex = newText && indexOf(newText);
+  for (const { id, text } of changes) {
+    const newIndex = text && indexOf(text);
     // Another tab may have indexed a newer row than this tab's cached old value.
     const oldTokens = new Map(
       (storedTokens.get(id) ?? []).map((row) => [row.id, row]),
@@ -500,20 +510,153 @@ export function* applySearchIndexOps(
   ]);
 }
 
+/** Updates the search index for writes made without the index hook. */
+export function* applySearchIndexOps(
+  table: TableDefinition,
+  ops: readonly Op[],
+): ActionGenerator<void> {
+  yield* writeSearchIndex(textChangesOf(table, ops));
+}
+
+/** Indexes items inside the writing transaction (the server). */
 export function installSearchIndexHooks(db: SubscribableDB) {
-  db.afterChange(function* updateSearchIndex(_db, table, traits, ops) {
-    if (
-      table !== tasksTable &&
-      table !== notesTable &&
-      table !== mindmapNodesTable
-    ) {
-      return;
-    }
-    // The tab that made the change already wrote its index rows, in the same
-    // transaction, to the storage all tabs share.
-    if (traits.some((trait) => trait.type === "cross-tab")) return;
+  db.afterChange(function* updateSearchIndex(_db, table, _traits, ops) {
+    if (!indexedTables.includes(table)) return;
     yield* applySearchIndexOps(table, ops);
   });
+}
+
+/**
+ * Queues changed items instead of indexing them (the web runtime), so a write
+ * never reads the index from storage. `drainSearchQueue` indexes them later.
+ */
+export function installSearchQueueHooks(db: SubscribableDB) {
+  db.afterChange(function* queueSearchIndex(_db, table, _traits, ops) {
+    if (!indexedTables.includes(table)) return;
+    const changes = textChangesOf(table, ops);
+    if (changes.length === 0) return;
+    yield* upsert(
+      searchQueueTable,
+      changes.map(({ id, docType }) => ({ id, docType, rev: uuidv7() })),
+    );
+  });
+}
+
+const searchDocRef = v.object({ id: v.string(), docType: searchDocType });
+
+/**
+ * Indexes items from their current rows, or drops them when they are gone.
+ * Callers pass at most one drain batch, so the OR reads stay small.
+ */
+export const reindexSearchDocs = action({
+  name: "reindexSearchDocs",
+  args: { docs: v.array(searchDocRef) },
+  handler: function* reindexSearchDocs({ docs }): ActionGenerator<void> {
+    const idsOf = (docType: SearchDocType) =>
+      docs.flatMap((doc) => (doc.docType === docType ? [doc.id] : []));
+    const taskIds = idsOf("task");
+    const noteIds = idsOf("note");
+    const nodeIds = idsOf("mindmapNode");
+    const texts = new Map<string, IndexedText | undefined>();
+    const read = (table: TableDefinition, rows: { id: string }[]) => {
+      for (const row of rows) texts.set(row.id, indexedTextOf(table, row));
+    };
+    if (taskIds.length > 0) {
+      read(
+        tasksTable,
+        yield* selectFrom(tasksTable, "byId").where((q) =>
+          taskIds.map((id) => q.eq("id", id)),
+        ),
+      );
+    }
+    if (noteIds.length > 0) {
+      read(
+        notesTable,
+        yield* selectFrom(notesTable, "byId").where((q) =>
+          noteIds.map((id) => q.eq("id", id)),
+        ),
+      );
+    }
+    if (nodeIds.length > 0) {
+      read(
+        mindmapNodesTable,
+        yield* selectFrom(mindmapNodesTable, "byId").where((q) =>
+          nodeIds.map((id) => q.eq("id", id)),
+        ),
+      );
+    }
+    yield* writeSearchIndex(
+      [...new Set(docs.map(({ id }) => id))].map((id) => ({
+        id,
+        text: texts.get(id),
+      })),
+    );
+  },
+});
+
+const searchQueueBatch = selector({
+  name: "searchQueueBatch",
+  args: { limit: v.number() },
+  handler: function* searchQueueBatch({ limit }) {
+    return yield* selectFrom(searchQueueTable, "byIds").limit(limit);
+  },
+});
+
+const dequeueSearchDocs = action({
+  name: "dequeueSearchDocs",
+  args: {
+    entries: v.array(v.object({ id: v.string(), rev: v.string() })),
+  },
+  handler: function* dequeueSearchDocs({ entries }): ActionGenerator<void> {
+    const revs = new Map(entries.map(({ id, rev }) => [id, rev]));
+    if (revs.size === 0) return;
+    const current = yield* selectFrom(searchQueueTable, "byId").where((q) =>
+      [...revs.keys()].map((id) => q.eq("id", id)),
+    );
+    const done = current.filter((entry) => revs.get(entry.id) === entry.rev);
+    if (done.length > 0) {
+      yield* deleteRows(
+        searchQueueTable,
+        done.map(({ id }) => id),
+      );
+    }
+  },
+});
+
+/**
+ * Indexes every queued item. `storage` is the persistent DB under `db`: items
+ * are read from it, the truth all tabs share, and the index is written to it
+ * outside `db`'s write lock. Resolves to whether anything was indexed.
+ */
+export async function drainSearchQueue(
+  db: HyperDB,
+  storage: HyperDB,
+  batchSize = rebuildBatchSize,
+) {
+  let indexed = false;
+  for (;;) {
+    const entries = await selectAsync(db, {
+      selector: searchQueueBatch,
+      args: { limit: batchSize },
+    });
+    if (entries.length === 0) return indexed;
+    if (db.waitForPersistence) {
+      await execMaybeAsync(db.waitForPersistence());
+    }
+    await asyncDispatch(
+      storage,
+      reindexSearchDocs({
+        docs: entries.map(({ id, docType }) => ({ id, docType })),
+      }),
+    );
+    await asyncDispatch(
+      db,
+      dequeueSearchDocs({
+        entries: entries.map(({ id, rev }) => ({ id, rev })),
+      }),
+    );
+    indexed = true;
+  }
 }
 
 /** Deletes a batch of index rows; true once the index is empty. */
