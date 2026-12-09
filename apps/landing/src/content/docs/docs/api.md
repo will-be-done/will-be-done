@@ -105,6 +105,99 @@ everything from the first to the last changed paragraph takes your version,
 and edits made there at the same time can be lost. Paragraphs before and after
 that range are kept, along with edits made to them at the same time.
 
+## Connect an AI assistant (MCP)
+
+The server also speaks the Model Context Protocol at `/api/mcp`, so assistants
+such as Claude can read your projects, schedule, and Stash, and create,
+complete, schedule, move, or delete tasks for you. It uses the same API token.
+Ask for several changes at once, such as "plan my week", and the assistant
+applies them in one step. If one change is invalid, none of them are applied.
+
+**Claude Code:**
+
+```sh
+claude mcp add --transport http will-be-done \
+	"$WBD_SERVER_URL/api/mcp" \
+	--header "Authorization: Bearer $WBD_API_TOKEN"
+```
+
+**Claude Desktop:** open **Settings → Developer → Edit Config** and add the
+server to `claude_desktop_config.json`, then restart Claude Desktop. It needs
+[Node.js](https://nodejs.org) to run the `mcp-remote` bridge:
+
+```json
+{
+  "mcpServers": {
+    "will-be-done": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://app.will-be-done.app/api/mcp",
+        "--header",
+        "Authorization:${WBD_AUTH_HEADER}"
+      ],
+      "env": { "WBD_AUTH_HEADER": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+Other assistants that support remote MCP servers with custom headers connect
+the same way.
+
+### Self-hosted servers
+
+Every self-hosted server serves MCP at `/api/mcp`, with no extra setup.
+
+1. Find your server's base URL, such as `http://localhost:3000`,
+   `http://192.168.1.20:3000`, or `https://tasks.example.com`. The MCP address
+   is that URL followed by `/api/mcp`.
+2. Sign in to your server and [create a token](#create-a-token) there. A cloud
+   token does not work with your server.
+3. Check that the server answers with your token:
+
+   ```sh
+   curl --fail-with-body \
+   	-X POST \
+   	-H "Authorization: Bearer $WBD_API_TOKEN" \
+   	-H "Content-Type: application/json" \
+   	-H "Accept: application/json, text/event-stream" \
+   	-d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
+   	"$WBD_SERVER_URL/api/mcp"
+   ```
+
+   The response lists the tools, such as `get_agenda` and `create_tasks`.
+
+4. For Claude Code, run the `claude mcp add` command above with
+   `WBD_SERVER_URL` set to your base URL. For Claude Desktop, replace
+   `https://app.will-be-done.app/api/mcp` in the configuration with your MCP
+   address.
+
+When Claude Desktop reaches your server over plain `http://` on another
+computer, such as `http://192.168.1.20:3000/api/mcp`, add `"--allow-http"`
+after the address in `args`. Only do this on a network you trust: the token is
+sent unencrypted.
+
+```json
+"args": [
+  "-y",
+  "mcp-remote",
+  "http://192.168.1.20:3000/api/mcp",
+  "--allow-http",
+  "--header",
+  "Authorization:${WBD_AUTH_HEADER}"
+]
+```
+
+If your HTTPS certificate is issued by your own certificate authority, add
+`"NODE_EXTRA_CA_CERTS": "/path/to/your-ca.pem"` to `env` so `mcp-remote`
+trusts it.
+
+Behind a reverse proxy, MCP needs no extra rules: `/api/mcp` is an ordinary
+POST request with a JSON response, like the rest of the API. Make sure the
+proxy passes the `Authorization` header through.
+
 ## Revoke a token
 
 1. Open **Space Settings → API tokens**.
