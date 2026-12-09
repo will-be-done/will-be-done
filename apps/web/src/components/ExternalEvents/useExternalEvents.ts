@@ -15,13 +15,15 @@ export const externalEventsRange = (dates: Date[]) => ({
   toMs: startOfDay(addDays(dates[dates.length - 1]!, 1)).getTime(),
 });
 
-// External events per local "yyyy-MM-dd" for consecutive `dates`.
+// External events per local "yyyy-MM-dd" for consecutive `dates`, read from
+// `range`, which may reach past them.
 export function useExternalEvents(
   dates: Date[],
+  range = externalEventsRange(dates),
 ): Map<string, DayExternalEvent[]> {
   const { data: occurrences = [] } = useAsyncSelector({
     selector: externalEventOccurrencesInRange,
-    args: externalEventsRange(dates),
+    args: range,
     placeholderData: (previous) => previous ?? [],
   });
   return useMemo(

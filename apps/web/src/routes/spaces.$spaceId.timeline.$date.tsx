@@ -28,7 +28,6 @@ import {
   dailyTaskCountsInRange,
   parseDMY,
 } from "@will-be-done/slices/space";
-import { externalEventsRange } from "@/components/ExternalEvents/useExternalEvents.ts";
 import {
   DAY_WIDTH,
   initialRenderedDays,
@@ -37,6 +36,7 @@ import {
   OVERSCAN_DAYS,
   countsWindow,
   dataWindowDates,
+  eventsRange,
 } from "@/components/DaysBoard/timelineWindow.ts";
 
 const filterParams = z.object({
@@ -135,7 +135,7 @@ export const Route = createFileRoute("/spaces/$spaceId/timeline/$date")({
     appendPromise(
       preloadSelectorAsync(db, {
         selector: externalEventOccurrencesInRange,
-        args: externalEventsRange(windowDates),
+        args: eventsRange(windowDates, startOfDay(new Date())),
       }),
     );
 

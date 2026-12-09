@@ -1,6 +1,7 @@
 import {
   memo,
   useCallback,
+  useLayoutEffect,
   useEffect,
   useEffectEvent,
   useMemo,
@@ -44,12 +45,13 @@ import { NavPanel } from "./NavPanel.tsx";
 import { useItemDetailsInset } from "@/components/ItemDetails/ItemDetailsStore.ts";
 import { useCurrentDMY, useHiddenDays } from "./hooks.tsx";
 import { useInfiniteDays, WEEK_GAP } from "./useInfiniteDays.ts";
-import { COLUMN_WIDTH } from "../TasksGrid/columnWidth.ts";
+import { COLUMN_WIDTH, FOLDED_COLUMN_WIDTH } from "../TasksGrid/columnWidth.ts";
 import {
   DATA_CHUNK_DAYS,
   OVERSCAN_DAYS,
   countsWindow,
   dataWindowDates,
+  eventsRange,
 } from "./timelineWindow.ts";
 import { TimelineMinimap } from "./TimelineMinimap.tsx";
 import { useDayTaskCounts } from "./useDayTaskCounts.ts";
@@ -336,6 +338,24 @@ const DaysTimeline = ({
     },
     [onVisibleDaysChange, onScrollDateChange, startDate, urlDay],
   );
+  // Read lazily: the counts' window follows the rendered days.
+  const taskCountsRef = useRef<ReturnType<typeof useDayTaskCounts>>(new Map());
+  const today = useCurrentDMY();
+  // As wide as the day will render before its tasks load.
+  const guessDayWidth = useCallback(
+    (day: number) => {
+      const dayDate = addDays(startDate, day);
+      const date = getDMY(dayDate);
+      const counts = taskCountsRef.current.get(date);
+      const isOpen =
+        date === today || (!!counts && counts.todo + counts.done > 0);
+      return (
+        (isOpen ? COLUMN_WIDTH : FOLDED_COLUMN_WIDTH) +
+        (dayDate.getDay() === 1 ? WEEK_GAP : 0)
+      );
+    },
+    [startDate, today],
+  );
   const {
     scrollerRef,
     rowRef,
@@ -349,9 +369,9 @@ const DaysTimeline = ({
     scrollBy,
   } = useInfiniteDays({
     overscan: OVERSCAN_DAYS,
-    monday: (8 - startDate.getDay()) % 7,
     initialDay: urlDay,
     onVisibleDaysChange: handleVisibleDaysChange,
+    guessWidth: guessDayWidth,
     // The closed stash's tab and the details panel cover the scroller's edges.
     insets: { left: stashTabInset, right: detailsInset },
   });
@@ -383,12 +403,18 @@ const DaysTimeline = ({
   );
   const { from: countsFrom, to: countsTo } = countsWindow(windowDates);
   const taskCounts = useDayTaskCounts(countsFrom, countsTo);
+  useLayoutEffect(() => {
+    taskCountsRef.current = taskCounts;
+  }, [taskCounts]);
   const taskCountOf = (date: string) => {
     const counts = taskCounts.get(date);
     return counts ? counts.todo + counts.done : 0;
   };
   const occurrencesOf = useUpcomingOccurrences(windowDates);
-  const externalEventsByDate = useExternalEvents(windowDates);
+  const externalEventsByDate = useExternalEvents(
+    windowDates,
+    eventsRange(windowDates, parseDMY(today)),
+  );
 
   useEffect(() => {
     void dispatch(createManyDailyListsIfNotPresent({ dates: windowTimes }));
@@ -475,7 +501,7 @@ const DaysTimeline = ({
                     >
                       {dayDate.getDay() === 1 && (
                         <div
-                          className="pointer-events-none absolute top-0 left-0 flex justify-center"
+                          className="pointer-events-none absolute top-2 left-0 flex justify-center"
                           style={{ width: WEEK_GAP }}
                         >
                           <div className="flex w-6 justify-center rounded-lg bg-black/20 py-3 ring-1 ring-white/10 backdrop-blur-md">
