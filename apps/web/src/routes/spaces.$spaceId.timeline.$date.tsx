@@ -135,7 +135,7 @@ export const Route = createFileRoute("/spaces/$spaceId/timeline/$date")({
     appendPromise(
       preloadSelectorAsync(db, {
         selector: externalEventOccurrencesInRange,
-        args: eventsRange(windowDates),
+        args: eventsRange(windowDates, startOfDay(new Date())),
       }),
     );
 

@@ -413,7 +413,7 @@ const DaysTimeline = ({
   const occurrencesOf = useUpcomingOccurrences(windowDates);
   const externalEventsByDate = useExternalEvents(
     windowDates,
-    eventsRange(windowDates),
+    eventsRange(windowDates, parseDMY(today)),
   );
 
   useEffect(() => {

@@ -26,16 +26,21 @@ export const dataWindowDates = (
 // so they reach further than the data window and are ready when scrolled to.
 const COUNTS_MARGIN_DAYS = 28;
 
-// External events load well past the data window, further into the past,
-// so days scrolled to already show theirs.
+// External events load for a fixed stretch around today, mostly past days
+// like the minimap's, so scrolling within it never changes the query.
 const EVENTS_PAST_DAYS = 120;
 const EVENTS_FUTURE_DAYS = 30;
 
-export const eventsRange = (windowDates: Date[]) =>
-  externalEventsRange([
-    addDays(windowDates[0]!, -EVENTS_PAST_DAYS),
-    addDays(windowDates[windowDates.length - 1]!, EVENTS_FUTURE_DAYS),
+export const eventsRange = (windowDates: Date[], today: Date) => {
+  const around = externalEventsRange([
+    addDays(today, -EVENTS_PAST_DAYS),
+    addDays(today, EVENTS_FUTURE_DAYS),
   ]);
+  const rendered = externalEventsRange(windowDates);
+  return rendered.fromMs >= around.fromMs && rendered.toMs <= around.toMs
+    ? around
+    : rendered;
+};
 
 export const countsWindow = (windowDates: Date[]) => ({
   from: getDMY(addDays(windowDates[0]!, -COUNTS_MARGIN_DAYS)),
