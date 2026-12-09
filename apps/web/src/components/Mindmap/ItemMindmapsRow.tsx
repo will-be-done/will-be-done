@@ -1,4 +1,4 @@
-import { createContext, Suspense, useContext } from "react";
+import { createContext, Suspense, use } from "react";
 import { Link } from "@tanstack/react-router";
 import { useSuspenseSelector } from "@will-be-done/hyperdb/react";
 import { mindmapsOfItem } from "@will-be-done/slices/space";
@@ -15,7 +15,7 @@ export const MindmapsRowItemIdProvider = MindmapsRowItemId.Provider;
 
 // The mindmaps a task or note appears on.
 export function ItemMindmapsRow({ itemId }: { itemId: string }) {
-  const loadedItemId = useContext(MindmapsRowItemId);
+  const loadedItemId = use(MindmapsRowItemId);
   if (loadedItemId !== undefined && loadedItemId !== itemId) return null;
 
   return (

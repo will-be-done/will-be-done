@@ -109,6 +109,31 @@ else. Before calling work done, walk this list and say which entries applied:
 If you are interacting with HyperDB(@will-be-done/hyperdb), read small guide what is it, and how
 to work with it at @.guides/hyperdb.md
 
+User actions and the selectors views render must run in memory. A memory-only command finishes
+synchronously, with no frame of delay. One that reads storage awaits it, and inside a transaction
+it holds the HybridDB write lock, so every other write waits too. Tables preloaded in
+`apps/web/src/store/configs.ts` read from memory; the rest (mindmaps, the search index, sync
+change records) read from storage. A read of a table that isn't preloaded belongs off the path of
+a tap, for example loaded lazily in a component that is not on screen yet.
+
+HyperDB records this per trace: `sync` (nothing awaited, including lock waits and the commit),
+`inMem` (every select came from memory), and `awaited` (the first thing it waited on). In dev, or
+with the devtool enabled, the web app exposes the devtool's data as JSON on
+`globalThis.__hyperdbTraces` (from Playwright: `page.evaluate`; from a preview: evaluate in the
+page):
+
+```js
+__hyperdbTraces.help(); // the API and field meanings
+__hyperdbTraces.clear(); // then do the step under test
+__hyperdbTraces.traces({ db: "space", name: "createTaskInSection" }); // { sync, inMem, awaited, ... }
+__hyperdbTraces.traces({ db: "space", notInMem: true }); // everything that touched storage or waited
+__hyperdbTraces.trace(id).callTree; // nested selectors and queries, each marked in-mem or persist
+```
+
+DB labels are `space`, `user`, and `*-cache`/`*-migration` for internals. A new user-triggered
+action should trace `sync: true, inMem: true`; `e2e/instant-task-creation.spec.ts` checks this for
+task creation and shows how to assert it.
+
 # Sync Protocol
 
 Before changing sync clocks, cursors, merge behavior, change hooks, transport, staging,

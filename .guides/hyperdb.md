@@ -287,6 +287,9 @@ pending old or new row values can affect those primary-read portions. Exact
 persistence or when the cache transaction commits, so `byId` and other unique
 equality reads can return from memory while persistence is still pending.
 Write transaction scans reuse coverage already known by the committed cache.
+Reads the cache covers do not take HybridDB's lock: they return the last
+committed state at once, even while a write transaction or a storage read holds
+it. Only reads that go to the primary wait for the lock.
 
 Pass `uncachedTables: [table]` to `new HybridDB(primary, cache, options)` for
 large tables read through bounded queries: their rows never enter the cache,
@@ -489,6 +492,15 @@ small collection. Document that size assumption when it is important.
 When reviewing an endpoint, inspect request hooks and dispatched actions in
 addition to the route handler. A handler with bounded reads can still trigger
 an unbounded scan indirectly.
+
+## Tracing: In Memory Or Not
+
+Traces record `sync` (the command awaited nothing: no storage read, lock wait,
+or async commit), `inMem` (every select came from memory), and `awaited` (what
+it waited on first). `exposeHyperDBTraces({ record: true })` from
+`@will-be-done/hyperdb/tracing` puts the devtool's data on
+`globalThis.__hyperdbTraces`: `help()`, `dbs()`, `traces(filter)` (with
+`notInMem`), `trace(id)` (queries, mutations, `callTree`), and `clear()`.
 
 ## Rules Of Thumb
 
