@@ -263,15 +263,22 @@ once the page's own reads from storage have settled (`deferredPreload` in
 [`storeRegistry.ts`](../apps/web/src/store/storeRegistry.ts)). A space that
 has never synced is empty and preloads before its first page instead. Until
 the preload finishes, cross-tab merges and the sync loop wait; a failed preload
-is retried, never skipped. A merge that ran earlier
-could read a stored change record newer than a row this tab cached for its
-first page, and skip that row as already converged. The preload reads all of
-`changes` before any domain table, so every row it loads is at least as new as
-its change record in memory and replaces any such stale row. A change record
-another tab rewrites meanwhile gets a newer `updatedAt`, so it lands in a later
-`byUpdatedAtId` page and is read in its new form. One gap remains: a local
-edit made before the preload finishes, to a row another tab changed after
-this tab read it, derives its field clocks from the other tab's stored record.
+is retried, never skipped. A merge that ran earlier could read a stored
+change record newer than a row this tab cached for its first page, and skip
+that row as already converged. The preload reads all of `changes` before any
+domain table, so every row it loads is at least as new as its change record in
+memory and replaces any such stale row. A change record another tab rewrites
+meanwhile gets a newer `updatedAt`, so it lands in a later `byUpdatedAtId`
+page and is read in its new form.
+
+One gap is accepted. A local edit made before the preload finishes, to a row
+another tab changed after this tab read it, derives its field clocks from the
+other tab's stored record. The unedited fields then pair this tab's stale
+values with the other tab's clocks, and on a clock tie the stale value can win
+everywhere. It takes two tabs editing the same row within the first second or
+so after a start. Holding edits until the preload ends would close it at the
+cost of delaying taps right after startup; loading a row's change record
+together with the row would close it without that cost.
 
 Derived tables kept only in storage, such as the search index, are not
 re-derived inside a cross-tab merge. The receiving tab queues the item and
