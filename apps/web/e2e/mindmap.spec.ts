@@ -342,10 +342,9 @@ test("the details panel's mindmap link reveals the task's node", async ({
 
   await panelTask(page, "Ship it").click();
   await page.keyboard.press("v");
-  await page
-    .getByTestId("item-details-panel")
-    .getByRole("link", { name: "Plan", exact: true })
-    .click();
+  const details = page.getByTestId("item-details-panel");
+  await details.hover();
+  await details.getByRole("link", { name: "Plan", exact: true }).click();
   await expect(node(page, "Ship it")).toBeFocused();
   // The link's item ID is dropped, so following it again works.
   await expect(page).not.toHaveURL(/itemId=/);
