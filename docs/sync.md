@@ -270,11 +270,8 @@ edit made before the preload finishes, to a row another tab changed after
 this tab read it, derives its field clocks from the other tab's stored record.
 
 Derived tables kept only in storage, such as the search index, are not
-re-derived by a cross-tab merge: the sending tab persisted them in the same
-batch as the change. Concurrent edits to different fields can leave the index
-stale after the source row merges. Search can miss terms until a later text
-change or an index rebuild reindexes the item
-([Other tabs](search.md#other-tabs)).
+re-derived inside a cross-tab merge. The receiving tab queues the item and
+indexes it from storage later ([Other tabs](search.md#other-tabs)).
 
 After a cross-tab merge completes, the receiving tab wakes the ordinary sync
 loop so the leader uploads the changes from its updated view. The changes and

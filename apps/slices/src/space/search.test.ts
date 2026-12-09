@@ -15,6 +15,7 @@ import {
   v,
 } from "@will-be-done/hyperdb";
 import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
+import type { HybridDBDebugEvent } from "@will-be-done/hyperdb";
 import { dbIdTrait } from "../traits";
 import {
   convertMindmapNodeToTopic,
@@ -26,7 +27,9 @@ import { convertTaskToNote } from "./notes";
 import { createProjectSection, createTaskInSection } from "./projectSections";
 import {
   applySearchIndexOps,
+  drainSearchQueue,
   installSearchIndexHooks,
+  installSearchQueueHooks,
   migrateSearchIndex,
   parseSearchQuery,
   rebuildSearchIndex,
@@ -41,10 +44,15 @@ import { trashTasks, updateTask } from "./tasks";
 import { restoreTrashedTasks } from "./trash";
 import {
   searchDocsTable,
+  notesTable,
+  projectSectionsTable,
+  projectsTable,
   searchIndexTables,
+  searchQueueTable,
   searchStatsTable,
   searchTokensTable,
   spaceMigrationsTable,
+  taskTemplatesTable,
   tasksTable,
   type Task,
 } from "./tables";
@@ -59,6 +67,7 @@ function createDB({ hooks = true } = {}) {
     db.loadTables([
       ...registeredSpaceSyncableTables,
       ...searchIndexTables,
+      searchQueueTable,
       spaceMigrationsTable,
     ]),
   );
@@ -72,6 +81,69 @@ function createDB({ hooks = true } = {}) {
   );
   return db;
 }
+
+// Browser tabs: HybridDB over shared storage, indexing through the queue.
+// They preload what the app keeps resident, so a storage read is the index.
+// Loading tables resets the in-memory driver, so every tab loads before
+// `seed` writes the storage's rows.
+async function openTabs(
+  count: number,
+  seed: (storage: SubscribableDB) => Promise<void> | void = () => {},
+  onDebug?: (event: HybridDBDebugEvent) => void,
+) {
+  const storage = new SubscribableDB(
+    new DB(new BptreeInmemDriver(), {
+      traits: [dbIdTrait("space", "a0000000-0000-4000-8000-000000000001")],
+    }),
+  );
+  const tables = [
+    ...registeredSpaceSyncableTables,
+    ...searchIndexTables,
+    searchQueueTable,
+    spaceMigrationsTable,
+  ];
+  const tabs: SubscribableDB[] = [];
+  for (let i = 0; i < count; i++) {
+    const tab = new SubscribableDB(
+      new HybridDB(storage, new DB(new BptreeInmemDriver()), {
+        uncachedTables: searchIndexTables,
+        debug: onDebug,
+      }),
+    );
+    await execAsync(tab.loadTables(tables));
+    tabs.push(tab);
+  }
+  syncDispatch(
+    storage,
+    createProjectSection({
+      position: "append",
+      sectionDraft: { id: "section", title: "Section", projectId: "project" },
+    }),
+  );
+  await seed(storage);
+  for (const tab of tabs) {
+    installSearchQueueHooks(tab);
+    await execAsync(
+      tab.preloadTables([
+        { table: projectsTable, scanIndex: "byIds" },
+        { table: projectSectionsTable, scanIndex: "byIds" },
+        { table: tasksTable, scanIndex: "byIds" },
+        { table: taskTemplatesTable, scanIndex: "byIds" },
+        { table: notesTable, scanIndex: "byIds" },
+        { table: searchQueueTable, scanIndex: "byIds" },
+      ]),
+    );
+  }
+  return { storage, tabs };
+}
+
+const queued = createSelector()({
+  name: "queued",
+  args: {},
+  handler: function* () {
+    return yield* selectFrom(searchQueueTable, "byIds");
+  },
+});
 
 function addTask(db: SubscribableDB, id: string, title: string, content = "") {
   return syncDispatch(
@@ -171,66 +243,143 @@ describe("search tokens", () => {
 
 describe("search index", () => {
   it.each(["Eggs", "Milk Eggs"])(
-    "replaces persisted tokens when a stale tab renames a task to %s",
+    "indexes a stale tab's rename to %s from storage",
     async (title) => {
-      const primary = createDB({ hooks: false });
-      const tabs = await Promise.all(
-        [0, 1].map(async () => {
-          const db = new SubscribableDB(
-            new HybridDB(primary, new DB(new BptreeInmemDriver()), {
-              uncachedTables: searchIndexTables,
-            }),
-          );
-          await execAsync(
-            db.loadTables([
-              ...registeredSpaceSyncableTables,
-              ...searchIndexTables,
-              spaceMigrationsTable,
-            ]),
-          );
-          installSearchIndexHooks(db);
-          return db;
-        }),
-      );
-      const [first, stale] = tabs;
-      addTask(primary, "task", "Milk");
-      for (const db of tabs) {
-        await execAsync(
-          db.preloadTables([{ table: tasksTable, scanIndex: "byIds" }]),
-        );
-      }
-      await rebuildSearchIndex(first!);
-      await execAsync(first!.waitForPersistence());
+      const {
+        storage,
+        tabs: [first, stale],
+      } = await openTabs(2, async (storage) => {
+        addTask(storage, "task", "Milk");
+        await rebuildSearchIndex(storage);
+      });
       await asyncDispatch(
         first!,
         updateTask({ id: "task", task: { title: "Bread" } }),
       );
-      await execAsync(first!.waitForPersistence());
+      await drainSearchQueue(first!, storage);
+      // Still caches "Milk": its old text no longer matches the index.
       await asyncDispatch(stale!, updateTask({ id: "task", task: { title } }));
-      await execAsync(stale!.waitForPersistence());
+      await drainSearchQueue(stale!, storage);
 
-      const hits = async (query: string) =>
-        (
-          await selectAsync(stale!, {
-            selector: searchSpace,
-            args: { query, limit: 50 },
-          })
-        ).map(idOf);
-      expect(await hits("bread")).toEqual([]);
-      expect(await hits("milk")).toEqual(
+      expect(search(storage, "bread")).toEqual([]);
+      expect(search(storage, "milk")).toEqual(
         title.includes("Milk") ? ["task"] : [],
       );
-      expect(await hits("eggs")).toEqual(["task"]);
-      const maintained = await selectAsync(stale!, {
+      expect(search(storage, "eggs")).toEqual(["task"]);
+      const maintained = selectSync(storage, {
         selector: wholeIndex,
         args: {},
       });
-      await rebuildSearchIndex(stale!);
-      expect(
-        await selectAsync(stale!, { selector: wholeIndex, args: {} }),
-      ).toEqual(maintained);
+      await rebuildSearchIndex(storage);
+      expect(selectSync(storage, { selector: wholeIndex, args: {} })).toEqual(
+        maintained,
+      );
     },
   );
+
+  it("adds and renames tasks without reading storage in the action", async () => {
+    const reads: string[] = [];
+    const {
+      storage,
+      tabs: [tab],
+    } = await openTabs(1, undefined, (event) => {
+      if (event.type === "persistent-scan") reads.push(event.tableName);
+    });
+
+    await asyncDispatch(
+      tab,
+      createTaskInSection({
+        projectSectionId: "section",
+        position: "prepend",
+        taskAttrs: { id: "task", title: "" },
+      }),
+    );
+    await asyncDispatch(
+      tab,
+      updateTask({ id: "task", task: { title: "Buy milk" } }),
+    );
+    expect(reads).toEqual([]);
+
+    await drainSearchQueue(tab, storage);
+    expect(await selectAsync(tab, { selector: queued, args: {} })).toEqual([]);
+    expect(search(storage, "milk")).toEqual(["task"]);
+  });
+
+  it("keeps an item queued when it changes during a drain", async () => {
+    const {
+      storage,
+      tabs: [tab],
+    } = await openTabs(1);
+    await asyncDispatch(
+      tab,
+      createTaskInSection({
+        projectSectionId: "section",
+        position: "append",
+        taskAttrs: { id: "task", title: "Milk" },
+      }),
+    );
+    // Edits the task once the drain has indexed "Milk", before it dequeues.
+    let edit: Promise<unknown> | undefined;
+    const unsubscribe = storage.subscribe((ops) => {
+      if (!ops.some((op) => op.table === searchTokensTable)) return;
+      unsubscribe();
+      edit = asyncDispatch(
+        tab,
+        updateTask({ id: "task", task: { title: "Bread" } }),
+      );
+    });
+    await drainSearchQueue(tab, storage);
+    expect(edit).toBeDefined();
+    await edit;
+    expect(search(storage, "bread")).toEqual(["task"]);
+    expect(search(storage, "milk")).toEqual([]);
+  });
+
+  it("keeps another tab's newer entry when a drain dequeues", async () => {
+    const {
+      storage,
+      tabs: [first, closing],
+    } = await openTabs(2, async (storage) => {
+      addTask(storage, "task", "Milk");
+      await rebuildSearchIndex(storage);
+    });
+    await asyncDispatch(
+      first!,
+      updateTask({ id: "task", task: { title: "Bread" } }),
+    );
+    // Persists its entry, then closes before broadcasting or draining it.
+    await asyncDispatch(
+      closing!,
+      updateTask({ id: "task", task: { title: "Eggs" } }),
+    );
+    await execAsync(closing!.waitForPersistence());
+    await drainSearchQueue(first!, storage);
+
+    const left = selectSync(storage, { selector: queued, args: {} });
+    expect(left.map((entry) => entry.docId)).toEqual(["task"]);
+  });
+
+  it("queues merges from other tabs too", async () => {
+    const {
+      storage,
+      tabs: [tab],
+    } = await openTabs(1);
+    await asyncDispatch(
+      tab.withTraits({ type: "cross-tab" }),
+      createTaskInSection({
+        projectSectionId: "section",
+        position: "append",
+        taskAttrs: { id: "task", title: "Milk" },
+      }),
+    );
+    expect(
+      (await selectAsync(tab, { selector: queued, args: {} })).map(
+        (entry) => entry.docId,
+      ),
+    ).toEqual(["task"]);
+    await drainSearchQueue(tab, storage);
+    expect(search(storage, "milk")).toEqual(["task"]);
+  });
 
   it("follows task edits, conversions, trash and restore", () => {
     const db = createDB();
@@ -352,17 +501,6 @@ describe("search index", () => {
       expect(search(db, "changed")).toEqual([]);
     },
   );
-
-  it("leaves another tab's merged changes to the tab that made them", () => {
-    const db = createDB();
-    addTask(db, "task", "Buy milk");
-    syncDispatch(
-      db.withTraits({ type: "cross-tab" }),
-      updateTask({ id: "task", task: { title: "Buy bread" } }),
-    );
-    expect(search(db, "milk")).toEqual(["task"]);
-    expect(search(db, "bread")).toEqual([]);
-  });
 
   it("keeps totals exact when a change is indexed twice", () => {
     const db = createDB();

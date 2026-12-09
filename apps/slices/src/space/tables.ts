@@ -398,6 +398,16 @@ export const searchIndexTables = [
   searchStatsTable,
 ];
 
+// Items whose index rows are out of date, on runtimes that index after the
+// writing transaction. One row per enqueue, so a drain deletes only the entries
+// it read and an item queued again meanwhile, by any tab, stays queued.
+export const searchQueueTable = defineTable("search_queue", {
+  id: v.string(),
+  docId: v.string(),
+  docType: searchDocType,
+}).index("byIds", ["id"]);
+export type SearchQueueEntry = ExtractSchema<typeof searchQueueTable>;
+
 export const attachmentType = "attachment";
 // A file in the space's library. Its bytes live outside the database: in each
 // browser's blob store and in the server's attachment storage, keyed by ID.
