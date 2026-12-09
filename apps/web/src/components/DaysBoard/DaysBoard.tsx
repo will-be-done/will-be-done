@@ -501,7 +501,7 @@ const DaysTimeline = ({
                     >
                       {dayDate.getDay() === 1 && (
                         <div
-                          className="pointer-events-none absolute top-0 left-0 flex justify-center"
+                          className="pointer-events-none absolute top-2 left-0 flex justify-center"
                           style={{ width: WEEK_GAP }}
                         >
                           <div className="flex w-6 justify-center rounded-lg bg-black/20 py-3 ring-1 ring-white/10 backdrop-blur-md">
