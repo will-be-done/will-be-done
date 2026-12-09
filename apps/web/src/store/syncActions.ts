@@ -100,12 +100,20 @@ export const freezeSyncV4Upload = action({
     after: v.pass<ClientCursor | null>(),
     registeredSyncableTableNameMap: syncableTableNameMapSchema,
     now: v.number(),
+    // With `changes` kept in storage: whether this tab holds a record with
+    // its row. The snapshot stops before the first record it does not.
+    isCurrent: v.optional(v.pass<(change: Change) => boolean>()),
+    // Called inside the transaction, so a record stamped after the freeze
+    // sorts after its cursor.
+    observeClock: v.optional(v.pass<(clock: string) => void>()),
   },
   handler: function* ({
     uploadId,
     after,
     registeredSyncableTableNameMap,
     now,
+    isCurrent,
+    observeClock,
   }) {
     let cursor = after;
     let through = after;
@@ -147,9 +155,20 @@ export const freezeSyncV4Upload = action({
       pendingBytes = 2;
     };
 
-    while (true) {
-      const page = yield* pageChangesAfter(cursor, SYNC_V4_MAX_CHUNK_CHANGES);
+    let notCurrent: Change[] = [];
+    while (notCurrent.length === 0) {
+      let page = yield* pageChangesAfter(cursor, SYNC_V4_MAX_CHUNK_CHANGES);
       if (page.length === 0) break;
+      const firstNotCurrent = isCurrent
+        ? page.findIndex((change) => !isCurrent(change))
+        : -1;
+      if (firstNotCurrent !== -1) {
+        notCurrent = page
+          .slice(firstNotCurrent)
+          .filter((change) => !isCurrent!(change));
+        page = page.slice(0, firstNotCurrent);
+        if (page.length === 0) break;
+      }
       const byTable = new Map<string, Change[]>();
       for (const change of page) {
         const list = byTable.get(change.tableName) ?? [];
@@ -217,7 +236,13 @@ export const freezeSyncV4Upload = action({
         createdAt: now,
       },
     ]);
-    return { throughCursor: through, changeCount, chunkCount: sequence };
+    if (through) observeClock?.(through.clock);
+    return {
+      throughCursor: through,
+      changeCount,
+      chunkCount: sequence,
+      notCurrent,
+    };
   },
 });
 

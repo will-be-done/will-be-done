@@ -108,6 +108,7 @@ const startStore = (
         initialSync:
           syncState.lastServerAppliedRevision === undefined &&
           syncState.lastServerAppliedClock === "",
+        changeRecords,
       });
       // Merges and the sync loop start after the deferred preload
       // (docs/sync.md).

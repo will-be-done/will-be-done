@@ -4,14 +4,13 @@ import {
   mergeChanges,
   observedChangeClocks,
   type Change,
-  type ChangesetArrayType,
   type HlcClock,
 } from "@will-be-done/slices/common";
 import { mergeSpaceChanges } from "@will-be-done/slices/space";
 import { Effect, type Scope } from "effect";
 import { TabChannels } from "@/services/browser";
 import { action } from "./builders";
-import type { ChangeRecords } from "./changeRecords";
+import { entitiesOfChanges, type ChangeRecords } from "./changeRecords";
 import { Database, DatabaseError } from "./database";
 import type { ChangePersistedEvent, SyncConfig } from "./syncTypes";
 import { syncChannelName } from "./syncCompatibility";
@@ -27,39 +26,35 @@ type CreateCrossTabChangesArgs = {
   isLeader?: () => boolean;
 };
 
-// The leader uploads `changes` by its `updatedAt` cursor. A sender's record
-// can be stamped below a cursor the leader already passed, so the leader stamps
-// what it receives unless its merge already did.
+// The leader uploads `changes` by its `updatedAt` cursor. A sender's record,
+// or this merge's, can be stamped below a cursor the leader froze meanwhile, so
+// the leader restamps them. The clock is taken inside the write, after any
+// freeze observed its cursor.
 const restampReceivedChanges = action({
   name: "restampReceivedChanges",
   args: {
     received: v.pass<readonly Pick<Change, "id" | "updatedAt">[]>(),
-    updatedAt: v.string(),
+    mergedAt: v.string(),
+    nextClock: v.pass<() => string>(),
   },
-  handler: function* ({ received, updatedAt }) {
+  handler: function* ({ received, mergedAt, nextClock }) {
     const restamped: Change[] = [];
+    let updatedAt: string | undefined;
     for (const { id, updatedAt: receivedAt } of received) {
       const current = (yield* selectFrom(changesTable, "byId")
         .where((q) => q.eq("id", id))
         .first()) as Change | undefined;
-      if (current?.updatedAt === receivedAt) {
+      if (
+        current?.updatedAt === receivedAt ||
+        current?.updatedAt === mergedAt
+      ) {
+        updatedAt ??= nextClock();
         restamped.push({ ...current, updatedAt });
       }
     }
     yield* upsert(changesTable, restamped);
   },
 });
-
-const entitiesOf = (
-  changeset: ChangesetArrayType,
-  tableNameMap: SyncConfig["tableNameMap"],
-) =>
-  new Map(
-    changeset.flatMap(({ tableName, data }) => {
-      const table = tableNameMap[tableName];
-      return table ? [[table, data.map(({ change }) => change.entityId)]] : [];
-    }),
-  );
 
 export type CrossTabChanges = {
   readonly applyChanges: (
@@ -90,13 +85,21 @@ export const makeCrossTabChanges = ({
     const mergeIncoming = (data: ChangePersistedEvent) =>
       Effect.gen(function* () {
         yield* ready;
-        nextClock.observe(
-          data.changeset.flatMap((changeset) =>
-            changeset.data.flatMap(({ change }) =>
-              observedChangeClocks(change),
-            ),
-          ),
+        const received = data.changeset.flatMap(({ data }) =>
+          data.map(({ change }) => change),
         );
+        nextClock.observe(received.flatMap(observedChangeClocks));
+        if (changeRecords) {
+          // Storage already holds the sender's pair; the merge then sees no
+          // difference and the cached row is replaced from storage.
+          yield* Effect.tryPromise({
+            try: () =>
+              changeRecords.loadPairs(
+                entitiesOfChanges(received, syncConfig.tableNameMap),
+              ),
+            catch: (cause) => new DatabaseError({ cause }),
+          });
+        }
         const mergeArgs = {
           input: data.changeset,
           nextClock: nextClock(),
@@ -105,17 +108,6 @@ export const makeCrossTabChanges = ({
         };
         const merge =
           syncConfig.dbType === "space" ? mergeSpaceChanges : mergeChanges;
-        if (changeRecords) {
-          // Storage already holds the sender's pair; the merge then sees no
-          // difference and the cached row is replaced from storage.
-          yield* Effect.tryPromise({
-            try: () =>
-              changeRecords.loadPairs(
-                entitiesOf(data.changeset, syncConfig.tableNameMap),
-              ),
-            catch: (cause) => new DatabaseError({ cause }),
-          });
-        }
         yield* database.dispatch<unknown>(merge(mergeArgs), {
           skipSync: true,
           fromOtherTab: true,
@@ -123,10 +115,9 @@ export const makeCrossTabChanges = ({
         if (changeRecords && isLeader?.()) {
           yield* database.dispatch(
             restampReceivedChanges({
-              received: data.changeset.flatMap(({ data }) =>
-                data.map(({ change }) => change),
-              ),
-              updatedAt: nextClock(),
+              received,
+              mergedAt: mergeArgs.nextClock,
+              nextClock: () => nextClock(),
             }),
             { skipSync: true, fromOtherTab: true },
           );

@@ -218,45 +218,48 @@ describe("persisted startup clock", () => {
     expect(compareHlc(change!.createdAt, newerStateClock)).toBeGreaterThan(0);
   });
 
-  it("stamps an edit after the clocks of the record it overwrites", async () => {
-    const db = new SubscribableDB(new DB(new BptreeInmemDriver()));
-    execSync(db.loadTables([itemsTable, changesTable, syncStateTable]));
-    // Another tab's write: this tab's clock never observed it.
-    const otherTabClock = formatHlc({
-      physical: 9_500_000_000_000,
-      logical: 3,
-      actorId: "other-tab",
-    });
-    syncDispatch(
-      db,
-      action({
-        name: "seedOtherTabItem",
-        args: {},
-        handler: function* () {
-          yield* upsert(itemsTable, [{ id: "shared", title: "Theirs" }]);
-          yield* upsert(changesTable, [
-            {
-              id: `${itemsTable.tableName}:shared`,
-              entityId: "shared",
-              tableName: itemsTable.tableName,
-              createdAt: olderChangeClock,
-              updatedAt: otherTabClock,
-              deletedAt: null,
-              clientId: "other-tab",
-              changes: { id: olderChangeClock, title: otherTabClock },
-            },
-          ]);
-        },
-      })({}),
-    );
+  it.each(["update", "delete", "restore"] as const)(
+    "stamps an edit after the clocks of the record it overwrites (%s)",
+    async (operation) => {
+      const db = new SubscribableDB(new DB(new BptreeInmemDriver()));
+      execSync(db.loadTables([itemsTable, changesTable, syncStateTable]));
+      // Another tab's write: this tab's clock never observed it.
+      const otherTabClock = formatHlc({
+        physical: 9_500_000_000_000,
+        logical: 3,
+        actorId: "other-tab",
+      });
+      syncDispatch(
+        db,
+        action({
+          name: "seedOtherTabItem",
+          args: {},
+          handler: function* () {
+            if (operation !== "restore") {
+              yield* upsert(itemsTable, [{ id: "shared", title: "Theirs" }]);
+            }
+            yield* upsert(changesTable, [
+              {
+                id: `${itemsTable.tableName}:shared`,
+                entityId: "shared",
+                tableName: itemsTable.tableName,
+                createdAt: olderChangeClock,
+                updatedAt: otherTabClock,
+                deletedAt: operation === "restore" ? otherTabClock : null,
+                clientId: "other-tab",
+                changes: { id: olderChangeClock, title: otherTabClock },
+              },
+            ]);
+          },
+        })({}),
+      );
 
-    registerSyncChangeHooks({
-      syncSubDb: db,
-      syncableDBTables: [itemsTable],
-      clientId: "client",
-      nextClock: createHlcClock("writer"),
-    });
-    for (const operation of ["update", "delete", "restore"] as const) {
+      registerSyncChangeHooks({
+        syncSubDb: db,
+        syncableDBTables: [itemsTable],
+        clientId: "client",
+        nextClock: createHlcClock("writer"),
+      });
       syncDispatch(
         db,
         action({
@@ -276,6 +279,11 @@ describe("persisted startup clock", () => {
         args: { id: `${itemsTable.tableName}:shared` },
       });
       expect(compareHlc(change!.updatedAt, otherTabClock)).toBeGreaterThan(0);
-    }
-  });
+      if (operation === "restore") {
+        expect(compareHlc(change!.restoredAt!, otherTabClock)).toBeGreaterThan(
+          0,
+        );
+      }
+    },
+  );
 });

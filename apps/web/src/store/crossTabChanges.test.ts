@@ -30,8 +30,10 @@ import { makeChangeRecords } from "./changeRecords";
 import { makeCrossTabChanges } from "./crossTabChanges";
 import { Database } from "./database";
 import { makeLocalPersistQueue } from "./localPersistQueue";
+import { freezeSyncV4Upload, getSyncV4UploadChunk } from "./syncActions";
 import { registerSyncChangeHooks } from "./syncChangeHooks";
 import type { SyncConfig } from "./syncTypes";
+import { clientSyncV4Tables } from "./syncV4Tables";
 import { waitForPromise } from "./hyperdbTesting";
 
 const scopes: Scope.Closeable[] = [];
@@ -586,6 +588,76 @@ describe("cross-tab changes", () => {
       await expect(
         selectAsync(db, { selector: noteById, args: { id: "shared" } }),
       ).resolves.toEqual({ id: "shared", title: "Renamed", note: "Mine" });
+    });
+
+    it("uploads another tab's stored record only with its stored row", async () => {
+      const driver = new BptreeInmemDriver();
+      const tables = [crossTabItemsTable, changesTable, ...clientSyncV4Tables];
+      const otherTab = new DB(driver);
+      await execAsync(otherTab.loadTables(tables));
+      const db = new SubscribableDB(
+        new HybridDB(new DB(driver), new DB(new BptreeInmemDriver())),
+      );
+      await execAsync(db.loadTables(tables));
+      const original = { id: "shared", title: "Original" };
+      await writeTo(
+        otherTab,
+        original,
+        recordOf(original, { id: otherClock, title: otherClock }),
+      );
+      await execAsync(
+        db.preloadTables([{ table: crossTabItemsTable, scanIndex: "byIds" }]),
+      );
+      await execAsync(db.preloadIds([changesTable]));
+      const changeRecords = makeChangeRecords(db, [crossTabItemsTable]);
+      const entities = new Map([[crossTabItemsTable, [original.id]]]);
+      await changeRecords.loadPairs(entities);
+
+      // Another tab renames the row; its broadcast has not arrived here.
+      const edited = { ...original, title: "Renamed" };
+      const editedChange = recordOf(edited, {
+        id: otherClock,
+        title: formatHlc({
+          physical: 1_700_000_000_500,
+          logical: 0,
+          actorId: "other-tab",
+        }),
+      });
+      await writeTo(otherTab, edited, editedChange);
+
+      const freeze = async (uploadId: string) => {
+        const frozen = await asyncDispatch(
+          db,
+          freezeSyncV4Upload({
+            uploadId,
+            after: null,
+            registeredSyncableTableNameMap: syncConfig.tableNameMap,
+            now: 0,
+            isCurrent: changeRecords.isCurrent,
+          }),
+        );
+        const chunk = await asyncDispatch(
+          db,
+          getSyncV4UploadChunk({ uploadId, sequence: 0 }),
+        );
+        return {
+          frozen,
+          uploaded: chunk
+            ? (JSON.parse(chunk.payload) as ChangesetArrayType).flatMap(
+                ({ data }) => data,
+              )
+            : [],
+        };
+      };
+
+      const first = await freeze("first");
+      expect(first.uploaded).toEqual([]);
+      expect(first.frozen.notCurrent).toEqual([editedChange]);
+
+      await changeRecords.loadPairs(entities);
+      expect((await freeze("second")).uploaded).toEqual([
+        { change: editedChange, row: edited },
+      ]);
     });
   });
 });

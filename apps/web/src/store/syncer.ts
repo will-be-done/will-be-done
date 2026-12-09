@@ -1,3 +1,4 @@
+import { entitiesOfChanges, type ChangeRecords } from "./changeRecords";
 import type { ActionGenerator } from "@will-be-done/hyperdb";
 import {
   Cause,
@@ -116,6 +117,7 @@ export class Syncer {
     private leadership: TabLeadership,
     private statusChannel: TabChannel<SyncStatusMessage>,
     initialSync: boolean,
+    private changeRecords: ChangeRecords | undefined,
   ) {
     this.applySyncV4Download = createApplySyncV4Download(nextClock);
     this.initialSync = new State(initialSync);
@@ -138,7 +140,14 @@ export class Syncer {
     clientId: string,
     syncConfig: SyncConfig,
     nextClock: HlcClock,
-    { initialSync = false }: { readonly initialSync?: boolean } = {},
+    {
+      initialSync = false,
+      changeRecords,
+    }: {
+      readonly initialSync?: boolean;
+      // Set when `changes` stays in storage instead of memory.
+      readonly changeRecords?: ChangeRecords;
+    } = {},
   ): Effect.Effect<Syncer, never, SyncerServices | Scope.Scope> {
     return Effect.gen(function* () {
       const services = yield* Effect.context<SyncerServices>();
@@ -158,6 +167,7 @@ export class Syncer {
         leadership,
         statusChannel,
         initialSync,
+        changeRecords,
       );
 
       yield* statusChannel.listen((message) => syncer.receiveStatus(message));
@@ -501,6 +511,7 @@ export class Syncer {
   private syncV4() {
     return Effect.gen({ self: this }, function* () {
       const baseUrl = this.syncV4BaseUrl();
+      const { changeRecords } = this;
       yield* this.dispatchSkipSync(
         cleanupStaleSyncV4Transfers({
           createdBefore:
@@ -556,17 +567,35 @@ export class Syncer {
           }),
         );
         this.setStatus({ phase: "preparing" });
-        snapshot = yield* this.dispatchSkipSync(
+        const frozen = yield* this.dispatchSkipSync(
           freezeSyncV4Upload({
             uploadId,
             after: session.uploadFromCursor,
             registeredSyncableTableNameMap: this.syncConfig.tableNameMap,
             now: yield* Clock.currentTimeMillis,
+            isCurrent: changeRecords?.isCurrent,
+            observeClock: (clock) => this.nextClock.observe([clock]),
           }),
         );
+        if (changeRecords && frozen.notCurrent.length > 0) {
+          // Another tab's records, or ones not read since startup: load them
+          // with their rows and upload them in the next session.
+          yield* Effect.tryPromise({
+            try: () =>
+              changeRecords.loadPairs(
+                entitiesOfChanges(
+                  frozen.notCurrent,
+                  this.syncConfig.tableNameMap,
+                ),
+              ),
+            catch: (cause) => new SyncStorageError({ cause }),
+          });
+          this.forceSync();
+        }
+        snapshot = frozen;
       }
-      // The cursor can carry another tab's clock; a record this tab stamps
-      // later must sort after it to be uploaded.
+      // A resumed cursor can carry another tab's clock; a record this tab
+      // stamps later must sort after it to be uploaded.
       this.nextClock.observe([snapshot.throughCursor?.clock]);
       // Yields undefined after discarding an upload the server can no longer
       // accept; a fresh session then freezes the current local changes.

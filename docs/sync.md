@@ -266,11 +266,19 @@ converged. A record already in memory merges against this tab's own pair, as
 any merge does. The `skip-sync` trait prevents those writes from producing a
 second local change record or upload echo.
 
-The leader uploads `changes` by `[updatedAt, id]`, read from storage. A
-sender's clock can sort below a cursor the leader already froze, so the
-leader stamps a receipt clock on every received record its merge left at the
-sender's `updatedAt`. It observes each frozen cursor first, so that stamp
-sorts after it. Followers do not stamp.
+The leader uploads `changes` by `[updatedAt, id]`, read from storage, so a
+freeze can read a record this tab does not hold with its row: another tab's
+write whose broadcast has not arrived, or a record not read since startup.
+Paired with the cached row, it would upload old values under new clocks. The
+freeze therefore stops before the first record whose `updatedAt` differs from
+the one this tab loaded, wrote or merged; the syncer loads those pairs from
+storage and syncs again.
+
+A sender's clock, or the clock of the merge of its change, can sort below a
+cursor the leader froze meanwhile, so the leader stamps a receipt clock on
+every received record left at either. The freeze observes its cursor inside
+its transaction and the stamp takes its clock inside its own, so the stamp
+sorts after the cursor. Followers do not stamp.
 
 The space store loads the domain tables after the first page has rendered,
 in pages so taps are not held up, once the page's own reads from storage have
