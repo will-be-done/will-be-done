@@ -51,7 +51,7 @@ import {
   RichTextEditor,
   type RichTextEditorHandle,
   type RichTextExitKey,
-} from "@/components/RichText/RichTextEditor";
+} from "@/components/RichText/LazyRichTextEditor";
 import { RichTextView } from "@/components/RichText/RichTextView";
 import { viewTextOffset } from "@/components/RichText/caret";
 import { useSavedRichText } from "@/components/RichText/useSavedRichText";

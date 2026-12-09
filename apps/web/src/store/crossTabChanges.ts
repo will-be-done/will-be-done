@@ -14,6 +14,7 @@ type CreateCrossTabChangesArgs = {
   clientId: string;
   syncConfig: SyncConfig;
   nextClock: HlcClock;
+  ready: Effect.Effect<void>;
   onApplied: () => void;
 };
 
@@ -29,6 +30,7 @@ export const makeCrossTabChanges = ({
   clientId,
   syncConfig,
   nextClock,
+  ready,
   onApplied,
 }: CreateCrossTabChangesArgs): Effect.Effect<
   CrossTabChanges,
@@ -42,6 +44,7 @@ export const makeCrossTabChanges = ({
     );
     const mergeIncoming = (data: ChangePersistedEvent) =>
       Effect.gen(function* () {
+        yield* ready;
         nextClock.observe(
           data.changeset.flatMap((changeset) =>
             changeset.data.flatMap(({ change }) =>

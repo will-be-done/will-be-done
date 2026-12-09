@@ -23,7 +23,7 @@ import { isInputElement } from "../../utils/isInputElement";
 import {
   RichTextEditor,
   type RichTextEditorHandle,
-} from "@/components/RichText/RichTextEditor";
+} from "@/components/RichText/LazyRichTextEditor";
 import { RichTextView } from "@/components/RichText/RichTextView";
 import { viewTextOffset } from "@/components/RichText/caret";
 import { useSavedRichText } from "@/components/RichText/useSavedRichText";

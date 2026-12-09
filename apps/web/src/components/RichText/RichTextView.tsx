@@ -5,8 +5,8 @@ import {
   type RichTextNode,
 } from "@will-be-done/slices/common";
 import { cn } from "@/lib/utils";
-import { InlineAttachment } from "./attachmentNode";
-import { linkHref } from "./links";
+import { InlineAttachment } from "./InlineAttachment";
+import { linkHref } from "./linkHref";
 
 const stopPropagation = (event: React.SyntheticEvent) =>
   event.stopPropagation();

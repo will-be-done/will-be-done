@@ -663,6 +663,7 @@ describe("sync status", () => {
     inScope(
       leaderDB,
       makeCrossTabChanges({
+        ready: Effect.void,
         clientId: "client-1",
         syncConfig,
         nextClock: leaderClock,
@@ -728,6 +729,7 @@ describe("sync status", () => {
       const followerChanges = inScope(
         followerDB,
         makeCrossTabChanges({
+          ready: Effect.void,
           clientId: "client-1",
           syncConfig,
           nextClock: followerClock,

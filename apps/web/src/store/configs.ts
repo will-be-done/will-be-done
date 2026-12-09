@@ -66,22 +66,25 @@ const installSpaceHooks = Effect.gen(function* () {
 export const demoDbId = "e89b6c8f-1d6c-4bf4-9d27-478339773fc9";
 export const spaceDbType = "space";
 
+// Rows read per lock hold while the preload runs behind the first page.
+const pageSize = 500;
+
 // Mindmap tables stay out so they load on demand when a mindmap is opened.
 const spacePreloadedTables = [
-  { table: changesTable, scanIndex: "byUpdatedAtId" },
-  { table: tasksTable, scanIndex: "byIds" },
-  { table: taskTemplatesTable, scanIndex: "byIds" },
-  { table: notesTable, scanIndex: "byIds" },
-  { table: trashedTasksTable, scanIndex: "byIds" },
-  { table: dailyListsTable, scanIndex: "byIds" },
-  { table: dailyEntriesTable, scanIndex: "byIds" },
-  { table: projectsTable, scanIndex: "byIds" },
-  { table: projectSectionsTable, scanIndex: "byIds" },
-  { table: stashEntriesTable, scanIndex: "byIds" },
-  { table: projectSectionTaskStatsTable, scanIndex: "byIds" },
-  { table: scheduledTodoTasksTable, scanIndex: "byIds" },
-  { table: dailyTaskCountsTable, scanIndex: "byIds" },
-  { table: checklistItemsTable, scanIndex: "byIds" },
+  { table: changesTable, scanIndex: "byUpdatedAtId", pageSize },
+  { table: tasksTable, scanIndex: "byIds", pageSize },
+  { table: taskTemplatesTable, scanIndex: "byIds", pageSize },
+  { table: notesTable, scanIndex: "byIds", pageSize },
+  { table: trashedTasksTable, scanIndex: "byIds", pageSize },
+  { table: dailyListsTable, scanIndex: "byIds", pageSize },
+  { table: dailyEntriesTable, scanIndex: "byIds", pageSize },
+  { table: projectsTable, scanIndex: "byIds", pageSize },
+  { table: projectSectionsTable, scanIndex: "byIds", pageSize },
+  { table: stashEntriesTable, scanIndex: "byIds", pageSize },
+  { table: projectSectionTaskStatsTable, scanIndex: "byIds", pageSize },
+  { table: scheduledTodoTasksTable, scanIndex: "byIds", pageSize },
+  { table: dailyTaskCountsTable, scanIndex: "byIds", pageSize },
+  { table: checklistItemsTable, scanIndex: "byIds", pageSize },
 ] as const;
 
 export const spaceDBConfig = (dbId: string) => {
@@ -103,10 +106,10 @@ export const spaceDBConfig = (dbId: string) => {
     syncableDBTables: registeredSpaceSyncableTables,
     tableNameMap: registeredSpaceSyncableTableNameMap,
     beforeInit: installSpaceHooks,
+    deferredPreload: spacePreloadedTables,
     afterInit: Effect.gen(function* () {
       const database = yield* Database;
       yield* database.dispatch(createInboxIfNotExists({}));
-      yield* database.preload(spacePreloadedTables);
       yield* database.dispatch(migrateProjectSectionTaskStats({}));
       yield* database.dispatch(migrateScheduledTodoTasks({}));
       yield* database.dispatch(migrateDailyTaskCounts({}));
@@ -138,7 +141,6 @@ export const demoSpaceDBConfig = () => {
         yield* database.dispatch(markDemoGenerated({ at: now }));
         requestDefaultBackgrounds(demoDbId);
       }
-      yield* database.preload(spacePreloadedTables);
       yield* database.dispatch(migrateProjectSectionTaskStats({}));
       yield* database.dispatch(migrateScheduledTodoTasks({}));
       yield* database.dispatch(migrateDailyTaskCounts({}));
