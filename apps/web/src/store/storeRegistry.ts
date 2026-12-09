@@ -1,5 +1,10 @@
-import type { HyperDB, SubscribableDB } from "@will-be-done/hyperdb";
 import {
+  execAsync,
+  type HyperDB,
+  type SubscribableDB,
+} from "@will-be-done/hyperdb";
+import {
+  changesTable,
   getLatestPersistedClock,
   getSyncStateOrDefault,
   migrateSyncV4Clocks,
@@ -23,7 +28,8 @@ import {
 } from "./attachments/transfers";
 import { makeAutoBackup, readSpaceBackup } from "./autoBackup";
 import { makeCrossTabChanges } from "./crossTabChanges";
-import { Database, type DatabaseError } from "./database";
+import { makeChangeRecords, type ChangeRecords } from "./changeRecords";
+import { Database, DatabaseError } from "./database";
 import { makeLocalPersistQueue } from "./localPersistQueue";
 import type { PersistentDriverKind } from "./persistentDriver";
 import { resetEmptyPersistedSyncCursor } from "./syncActions";
@@ -76,6 +82,14 @@ const startStore = (
       }),
     );
     const database = Database.make(syncSubDb);
+    let changeRecords: ChangeRecords | undefined;
+    if (syncConfig.changesInStorage) {
+      yield* Effect.tryPromise({
+        try: () => execAsync(syncSubDb.preloadIds([changesTable])),
+        catch: (cause) => new DatabaseError({ cause }),
+      });
+      changeRecords = makeChangeRecords(syncSubDb, syncConfig.tableNameMap);
+    }
 
     registerSyncChangeHooks({
       syncSubDb,
@@ -94,9 +108,10 @@ const startStore = (
         initialSync:
           syncState.lastServerAppliedRevision === undefined &&
           syncState.lastServerAppliedClock === "",
+        changeRecords,
       });
-      // Merges diff against the in-memory change log, so they wait until the
-      // deferred preload has made it resident (docs/sync.md).
+      // Merges and the sync loop start after the deferred preload
+      // (docs/sync.md).
       const preloaded = yield* Deferred.make<void>();
       const crossTabChanges = yield* makeCrossTabChanges({
         clientId,
@@ -104,6 +119,8 @@ const startStore = (
         nextClock,
         ready: Deferred.await(preloaded),
         onApplied: () => syncer.forceSync(),
+        changeRecords,
+        isLeader: () => syncer.leader.get(),
       });
       yield* makeLocalPersistQueue({
         postChanges: crossTabChanges.postChanges,
@@ -133,7 +150,16 @@ const startStore = (
 
       const preloadTables = syncConfig.deferredPreload;
       const preload = preloadTables
-        ? database.preload(preloadTables)
+        ? database.preload(preloadTables).pipe(
+            Effect.andThen(
+              changeRecords
+                ? Effect.tryPromise({
+                    try: () => changeRecords.reloadHeld(),
+                    catch: (cause) => new DatabaseError({ cause }),
+                  })
+                : Effect.void,
+            ),
+          )
         : Effect.void;
       if (
         !preloadTables ||

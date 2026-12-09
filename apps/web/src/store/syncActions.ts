@@ -100,13 +100,33 @@ export const freezeSyncV4Upload = action({
     after: v.pass<ClientCursor | null>(),
     registeredSyncableTableNameMap: syncableTableNameMapSchema,
     now: v.number(),
+    // With `changes` kept in storage: if any record after the cursor is not
+    // held with its row, nothing is frozen and those records are returned,
+    // so one upload still carries every change after the cursor.
+    isHeldWithRow: v.optional(v.pass<(change: Change) => boolean>()),
+    // Called inside the transaction, so a record stamped after the freeze
+    // sorts after its cursor.
+    observeClock: v.optional(v.pass<(clock: string) => void>()),
   },
   handler: function* ({
     uploadId,
     after,
     registeredSyncableTableNameMap,
     now,
+    isHeldWithRow,
+    observeClock,
   }) {
+    if (isHeldWithRow) {
+      const notHeld: Change[] = [];
+      for (let cursor = after; ; ) {
+        const page = yield* pageChangesAfter(cursor, SYNC_V4_MAX_CHUNK_CHANGES);
+        if (page.length === 0) break;
+        notHeld.push(...page.filter((change) => !isHeldWithRow(change)));
+        cursor = clientCursorFromChange(page.at(-1)!);
+      }
+      if (notHeld.length > 0) return { notHeld };
+    }
+
     let cursor = after;
     let through = after;
     let sequence = 0;
@@ -217,7 +237,10 @@ export const freezeSyncV4Upload = action({
         createdAt: now,
       },
     ]);
-    return { throughCursor: through, changeCount, chunkCount: sequence };
+    if (through) observeClock?.(through.clock);
+    return {
+      snapshot: { throughCursor: through, changeCount, chunkCount: sequence },
+    };
   },
 });
 
