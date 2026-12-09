@@ -48,7 +48,11 @@ complete materialized change set.
 
 Request-serving database connections serialize transactions. Concurrent requests
 wait for the active transaction instead of overlapping writes or failing because
-another transaction is open.
+another transaction is open. If Tursod reports that it rolled back an active
+transaction, the API completes HyperDB's savepoint cleanup locally. The API
+rejects other statements with the original error until HyperDB rolls back the
+outer transaction. If a stale SQLite snapshot aborts an upload handshake, the
+API retries the handshake transaction once after Tursod confirms the rollback.
 
 The engine provides:
 
@@ -296,11 +300,8 @@ each field the edit did not touch carries one clock with two values and keeps
 whichever value sorts higher, possibly the older one.
 
 Derived tables kept only in storage, such as the search index, are not
-re-derived by a cross-tab merge: the sending tab persisted them in the same
-batch as the change. Concurrent edits to different fields can leave the index
-stale after the source row merges. Search can miss terms until a later text
-change or an index rebuild reindexes the item
-([Other tabs](search.md#other-tabs)).
+re-derived inside a cross-tab merge. The receiving tab queues the item and
+indexes it from storage later ([Other tabs](search.md#other-tabs)).
 
 After a cross-tab merge completes, the receiving tab wakes the ordinary sync
 loop so the leader uploads the changes from its updated view. The changes and

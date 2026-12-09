@@ -101,6 +101,22 @@ function isRollbackStatement(sql: string): boolean {
   );
 }
 
+function isSavepointCleanup(sql: string): boolean {
+  return /^(?:ROLLBACK\s+(?:TRANSACTION\s+)?TO|RELEASE)\s/i.test(sql.trim());
+}
+
+export function isStaleSnapshotRollback(error: unknown): boolean {
+  for (let cause = error; cause instanceof Error; cause = cause.cause) {
+    if (cause instanceof TursodHttpError) {
+      return (
+        cause.code === "BUSY_SNAPSHOT" &&
+        cause.transactionStateAfter === "autocommit"
+      );
+    }
+  }
+  return false;
+}
+
 function emptyResult(): TursodResult {
   return {
     cols: [],
@@ -155,6 +171,7 @@ export class TursodSqlExecutor implements AsyncSQLiteDB {
   private readonly baseUrl: string;
   private connectionId: string;
   private transactionState: TransactionState = "autocommit";
+  private abortedTransactionError: TursodHttpError | undefined;
   private readonly state = new State<ExecutorState>({
     jobs: [],
     closing: false,
@@ -182,6 +199,7 @@ export class TursodSqlExecutor implements AsyncSQLiteDB {
   private rotateConnection(): void {
     this.connectionId = this.dependencies.createConnectionId();
     this.transactionState = "autocommit";
+    this.abortedTransactionError = undefined;
   }
 
   private async responseError(response: Response): Promise<TursodHttpError> {
@@ -205,6 +223,15 @@ export class TursodSqlExecutor implements AsyncSQLiteDB {
     sql: string,
     params: SqlValue[],
   ): Promise<TursodResult> {
+    if (this.abortedTransactionError) {
+      // The server already rolled back the savepoint and its outer transaction.
+      if (isSavepointCleanup(sql)) {
+        return emptyResult();
+      }
+      if (!isRollbackStatement(sql)) throw this.abortedTransactionError;
+      this.abortedTransactionError = undefined;
+    }
+
     const controller = new AbortController();
     const timeout = setTimeout(
       () => controller.abort(),
@@ -239,6 +266,12 @@ export class TursodSqlExecutor implements AsyncSQLiteDB {
 
       if (!response.ok) {
         const error = await this.responseError(response);
+        if (
+          this.transactionState === "active" &&
+          error.transactionStateAfter === "autocommit"
+        ) {
+          this.abortedTransactionError = error;
+        }
         if (isTransactionState(error.transactionStateAfter)) {
           this.transactionState = error.transactionStateAfter;
         }

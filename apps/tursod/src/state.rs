@@ -1814,6 +1814,57 @@ mod tests {
   }
 
   #[tokio::test]
+  async fn stale_write_snapshot_reports_busy_snapshot_and_restores_autocommit() {
+    let directory = tempfile::tempdir().expect("create temporary directory");
+    let state = DbsState::new(directory.path().into());
+    let reader = Uuid::new_v4();
+    let writer = Uuid::new_v4();
+    for connection in [reader, writer] {
+      state
+        .open_conn("test", &connection)
+        .await
+        .expect("open database");
+    }
+
+    state
+      .exec_stmts(
+        "test",
+        &reader,
+        TransactionState::Autocommit,
+        vec![
+          statement("CREATE TABLE snapshots (value INTEGER)"),
+          statement("BEGIN"),
+          statement("SELECT value FROM snapshots"),
+        ],
+      )
+      .await
+      .expect("open read snapshot");
+
+    state
+      .exec_stmts(
+        "test",
+        &writer,
+        TransactionState::Autocommit,
+        vec![statement("INSERT INTO snapshots VALUES (1)")],
+      )
+      .await
+      .expect("commit concurrent write");
+
+    let failure = state
+      .exec_stmts(
+        "test",
+        &reader,
+        TransactionState::Active,
+        vec![statement("INSERT INTO snapshots VALUES (2)")],
+      )
+      .await
+      .expect_err("stale snapshot cannot write");
+
+    assert_eq!(failure.error.code(), "BUSY_SNAPSHOT");
+    assert_eq!(failure.autocommit_after, Some(true));
+  }
+
+  #[tokio::test]
   async fn failed_transaction_accepts_cleanup_rollback_before_standalone_work() {
     let directory = tempfile::tempdir().expect("create temporary directory");
     let state = DbsState::new(directory.path().into());

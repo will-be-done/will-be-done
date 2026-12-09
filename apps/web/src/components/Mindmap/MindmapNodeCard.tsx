@@ -324,7 +324,7 @@ export function MindmapNodeCard({
           }}
         >
           {isEditing ? (
-            <div data-task-title-input className="min-w-12">
+            <div className="min-w-12">
               <RichTextEditor
                 kind="title"
                 doc={doc}

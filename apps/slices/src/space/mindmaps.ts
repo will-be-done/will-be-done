@@ -38,11 +38,12 @@ import {
 import { convertNoteToTask, convertTaskToNote, noteById } from "./notes";
 import {
   createNoteInSection,
+  createProjectSection,
   createTaskInSection,
   firstProjectSectionChild,
   projectSectionById,
 } from "./projectSections";
-import { inboxProjectId } from "./projects";
+import { createInboxIfNotExists, inboxProjectId } from "./projects";
 import { syncItemRichText } from "./richTextItems";
 import { taskById, tasksByIds } from "./tasks";
 import {
@@ -1192,7 +1193,7 @@ export const pasteMindmapOutline = action({
 function* sectionForNewItem(
   projectId: string | undefined,
   projectSectionId?: string,
-): SelectorGenerator<string> {
+): ActionGenerator<string> {
   if (
     projectSectionId &&
     (yield* projectSectionById({ id: projectSectionId }))
@@ -1200,11 +1201,20 @@ function* sectionForNewItem(
     return projectSectionId;
   }
   const inboxId = yield* inboxProjectId({});
-  const section =
-    (yield* firstProjectSectionChild({ projectId: projectId ?? inboxId })) ??
-    (yield* firstProjectSectionChild({ projectId: inboxId }));
-  if (!section) throw new Error("Inbox has no sections");
-  return section.id;
+  if (projectId && projectId !== inboxId) {
+    const section = yield* firstProjectSectionChild({ projectId });
+    if (section) return section.id;
+  }
+
+  const inbox = yield* createInboxIfNotExists({});
+  const section = yield* firstProjectSectionChild({ projectId: inbox.id });
+  if (section) return section.id;
+
+  const created = yield* createProjectSection({
+    sectionDraft: { projectId: inbox.id, title: "Inbox" },
+    position: "append",
+  });
+  return created.id;
 }
 
 // The project new tasks and notes go to; defaults to the inbox.

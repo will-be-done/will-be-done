@@ -838,6 +838,43 @@ describe("mindmaps", () => {
     ).toHaveLength(2);
   });
 
+  test("creates a fresh inbox section when the last one was deleted", () => {
+    const db = createDB();
+    const inbox = syncDispatch(db, createInboxIfNotExists({}));
+    const deletedSectionId = selectSync(db, {
+      selector: inboxProjectSectionId,
+      args: {},
+    });
+    syncDispatch(db, deleteProjectSections({ ids: [deletedSectionId] }));
+
+    const task = syncDispatch(
+      db,
+      createMindmapTask({
+        mindmapId: "map",
+        placement: { parentId: "map", position: "last" },
+      }),
+    );
+    const note = syncDispatch(
+      db,
+      createMindmapNote({
+        mindmapId: "map",
+        placement: { parentId: "map", position: "last" },
+      }),
+    );
+
+    const tree = selectSync(db, {
+      selector: mindmapTree,
+      args: { mindmapId: "map" },
+    })!;
+    const taskBranch = tree.branches.find(({ node }) => node.id === task.id);
+    const noteBranch = tree.branches.find(({ node }) => node.id === note.id);
+    expect(taskBranch?.project?.id).toBe(inbox.id);
+    const section = taskBranch?.section;
+    expect(section?.id).toBeTruthy();
+    expect(section?.id).not.toBe(deletedSectionId);
+    expect(noteBranch?.section?.id).toBe(section?.id);
+  });
+
   test("new tasks, notes and converted topics go to the chosen project or the inbox", () => {
     const db = createDB();
     // The inbox's original section can be deleted; tasks go to whichever is first.

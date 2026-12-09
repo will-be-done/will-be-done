@@ -446,6 +446,59 @@ describe("TursodSqlExecutor", () => {
     expect(requests[3]?.url).toContain(`/conn/${connectionIds[1]}/exec`);
   });
 
+  test("handles savepoint cleanup without allowing writes after a server rollback", async () => {
+    const sent: string[] = [];
+    const executor = new TursodSqlExecutor(
+      "http://tursod.test",
+      "main-main",
+      config,
+      dependencies(async (_input, init) => {
+        const sql = JSON.parse(String(init?.body)).statements[0].sql as string;
+        sent.push(sql);
+        if (sql === "SAVEPOINT hyperdb_write") {
+          return executeResponse([], "active");
+        }
+        if (sql === "INSERT INTO missing_table VALUES (1)") {
+          return Response.json(
+            {
+              code: "QUERY_FAILED",
+              message: "original query failed",
+              transactionStateAfter: "autocommit",
+            },
+            { status: 500 },
+          );
+        }
+        return executeResponse();
+      }),
+    );
+    try {
+      await executor.exec("SAVEPOINT hyperdb_write");
+      const originalError = await executor
+        .exec("INSERT INTO missing_table VALUES (1)")
+        .catch((error: unknown) => error);
+      expect(originalError).toMatchObject({ code: "QUERY_FAILED" });
+      await executor.exec("ROLLBACK TO hyperdb_write");
+      await executor.exec("RELEASE hyperdb_write");
+      await executor.exec("RELEASE SAVEPOINT nested");
+      const nextWrite = await executor
+        .exec("INSERT INTO recovery VALUES (1)")
+        .catch((error: unknown) => error);
+      const commit = await executor
+        .exec("COMMIT")
+        .catch((error: unknown) => error);
+      expect(nextWrite).toBe(originalError);
+      expect(commit).toBe(originalError);
+      expect(sent).toEqual([
+        "SAVEPOINT hyperdb_write",
+        "INSERT INTO missing_table VALUES (1)",
+      ]);
+      await executor.exec("ROLLBACK");
+      await executor.exec("SELECT 1");
+    } finally {
+      await executor.close();
+    }
+  });
+
   test("releases the HyperDB transaction lock after tursod already rolled back a failed query", async () => {
     let inTransaction = false;
     const statements: string[] = [];

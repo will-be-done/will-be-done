@@ -17,7 +17,6 @@ import {
 import { PreloadedTaskComp } from "@/components/Task/Task.tsx";
 import {
   buildFocusKey,
-  focusTaskTitleTextareaByKey,
   prepareTextInputFocus,
   useFocusStore,
 } from "@/store/focusSlice.ts";
@@ -159,12 +158,6 @@ const SectionSection = ({
       });
       const focusKey = buildFocusKey(task.id, "task");
       useFocusStore.getState().editByKey(focusKey);
-
-      if (focusTaskTitleTextareaByKey(focusKey)) return;
-
-      window.requestAnimationFrame(() => {
-        focusTaskTitleTextareaByKey(focusKey);
-      });
     })();
   };
 

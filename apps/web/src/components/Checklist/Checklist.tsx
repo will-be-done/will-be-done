@@ -26,7 +26,6 @@ import {
   type Task,
   type TaskTemplate,
   getDropModelData,
-  checklistItemById,
   checklistItemChildren,
   checklistItemSiblings,
   checklistItemType,
@@ -158,21 +157,9 @@ const ChecklistItemComp = ({
   const [isEditing, setIsEditing] = useState(false);
   const [caretOffset, setCaretOffset] = useState<number>();
   const persistContentDoc = useCallback(
-    (contentDoc: string) => {
-      void (async () => {
-        if (
-          !(await select({
-            selector: checklistItemById,
-            args: { id: item.id },
-          }))
-        ) {
-          return;
-        }
-
-        await dispatch(updateChecklistItemContent({ id: item.id, contentDoc }));
-      })();
-    },
-    [dispatch, item.id, select],
+    (contentDoc: string) =>
+      dispatch(updateChecklistItemContent({ id: item.id, contentDoc })),
+    [dispatch, item.id],
   );
   const {
     text: content,

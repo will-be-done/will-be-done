@@ -31,44 +31,61 @@ map. Each replica (every browser DB, every server space DB) builds its own
 from its synced source rows. Syncing them would ship derived data, double the
 change log, and conflict on the shared stats row.
 
-The index is maintained by `installSearchIndexHooks`, an `afterChange` hook
-on `tasks`, `notes`, and `mindmap_nodes` that runs inside the writing
-transaction. Every write that goes through a DB with hooks keeps the index
-current: actions, incoming sync, backup restore, undo. The hook diffs old and
-new indexed text and skips writes that do not change it (most writes: order,
-state, dates).
+Every write through a DB with hooks keeps the index current: actions,
+incoming sync, backup restore, undo. The hooks diff old and new indexed text
+and skip writes that do not change it (most writes: order, state, dates).
 
-Token changes and totals compare the new document with the **stored index**.
-Another tab can have changed that index before its broadcast reaches this
-tab's cached source row. Diffing tokens from the cached old text would retain
-obsolete words and skip restoring words another tab removed. Reapplying a
-change must also leave totals exact.
+- The server's `installSearchIndexHooks` indexes inside the writing
+  transaction. Its space DBs have no memory cache, so the reads cost nothing
+  extra.
+- The web runtime's `installSearchQueueHooks` only inserts a `search_queue`
+  row per changed item, and `drainSearchQueue` indexes it afterwards. The
+  index is uncached (below), so indexing inside the transaction read storage
+  before the action could commit to memory, and every write waited for the
+  previous one's `search_stats` flush. The queue table is preloaded, so its
+  insert never reads storage, and it persists with the item, so a crash before
+  the drain leaves the entry for the next start.
+
+The drain must stay outside HybridDB's write lock: a write transaction holds
+that lock throughout, and every upsert or delete reads the old row, which for
+an uncached table is a storage read. So `startSearchIndexer`
+(`apps/web/src/store/searchIndexer.ts`) waits for persistence, then reads the
+items and the index and writes the index in one transaction on the persistent
+DB under the HybridDB. Each enqueue is its own row with a fresh ID, and a drain
+deletes only the rows it read: an edit made during a drain is indexed again,
+and a tab whose cached queue is stale cannot delete another tab's newer entry.
+A failed drain retries with backoff. The index writes bypass selector
+reactivity and its root-result cache, so on `onSearchIndexed` an open search
+dialog reruns under a new `indexVersion` argument; `refetch()` would return the
+cached result. Search lags a write by one drain.
+
+Token changes and totals compare the new document with the **stored index**,
+not with the old text, so indexing an item twice, or from a row another tab
+already indexed, leaves totals exact.
 
 ### Never in memory
 
 The index grows with every word of every item, so the browser never holds it.
 The web runtime lists `searchIndexTables` in HybridDB's `uncachedTables`
 (`apps/web/src/store/configs.ts`): their rows never enter the in-memory cache,
-every read goes to IndexedDB or wa-sqlite, and writes persist in the same batch
-as the item that caused them. The search reads are all bounded (see Query), so
-a keystroke costs a handful of storage queries. The server's space DBs have no
-cache and need nothing.
+and every read goes to IndexedDB or wa-sqlite. The search reads are all
+bounded (see Query), so a keystroke costs a handful of storage queries. The
+server's space DBs have no cache and need nothing.
 
 Do not preload these tables, read them with an unbounded scan, or move the
 web runtime to a cache that keeps them.
 
 ### Other tabs
 
-Tabs share one storage. A tab's change lands in storage together with its
-index rows, and only then reaches the other tabs. The other tabs merge it with
-the `cross-tab` trait, and the hook skips those merges because the sender
-already persisted the index rows.
+Tabs share one storage but each caches its own rows, so a tab's cached row can
+be older than storage. The drain therefore reads items from storage, after
+waiting for its own tab's writes to persist, never from the cache.
 
-Concurrent edits to different fields of one item can leave that index stale.
-The source row combines both edits, but the index reflects the last tab's
-write. Terms from the other edit can remain missing until a later text change
-or an index rebuild reindexes the item. A search open in the receiving tab
-does not re-run for a cross-tab merge until its query changes.
+A tab that merges another tab's change (`cross-tab` trait) queues the item too.
+Its drain reads the merged row, so concurrent edits to different fields of one
+item end up indexed, and its own open search re-runs. A tab that crashed after
+persisting is covered by the tabs that receive its broadcast; leftover entries
+drain when any tab next starts.
 
 ### Rebuilds
 
@@ -85,14 +102,17 @@ runs can skew the totals slightly; they only affect ranking.
 
 Invariants:
 
-1. A DB that writes Tasks, Notes, or mindmap nodes without the hooks
+1. A DB that writes Tasks, Notes, or mindmap nodes without either hook
    installed must call `applySearchIndexOps` itself. The browser popup
    (`apps/web/src/store/popupStore.ts`) is such a DB.
 2. Changing what text is indexed, how it is tokenized, or repairing a corrupt
    index requires bumping `searchIndexMigrationId`. Replicas only rebuild when
    they see a new id; an old index silently misses or mis-scores items otherwise.
-3. `rebuildSearchIndex` must produce exactly what the hooks maintain. The
-   "keeps counts, lengths and totals equal to a rebuild" test enforces it.
+3. `rebuildSearchIndex` must produce exactly what the hooks and the drain
+   maintain; all three share `writeSearchIndex`. The "keeps counts, lengths
+   and totals equal to a rebuild" test enforces it.
+4. A web action must not read the index. "adds and renames tasks without
+   reading storage in the action" enforces it.
 
 ## What is indexed
 

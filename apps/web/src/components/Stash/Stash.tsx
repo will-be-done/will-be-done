@@ -30,7 +30,6 @@ import { isInputElement } from "@/utils/isInputElement.ts";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   buildFocusKey,
-  focusTaskTitleTextareaByKey,
   prepareTextInputFocus,
   useFocusStore,
 } from "@/store/focusSlice.ts";
@@ -132,10 +131,6 @@ export const Stash = ({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const dispatch = useAsyncDispatch();
   const select = useSelectAsync();
-  const { data: inboxId = "" } = useAsyncSelector({
-    selector: inboxProjectId,
-    args: {},
-  });
   const { data: itemsForDisplay = [] } = useAsyncSelector({
     selector: stashEntryChildrenForDisplay,
     args: {},
@@ -218,6 +213,7 @@ export const Stash = ({
     prepareTextInputFocus();
 
     void (async () => {
+      const inboxId = await select({ selector: inboxProjectId, args: {} });
       const task = await dispatch(
         createTaskInStash({
           projectId: inboxId,
@@ -238,14 +234,8 @@ export const Stash = ({
 
       const focusKey = buildFocusKey(entry.id, stashEntryType);
       useFocusStore.getState().editByKey(focusKey);
-
-      if (focusTaskTitleTextareaByKey(focusKey)) return;
-
-      window.requestAnimationFrame(() => {
-        focusTaskTitleTextareaByKey(focusKey);
-      });
     })();
-  }, [dispatch, inboxId, select]);
+  }, [dispatch, select]);
 
   const handleResize = useCallback(
     (clientX: number) => {

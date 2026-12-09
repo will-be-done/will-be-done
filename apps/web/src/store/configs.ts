@@ -5,7 +5,7 @@ import {
   dailyListsTable,
   generateTasksFromTemplates,
   installProjectTaskStatsHooks,
-  installSearchIndexHooks,
+  installSearchQueueHooks,
   loadSpaceBackup,
   migrateProjectSectionTaskStats,
   migrateScheduledTodoTasks,
@@ -21,6 +21,7 @@ import {
   scheduledTodoTasksTable,
   dailyTaskCountsTable,
   searchIndexTables,
+  searchQueueTable,
   spaceMigrationsTable,
   stashEntriesTable,
   dailyEntriesTable,
@@ -46,6 +47,7 @@ import { clientSyncV4Tables } from "./syncV4Tables";
 import { Database } from "./database";
 import { scheduleMaintenance } from "./maintenance";
 import { installUndo } from "./undo";
+import { startSearchIndexer } from "./searchIndexer";
 
 // Background upkeep is not the user's edit, so it stays out of undo history.
 const runSpaceMaintenance = Effect.gen(function* () {
@@ -58,9 +60,12 @@ const runSpaceMaintenance = Effect.gen(function* () {
 });
 
 const installSpaceHooks = Effect.gen(function* () {
-  const { hyperDB } = yield* Database;
-  installProjectTaskStatsHooks(hyperDB);
-  installSearchIndexHooks(hyperDB);
+  const database = yield* Database;
+  installProjectTaskStatsHooks(database.hyperDB);
+  installSearchQueueHooks(database.hyperDB);
+  // Resident before the first write, so queueing never reads storage.
+  yield* database.preload([{ table: searchQueueTable, scanIndex: "byIds" }]);
+  yield* startSearchIndexer;
 });
 
 export const demoDbId = "e89b6c8f-1d6c-4bf4-9d27-478339773fc9";
@@ -96,6 +101,7 @@ export const spaceDBConfig = (dbId: string) => {
       scheduledTodoTasksTable,
       dailyTaskCountsTable,
       ...searchIndexTables,
+      searchQueueTable,
       spaceMigrationsTable,
       changesTable,
       syncStateTable,
