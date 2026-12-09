@@ -1,6 +1,8 @@
 import { changesTable, syncStateTable } from "@will-be-done/slices/common";
 import {
+  attachmentsTable,
   checklistItemsTable,
+  itemAttachmentsTable,
   createInboxIfNotExists,
   dailyListsTable,
   generateTasksFromTemplates,
@@ -43,7 +45,13 @@ import {
   markDemoGenerated,
 } from "@/lib/demoData";
 import { Clock, Effect } from "effect";
-import { clientSyncV4Tables } from "./syncV4Tables";
+import {
+  clientSyncDownloadChunksTable,
+  clientSyncDownloadSessionsTable,
+  clientSyncUploadChunksTable,
+  clientSyncUploadSessionsTable,
+  clientSyncV4Tables,
+} from "./syncV4Tables";
 import { Database } from "./database";
 import { scheduleMaintenance } from "./maintenance";
 import { installUndo } from "./undo";
@@ -74,6 +82,17 @@ export const spaceDbType = "space";
 // Rows read per lock hold while the preload runs behind the first page.
 const pageSize = 500;
 
+// Sync reads its transfer tables inside transactions, and a storage read there
+// holds the write lock that user actions wait on. Preloaded, the chunks a
+// session stages are read back from memory. They are deleted once applied or
+// sent, so only an interrupted transfer's chunks load at startup.
+const syncTransferPreloads = [
+  { table: clientSyncUploadSessionsTable, scanIndex: "byCreatedAtId" },
+  { table: clientSyncUploadChunksTable, scanIndex: "byUploadSequence" },
+  { table: clientSyncDownloadSessionsTable, scanIndex: "byCreatedAtId" },
+  { table: clientSyncDownloadChunksTable, scanIndex: "byDownloadSequence" },
+] as const;
+
 // Mindmap tables stay out so they load on demand when a mindmap is opened.
 const spacePreloadedTables = [
   { table: tasksTable, scanIndex: "byIds", pageSize },
@@ -89,6 +108,9 @@ const spacePreloadedTables = [
   { table: scheduledTodoTasksTable, scanIndex: "byIds", pageSize },
   { table: dailyTaskCountsTable, scanIndex: "byIds", pageSize },
   { table: checklistItemsTable, scanIndex: "byIds", pageSize },
+  { table: itemAttachmentsTable, scanIndex: "byIds", pageSize },
+  { table: attachmentsTable, scanIndex: "byIds", pageSize },
+  ...syncTransferPreloads,
 ] as const;
 
 export const spaceDBConfig = (dbId: string) => {
@@ -173,6 +195,7 @@ export const userDBConfig = (dbId: string) => {
       yield* (yield* Database).preload([
         { table: changesTable, scanIndex: "byUpdatedAtId" },
         { table: spacesTable, scanIndex: "byIds" },
+        ...syncTransferPreloads,
       ]);
     }),
   } satisfies SyncConfig;
