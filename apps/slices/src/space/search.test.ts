@@ -44,11 +44,15 @@ import { trashTasks, updateTask } from "./tasks";
 import { restoreTrashedTasks } from "./trash";
 import {
   searchDocsTable,
+  notesTable,
+  projectSectionsTable,
+  projectsTable,
   searchIndexTables,
   searchQueueTable,
   searchStatsTable,
   searchTokensTable,
   spaceMigrationsTable,
+  taskTemplatesTable,
   tasksTable,
   type Task,
 } from "./tables";
@@ -79,6 +83,7 @@ function createDB({ hooks = true } = {}) {
 }
 
 // Browser tabs: HybridDB over shared storage, indexing through the queue.
+// They preload what the app keeps resident, so a storage read is the index.
 // Loading tables resets the in-memory driver, so every tab loads before
 // `seed` writes the storage's rows.
 async function openTabs(
@@ -119,12 +124,14 @@ async function openTabs(
   for (const tab of tabs) {
     installSearchQueueHooks(tab);
     await execAsync(
-      tab.preloadTables(
-        [...registeredSpaceSyncableTables, searchQueueTable].map((table) => ({
-          table,
-          scanIndex: "byIds",
-        })),
-      ),
+      tab.preloadTables([
+        { table: projectsTable, scanIndex: "byIds" },
+        { table: projectSectionsTable, scanIndex: "byIds" },
+        { table: tasksTable, scanIndex: "byIds" },
+        { table: taskTemplatesTable, scanIndex: "byIds" },
+        { table: notesTable, scanIndex: "byIds" },
+        { table: searchQueueTable, scanIndex: "byIds" },
+      ]),
     );
   }
   return { storage, tabs };
