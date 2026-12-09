@@ -51,6 +51,7 @@ import {
   OVERSCAN_DAYS,
   countsWindow,
   dataWindowDates,
+  eventsRange,
 } from "./timelineWindow.ts";
 import { TimelineMinimap } from "./TimelineMinimap.tsx";
 import { useDayTaskCounts } from "./useDayTaskCounts.ts";
@@ -410,7 +411,10 @@ const DaysTimeline = ({
     return counts ? counts.todo + counts.done : 0;
   };
   const occurrencesOf = useUpcomingOccurrences(windowDates);
-  const externalEventsByDate = useExternalEvents(windowDates);
+  const externalEventsByDate = useExternalEvents(
+    windowDates,
+    eventsRange(windowDates),
+  );
 
   useEffect(() => {
     void dispatch(createManyDailyListsIfNotPresent({ dates: windowTimes }));
