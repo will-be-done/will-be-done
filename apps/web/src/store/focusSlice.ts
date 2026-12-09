@@ -69,7 +69,7 @@ export const parseColumnKey = (
 
 let preparedTextInput: HTMLTextAreaElement | null = null;
 
-const removePreparedTextInput = () => {
+export const removePreparedTextInput = () => {
   preparedTextInput?.remove();
   preparedTextInput = null;
 };
@@ -103,38 +103,12 @@ export const prepareTextInputFocus = () => {
   }, 1500);
 };
 
-export const focusTextareaAtEnd = (textarea: HTMLTextAreaElement) => {
-  textarea.focus({ preventScroll: true });
-
-  const end = textarea.value.length;
-  textarea.setSelectionRange(end, end);
-  const focused = document.activeElement === textarea;
-  if (focused) removePreparedTextInput();
-  return focused;
-};
-
-export const focusTaskTitleTextareaByKey = (key: FocusKey) => {
-  const root = document.querySelector<HTMLElement>(
-    `[data-focusable-key="${key}"]`,
-  );
-  const textarea = root?.querySelector<HTMLTextAreaElement>(
-    "[data-task-title-input]",
-  );
-
-  if (!textarea) return false;
-
-  return focusTextareaAtEnd(textarea);
-};
-
 export const focusElementByKey = (key: FocusKey) => {
   const elements = document.querySelectorAll<HTMLElement>(
     '[data-focusable-key="' + key + '"]',
   );
 
-  if (!elements.length) {
-    shouldNeverHappen("focusable element not found", { key });
-    return;
-  }
+  if (!elements.length) return;
 
   if (elements.length > 1) {
     shouldNeverHappen("focusable element > 1", { key, elements });
@@ -258,7 +232,11 @@ export const useFocusStore = create<FocusState & FocusActions>((set, get) => ({
 
     if (skipElFocus) return;
 
-    setTimeout(() => focusElementByKey(key), 0);
+    setTimeout(() => {
+      if (get().focusItemKey === key && get().editItemKey === null) {
+        focusElementByKey(key);
+      }
+    }, 0);
   },
 
   editByKey: (key: FocusKey) => {

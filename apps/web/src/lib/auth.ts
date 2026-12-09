@@ -16,16 +16,12 @@ export const authUtils = {
   getToken: (): string | null => {
     return localStorage.getItem(AUTH_TOKEN_KEY);
   },
-  setToken: (token: string): void => {
+  setSession: ({ token, userId }: { token: string; userId: string }): void => {
     localStorage.setItem(AUTH_TOKEN_KEY, token);
+    localStorage.setItem(USER_ID_KEY, userId);
     notifyAuthListeners();
     // The socket authenticates once, by the token in its URL.
     resetWsClient();
-  },
-
-  setUserId: (userId: string): void => {
-    localStorage.setItem(USER_ID_KEY, userId);
-    notifyAuthListeners();
   },
   getUserId: (): string | null => {
     return localStorage.getItem(USER_ID_KEY);
@@ -39,14 +35,6 @@ export const authUtils = {
     notifyAuthListeners();
   },
 
-  removeToken: (): void => {
-    localStorage.removeItem(AUTH_TOKEN_KEY);
-    notifyAuthListeners();
-  },
-  removeUserId: (): void => {
-    localStorage.removeItem(USER_ID_KEY);
-    notifyAuthListeners();
-  },
   removeLastUsedSpaceId: (): void => {
     localStorage.removeItem(LAST_USED_SPACE_ID_KEY);
     notifyAuthListeners();
@@ -54,8 +42,8 @@ export const authUtils = {
 
   signOut: (): void => {
     resetWebAnalytics();
-    authUtils.removeToken();
-    authUtils.removeUserId();
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+    localStorage.removeItem(USER_ID_KEY);
     authUtils.removeLastUsedSpaceId();
     queryClient.clear();
     // Reset WebSocket to force reconnection with new auth state
