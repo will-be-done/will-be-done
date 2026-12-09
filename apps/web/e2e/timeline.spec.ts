@@ -371,6 +371,15 @@ test("keeps the first day in place when days around it change width", async ({
   await addTaskByEmptyDay(page, monday, uniqueE2EName("E2E Monday task"));
   const open = await dayWidth(page, monday);
 
+  // The open day leaves the rendered days and comes back in place of a slot
+  // as wide as it, so the scroll is never written, which would stop iOS
+  // momentum.
+  await countScrollWrites(page);
+  await scrollByDays(page, 30);
+  await scrollByDays(page, -30);
+  await expectFirstDay(page, monday);
+  expect(await scrollWrites(page)).toBe(0);
+
   await header(monday).click();
   await expect.poll(() => dayWidth(page, monday)).toBeLessThan(open / 2);
 
@@ -624,6 +633,28 @@ function daysPastRightEdge(page: Page) {
       last.getBoundingClientRect().right - el.getBoundingClientRect().right
     );
   });
+}
+
+async function countScrollWrites(page: Page) {
+  await timeline(page).evaluate((el) => {
+    const native = Object.getOwnPropertyDescriptor(
+      Element.prototype,
+      "scrollLeft",
+    )!;
+    el.dataset.scrollWrites = "0";
+    Object.defineProperty(el, "scrollLeft", {
+      configurable: true,
+      get: () => native.get!.call(el),
+      set: (value: number) => {
+        el.dataset.scrollWrites = String(Number(el.dataset.scrollWrites) + 1);
+        native.set!.call(el, value);
+      },
+    });
+  });
+}
+
+function scrollWrites(page: Page) {
+  return timeline(page).evaluate((el) => Number(el.dataset.scrollWrites));
 }
 
 async function renderedDayCount(page: Page) {
