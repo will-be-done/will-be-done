@@ -167,13 +167,13 @@ test("creates tasks instantly on the timeline", async ({ page }) => {
 test("creates tasks instantly in a project", async ({ page }) => {
   await projectSidebarLink(page, "Inbox").click();
   await expect(page).toHaveURL(/\/projects\//);
-  // The day page stays mounted until the project route is ready, so anchor on
-  // the section column rather than the first "Add task" on the page.
-  const add = page
-    .locator('[data-column-model-type="projectSection"]')
-    .first()
-    .locator("xpath=preceding-sibling::button[1]");
-  await expect(add).toHaveText("Add task");
+  // The day page stays mounted until the project route is ready, and it has
+  // its own "Add task".
+  await expect(
+    page.getByRole("heading", { name: "Inbox", level: 1 }),
+  ).toBeVisible();
+  const add = page.getByRole("button", { name: "Add task" });
+  await expect(add).toHaveCount(1);
 
   for (const title of ["Project first", "Project second"]) {
     await addTask(page, {
