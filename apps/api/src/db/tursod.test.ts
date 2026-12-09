@@ -479,6 +479,7 @@ describe("TursodSqlExecutor", () => {
       expect(originalError).toMatchObject({ code: "QUERY_FAILED" });
       await executor.exec("ROLLBACK TO hyperdb_write");
       await executor.exec("RELEASE hyperdb_write");
+      await executor.exec("RELEASE SAVEPOINT nested");
       const nextWrite = await executor
         .exec("INSERT INTO recovery VALUES (1)")
         .catch((error: unknown) => error);

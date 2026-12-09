@@ -230,10 +230,14 @@ export function RichTextEditor({
   useLayoutEffect(() => {
     if (!autoFocus || !editor || editor.isDestroyed) return;
     let cancelled = false;
-    // EditorContent can reattach the editable DOM during the same commit.
-    queueMicrotask(() => {
-      if (cancelled || editor.isDestroyed || !editor.view.dom.isConnected)
+    let frame: number | undefined;
+    // EditorContent can attach or reattach the editable DOM after this commit.
+    const focusInitial = (retry: boolean) => {
+      if (cancelled || editor.isDestroyed) return;
+      if (!editor.view.dom.isConnected) {
+        if (retry) frame = requestAnimationFrame(() => focusInitial(false));
         return;
+      }
       const { doc: editorDoc } = editor.state;
       const pos =
         initialCaretOffset === undefined
@@ -247,9 +251,11 @@ export function RichTextEditor({
       editor.view.dispatch(
         editor.state.tr.setSelection(TextSelection.create(editorDoc, pos)),
       );
-    });
+    };
+    queueMicrotask(() => focusInitial(true));
     return () => {
       cancelled = true;
+      if (frame !== undefined) cancelAnimationFrame(frame);
     };
   }, [autoFocus, editor, focusEnd, initialCaretOffset]);
 

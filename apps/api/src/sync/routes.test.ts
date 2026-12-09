@@ -92,12 +92,15 @@ describe("sync v4 routes", () => {
       expect(oversizedSessionResponse.statusCode).toBe(413);
 
       const beginTx = spyOn(driver, "beginTx").mockImplementationOnce(() => {
-        throw new TursodHttpError(
-          500,
-          "BUSY_SNAPSHOT",
-          "statement row loading failed",
-          "autocommit",
-        );
+        // HyperDB's SQLite driver wraps scan failures.
+        throw new Error("Scan failed for index byId", {
+          cause: new TursodHttpError(
+            500,
+            "BUSY_SNAPSHOT",
+            "statement row loading failed",
+            "autocommit",
+          ),
+        });
       });
       const sessionResponse = await server.inject({
         method: "POST",

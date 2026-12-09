@@ -101,6 +101,22 @@ function isRollbackStatement(sql: string): boolean {
   );
 }
 
+function isSavepointCleanup(sql: string): boolean {
+  return /^(?:ROLLBACK\s+(?:TRANSACTION\s+)?TO|RELEASE)\s/i.test(sql.trim());
+}
+
+export function isStaleSnapshotRollback(error: unknown): boolean {
+  for (let cause = error; cause instanceof Error; cause = cause.cause) {
+    if (cause instanceof TursodHttpError) {
+      return (
+        cause.code === "BUSY_SNAPSHOT" &&
+        cause.transactionStateAfter === "autocommit"
+      );
+    }
+  }
+  return false;
+}
+
 function emptyResult(): TursodResult {
   return {
     cols: [],
@@ -183,6 +199,7 @@ export class TursodSqlExecutor implements AsyncSQLiteDB {
   private rotateConnection(): void {
     this.connectionId = this.dependencies.createConnectionId();
     this.transactionState = "autocommit";
+    this.abortedTransactionError = undefined;
   }
 
   private async responseError(response: Response): Promise<TursodHttpError> {
@@ -208,7 +225,7 @@ export class TursodSqlExecutor implements AsyncSQLiteDB {
   ): Promise<TursodResult> {
     if (this.abortedTransactionError) {
       // The server already rolled back the savepoint and its outer transaction.
-      if (/^(?:ROLLBACK\s+TO|RELEASE)\s+hyperdb_write$/i.test(sql.trim())) {
+      if (isSavepointCleanup(sql)) {
         return emptyResult();
       }
       if (!isRollbackStatement(sql)) throw this.abortedTransactionError;

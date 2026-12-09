@@ -15,7 +15,7 @@ import {
   type SyncSessionResponse,
 } from "@will-be-done/slices/common";
 import type { DBConfig } from "../db/db";
-import { TursodHttpError } from "../db/tursod";
+import { isStaleSnapshotRollback } from "../db/tursod";
 import {
   acknowledgeDownload,
   commitSyncUpload,
@@ -70,11 +70,7 @@ export const createServerSyncV4 = ({
     const stagingDB = db.withTraits({ type: "skip-sync" });
     const result = await asyncDispatch(stagingDB, session).catch(
       (error: unknown) => {
-        if (
-          error instanceof TursodHttpError &&
-          error.code === "BUSY_SNAPSHOT" &&
-          error.transactionStateAfter === "autocommit"
-        ) {
+        if (isStaleSnapshotRollback(error)) {
           return asyncDispatch(stagingDB, session);
         }
         throw error;
