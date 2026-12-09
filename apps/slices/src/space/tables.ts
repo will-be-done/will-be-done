@@ -399,12 +399,12 @@ export const searchIndexTables = [
 ];
 
 // Items whose index rows are out of date, on runtimes that index after the
-// writing transaction. `rev` changes on every enqueue, so a drain that read an
-// older entry leaves the newer one queued.
+// writing transaction. One row per enqueue, so a drain deletes only the entries
+// it read and an item queued again meanwhile, by any tab, stays queued.
 export const searchQueueTable = defineTable("search_queue", {
   id: v.string(),
+  docId: v.string(),
   docType: searchDocType,
-  rev: v.string(),
 }).index("byIds", ["id"]);
 export type SearchQueueEntry = ExtractSchema<typeof searchQueueTable>;
 

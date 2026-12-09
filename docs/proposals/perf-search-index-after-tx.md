@@ -17,8 +17,8 @@ memory cache, so nothing to gain). The popup keeps calling
 
 ## Decisions
 
-- A non-syncable `search_queue` row `{id, docType, rev}` per changed item,
-  written by the web hook. It stays in memory, so the hook's upsert never
+- A non-syncable `search_queue` row `{id, docId, docType}` per enqueue,
+  written by the web hook. It stays in memory, so the hook's insert never
   reads storage, and it persists with the item, so a crash is recovered.
   HybridDB write transactions hold one lock and every upsert reads the old row,
   so any search-table write through HybridDB would read storage under it.
@@ -26,8 +26,8 @@ memory cache, so nothing to gain). The popup keeps calling
   persistence, then reads the items and the index and writes the index in one
   `persistentDB` transaction, outside HybridDB's lock. Storage is the truth
   all tabs share, so a stale cached row cannot regress the index.
-- It dequeues only entries whose `rev` is unchanged, so an edit made during a
-  drain is indexed again.
+- It deletes only the queue rows it read, each with its own ID, so an edit made
+  during a drain, or by another tab, stays queued.
 - Cross-tab merges enqueue too. This removes the `cross-tab` skip, fixes the
   stale index after concurrent edits to different fields, and recovers a tab
   that crashed after persisting but before draining.

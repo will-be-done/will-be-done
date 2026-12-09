@@ -15,6 +15,7 @@ import {
   Search,
   StickyNote,
 } from "lucide-react";
+import { v } from "@will-be-done/hyperdb";
 import { useAsyncSelector, useDB } from "@will-be-done/hyperdb/react";
 import { richTextMarkdownToPlainText } from "@will-be-done/slices/common";
 import {
@@ -35,6 +36,7 @@ import { ProjectIcon } from "@/components/ui/emoji";
 import { mindmapTitle } from "@/components/Mindmap/useCreateMindmap";
 import { useFocusStore } from "@/store/focusSlice";
 import { useOpenItemPage } from "@/components/ItemPage/useOpenItemPage";
+import { selector } from "@/store/builders";
 import { onSearchIndexed } from "@/store/searchIndexer";
 import { isEditingText } from "@/utils/isEditingText";
 import { closeSearch, openSearch, useSearchOpen } from "./searchStore";
@@ -93,6 +95,16 @@ const hitId = (hit: SearchHit) =>
       ? hit.note.id
       : hit.node.id;
 
+// Index writes bypass selector reactivity (docs/search.md), so the cached run
+// would outlive them; each indexed batch gets a new `indexVersion` key instead.
+const searchSpaceAt = selector({
+  name: "searchSpaceAt",
+  args: { query: v.string(), limit: v.number(), indexVersion: v.number() },
+  handler: function* searchSpaceAt({ query, limit }) {
+    return yield* searchSpace({ query, limit });
+  },
+});
+
 function SearchPalette({ spaceId }: { spaceId: string }) {
   const navigate = useNavigate();
   const openItemPage = useOpenItemPage();
@@ -100,17 +112,17 @@ function SearchPalette({ spaceId }: { spaceId: string }) {
   const listId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const deferredQuery = useDeferredValue(query);
-  const {
-    data: hits = [],
-    isPlaceholderData,
-    refetch,
-  } = useAsyncSelector({
-    selector: searchSpace,
-    args: { query: deferredQuery, limit: resultLimit },
+  const db = useDB();
+  const [indexVersion, setIndexVersion] = useState(0);
+  useEffect(
+    () => onSearchIndexed(db, () => setIndexVersion((version) => version + 1)),
+    [db],
+  );
+  const { data: hits = [], isPlaceholderData } = useAsyncSelector({
+    selector: searchSpaceAt,
+    args: { query: deferredQuery, limit: resultLimit, indexVersion },
     placeholderData: (previous) => previous ?? [],
   });
-  const db = useDB();
-  useEffect(() => onSearchIndexed(db, () => void refetch()), [db, refetch]);
   const mindmapIds = [
     ...new Set(
       hits.flatMap((hit) =>

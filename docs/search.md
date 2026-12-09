@@ -38,12 +38,12 @@ and skip writes that do not change it (most writes: order, state, dates).
 - The server's `installSearchIndexHooks` indexes inside the writing
   transaction. Its space DBs have no memory cache, so the reads cost nothing
   extra.
-- The web runtime's `installSearchQueueHooks` only upserts a `search_queue`
+- The web runtime's `installSearchQueueHooks` only inserts a `search_queue`
   row per changed item, and `drainSearchQueue` indexes it afterwards. The
   index is uncached (below), so indexing inside the transaction read storage
   before the action could commit to memory, and every write waited for the
   previous one's `search_stats` flush. The queue table is preloaded, so its
-  upsert never reads storage, and it persists with the item, so a crash before
+  insert never reads storage, and it persists with the item, so a crash before
   the drain leaves the entry for the next start.
 
 The drain must stay outside HybridDB's write lock: a write transaction holds
@@ -51,10 +51,13 @@ that lock throughout, and every upsert or delete reads the old row, which for
 an uncached table is a storage read. So `startSearchIndexer`
 (`apps/web/src/store/searchIndexer.ts`) waits for persistence, then reads the
 items and the index and writes the index in one transaction on the persistent
-DB under the HybridDB. It dequeues only entries whose `rev` is unchanged, so an
-edit made during a drain is indexed again. Those writes bypass selector
-reactivity, so an open search dialog re-runs through `onSearchIndexed`. Search
-lags a write by one drain.
+DB under the HybridDB. Each enqueue is its own row with a fresh ID, and a drain
+deletes only the rows it read: an edit made during a drain is indexed again,
+and a tab whose cached queue is stale cannot delete another tab's newer entry.
+A failed drain retries with backoff. The index writes bypass selector
+reactivity and its root-result cache, so on `onSearchIndexed` an open search
+dialog reruns under a new `indexVersion` argument; `refetch()` would return the
+cached result. Search lags a write by one drain.
 
 Token changes and totals compare the new document with the **stored index**,
 not with the old text, so indexing an item twice, or from a row another tab

@@ -1,6 +1,6 @@
 import { HybridDB, type HyperDB } from "@will-be-done/hyperdb";
 import { drainSearchQueue, searchQueueTable } from "@will-be-done/slices/space";
-import { Effect, Semaphore, type Scope } from "effect";
+import { Effect, Schedule, Semaphore, type Scope } from "effect";
 import { Database, DatabaseError } from "./database";
 
 const listenersByDB = new WeakMap<HyperDB, Set<() => void>>();
@@ -38,16 +38,24 @@ export const startSearchIndexer: Effect.Effect<
       Effect.tryPromise({
         try: () => drainSearchQueue(hyperDB, hybrid.primary),
         catch: (cause) => new DatabaseError({ cause }),
-      }),
+      }).pipe(
+        Effect.tapCause((cause) =>
+          Effect.logError("Search indexing failed, retrying", cause),
+        ),
+        // Queued entries would otherwise wait for the next edit or reload.
+        Effect.retry({
+          schedule: Schedule.min([
+            Schedule.exponential("1 second"),
+            Schedule.spaced("30 seconds"),
+          ]),
+        }),
+      ),
     ),
     Effect.tap((indexed) =>
       Effect.sync(() => {
         if (!indexed) return;
         for (const listener of listenersByDB.get(hyperDB) ?? []) listener();
       }),
-    ),
-    Effect.catchCause((cause) =>
-      Effect.logError("Search indexing failed", cause),
     ),
     lock.withPermits(1),
   );

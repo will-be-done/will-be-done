@@ -2,6 +2,7 @@ import {
   asyncDispatch,
   deleteRows,
   execMaybeAsync,
+  insert,
   selectAsync,
   selectFrom,
   upsert,
@@ -535,9 +536,9 @@ export function installSearchQueueHooks(db: SubscribableDB) {
     if (!indexedTables.includes(table)) return;
     const changes = textChangesOf(table, ops);
     if (changes.length === 0) return;
-    yield* upsert(
+    yield* insert(
       searchQueueTable,
-      changes.map(({ id, docType }) => ({ id, docType, rev: uuidv7() })),
+      changes.map(({ id, docType }) => ({ id: uuidv7(), docId: id, docType })),
     );
   });
 }
@@ -604,22 +605,9 @@ const searchQueueBatch = selector({
 
 const dequeueSearchDocs = action({
   name: "dequeueSearchDocs",
-  args: {
-    entries: v.array(v.object({ id: v.string(), rev: v.string() })),
-  },
-  handler: function* dequeueSearchDocs({ entries }): ActionGenerator<void> {
-    const revs = new Map(entries.map(({ id, rev }) => [id, rev]));
-    if (revs.size === 0) return;
-    const current = yield* selectFrom(searchQueueTable, "byId").where((q) =>
-      [...revs.keys()].map((id) => q.eq("id", id)),
-    );
-    const done = current.filter((entry) => revs.get(entry.id) === entry.rev);
-    if (done.length > 0) {
-      yield* deleteRows(
-        searchQueueTable,
-        done.map(({ id }) => id),
-      );
-    }
+  args: { ids: v.array(v.string()) },
+  handler: function* dequeueSearchDocs({ ids }): ActionGenerator<void> {
+    yield* deleteRows(searchQueueTable, ids);
   },
 });
 
@@ -646,14 +634,12 @@ export async function drainSearchQueue(
     await asyncDispatch(
       storage,
       reindexSearchDocs({
-        docs: entries.map(({ id, docType }) => ({ id, docType })),
+        docs: entries.map(({ docId, docType }) => ({ id: docId, docType })),
       }),
     );
     await asyncDispatch(
       db,
-      dequeueSearchDocs({
-        entries: entries.map(({ id, rev }) => ({ id, rev })),
-      }),
+      dequeueSearchDocs({ ids: entries.map(({ id }) => id) }),
     );
     indexed = true;
   }

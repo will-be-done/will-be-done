@@ -335,6 +335,30 @@ describe("search index", () => {
     expect(search(storage, "milk")).toEqual([]);
   });
 
+  it("keeps another tab's newer entry when a drain dequeues", async () => {
+    const {
+      storage,
+      tabs: [first, closing],
+    } = await openTabs(2, async (storage) => {
+      addTask(storage, "task", "Milk");
+      await rebuildSearchIndex(storage);
+    });
+    await asyncDispatch(
+      first!,
+      updateTask({ id: "task", task: { title: "Bread" } }),
+    );
+    // Persists its entry, then closes before broadcasting or draining it.
+    await asyncDispatch(
+      closing!,
+      updateTask({ id: "task", task: { title: "Eggs" } }),
+    );
+    await execAsync(closing!.waitForPersistence());
+    await drainSearchQueue(first!, storage);
+
+    const left = selectSync(storage, { selector: queued, args: {} });
+    expect(left.map((entry) => entry.docId)).toEqual(["task"]);
+  });
+
   it("queues merges from other tabs too", async () => {
     const {
       storage,
@@ -350,7 +374,7 @@ describe("search index", () => {
     );
     expect(
       (await selectAsync(tab, { selector: queued, args: {} })).map(
-        (entry) => entry.id,
+        (entry) => entry.docId,
       ),
     ).toEqual(["task"]);
     await drainSearchQueue(tab, storage);
