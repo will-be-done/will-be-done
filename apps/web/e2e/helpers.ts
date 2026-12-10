@@ -140,7 +140,8 @@ export async function createProjectTask(page: Page, title: string) {
 }
 
 export async function createProject(page: Page, title: string) {
-  await page.getByRole("button", { name: /add project/i }).click();
+  await page.getByRole("button", { name: "New project or folder" }).click();
+  await page.getByRole("menuitem", { name: "New project" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Enter project title" });
   await dialog.getByRole("textbox").fill(title);
