@@ -126,6 +126,34 @@ describe("buildProjectTree", () => {
 });
 
 describe("project tree actions", () => {
+  test("puts projects and folders created first above every sibling", () => {
+    const db = createDB();
+    addFolder(db, "f");
+    addProject(db, "p", "f");
+    syncDispatch(
+      db,
+      createProjectFolder({
+        folder: { id: "g", title: "g", parentId: null },
+        position: "first",
+      }),
+    );
+    syncDispatch(
+      db,
+      createProject({
+        project: { id: "q", title: "q", parentId: "f" },
+        position: "prepend",
+      }),
+    );
+    syncDispatch(
+      db,
+      createProject({
+        project: { id: "r", title: "r", parentId: null },
+        position: "prepend",
+      }),
+    );
+    expect(treeShape(db)).toEqual(["r", "g", ["f", ["q", "p"]]]);
+  });
+
   test("appends new projects and folders after everything at the root", () => {
     const db = createDB();
     addProject(db, "p1");

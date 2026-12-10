@@ -410,38 +410,54 @@ export function* liftProjectTreeChildren(
   }
 }
 
-export function* lastProjectTreeToken(): SelectorGenerator<string | null> {
+/**
+ * A key before or after every project and folder. Keys are only compared
+ * within one parent, so the smallest or largest key anywhere also places a
+ * node first or last under any parent.
+ */
+export function* projectTreeEdgeToken(
+  position: "first" | "last",
+): SelectorGenerator<string> {
+  const order = position === "first" ? "asc" : "desc";
   const project = yield* selectFrom(projectsTable, "byOrderToken")
-    .order("desc")
+    .order(order)
     .first();
   const folder = yield* selectFrom(projectFoldersTable, "byOrderToken")
-    .order("desc")
+    .order(order)
     .first();
   const tokens = [project?.orderToken, folder?.orderToken].filter(
     (token): token is string => token !== undefined,
   );
-  return tokens.length > 0 ? tokens.reduce((a, b) => (a > b ? a : b)) : null;
+  if (tokens.length === 0) return generateJitteredKeyBetween(null, null);
+  if (position === "first") {
+    return generateJitteredKeyBetween(
+      null,
+      tokens.reduce((a, b) => (a < b ? a : b)),
+    );
+  }
+  return generateJitteredKeyBetween(
+    tokens.reduce((a, b) => (a > b ? a : b)),
+    null,
+  );
 }
 
 export const createProjectFolder = action({
   name: "createProjectFolder",
   args: {
     folder: v.partial(projectFoldersTable.v()),
+    // Under its parent; defaults to last.
+    position: v.optional(v.union(v.literal("first"), v.literal("last"))),
   },
   handler: function* createProjectFolder({
     folder,
+    position = "last",
   }): ActionGenerator<ProjectFolder> {
-    // Tokens are compared within one parent, so the largest token anywhere
-    // also appends under any parent.
     const newFolder: ProjectFolder = {
       type: projectFolderType,
       id: folder.id || uuidv7(),
       title: "New folder",
       parentId: null,
-      orderToken: generateJitteredKeyBetween(
-        yield* lastProjectTreeToken(),
-        null,
-      ),
+      orderToken: yield* projectTreeEdgeToken(position),
       createdAt: Date.now(),
       ...folder,
     };

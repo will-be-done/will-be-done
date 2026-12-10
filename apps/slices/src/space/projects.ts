@@ -44,7 +44,7 @@ import {
   lastProjectSectionItem,
 } from "./projectSectionItems";
 import { registerModelSlice } from "./maps";
-import { lastProjectTreeToken, liftProjectTreeChildren } from "./projectTree";
+import { liftProjectTreeChildren, projectTreeEdgeToken } from "./projectTree";
 import {
   deleteBackgroundLinks,
   projectBackgroundParentId,
@@ -324,10 +324,10 @@ export const createProject = action({
     project,
     position,
   }): ActionGenerator<Project> {
-    // Folders share the order space, so appending goes after them too.
+    // Folders share the order space, so the ends are past them too.
     const orderToken =
-      position === "append"
-        ? generateJitteredKeyBetween(yield* lastProjectTreeToken(), null)
+      position === "append" || position === "prepend"
+        ? yield* projectTreeEdgeToken(position === "append" ? "last" : "first")
         : yield* generateOrderTokenPositioned(
             "all-projects-list",
             {

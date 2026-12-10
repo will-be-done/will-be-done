@@ -13,7 +13,7 @@ export function useCreateProjectInTree() {
     const title = await promptDialog("Enter project title");
     if (!title) return undefined;
     const project = await dispatch(
-      createProject({ project: { title, parentId }, position: "append" }),
+      createProject({ project: { title, parentId }, position: "prepend" }),
     );
     openProject(project.id);
     if (isMobile) setOpenMobile(false);
@@ -26,6 +26,8 @@ export function useCreateFolderInTree() {
   return async (parentId: string | null = null) => {
     const title = await promptDialog("Enter folder title");
     if (!title) return undefined;
-    return dispatch(createProjectFolder({ folder: { title, parentId } }));
+    return dispatch(
+      createProjectFolder({ folder: { title, parentId }, position: "first" }),
+    );
   };
 }
