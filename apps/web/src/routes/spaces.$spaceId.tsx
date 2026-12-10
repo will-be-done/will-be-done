@@ -10,7 +10,11 @@ import {
 import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { selectAsync, type SubscribableDB } from "@will-be-done/hyperdb";
-import { getSpaceById, type SpaceRole } from "@will-be-done/slices/user";
+import {
+  canWrite,
+  getSpaceById,
+  type SpaceRole,
+} from "@will-be-done/slices/user";
 import { listedSpaceRole, setSpaceReadOnly } from "@/store/spaceAccess";
 import { SpaceRoleProvider } from "@/components/SpaceRole";
 import { DBProvider } from "@will-be-done/hyperdb/react";
@@ -87,7 +91,9 @@ async function loadSpaceDb(spaceId: string) {
   if (shareToken && !space) {
     setSpaceReadOnly(spaceId, true);
     return {
-      spaceDb: await initDbStore(spaceDBConfig(spaceId, { shareToken })),
+      spaceDb: await initDbStore(
+        spaceDBConfig(spaceId, { kind: "guest", shareToken }),
+      ),
       userDb: null,
       role: "viewer" as SpaceRole,
       guest: true,
@@ -98,10 +104,10 @@ async function loadSpaceDb(spaceId: string) {
   authUtils.setLastUsedSpaceId(spaceId);
   const role = listedSpaceRole(space ?? undefined);
   // Known before the space opens, so its startup writes respect it.
-  setSpaceReadOnly(spaceId, role === "viewer");
+  setSpaceReadOnly(spaceId, !canWrite(role));
   return {
     spaceDb: await initDbStore(
-      spaceDBConfig(spaceId, { currentUserId: userId }),
+      spaceDBConfig(spaceId, { kind: "member", userId }),
     ),
     userDb,
     role,

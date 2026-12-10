@@ -56,6 +56,14 @@ test("covers every space operation and authentication boundaries", async () => {
     expect(unauthorized.data).toMatchObject({ code: "UNAUTHORIZED" });
   }
 
-  await coverOperation("deleteSpace", deleteSpace(space.id, options), 204);
+  // Only the owner deletes; meaning to leave changes nothing.
+  expect(
+    (await deleteSpace(space.id, { action: "leave" }, options)).status,
+  ).toBe(403);
+  await coverOperation(
+    "deleteSpace",
+    deleteSpace(space.id, undefined, options),
+    204,
+  );
   expect((await getSpace(space.id, options)).status).toBe(404);
 });

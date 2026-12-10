@@ -24,10 +24,8 @@ import { getSpaceRole, SpaceReadOnlyError } from "../services/databaseAccess";
 import { canWrite } from "@will-be-done/slices/user";
 import { sendError } from "./errors";
 import { asyncDispatch } from "@will-be-done/hyperdb";
-import {
-  generateTasksFromTemplates,
-  recordMemberProfile,
-} from "@will-be-done/slices/space";
+import { generateTasksFromTemplates } from "@will-be-done/slices/space";
+import { recordMemberProfileIfChanged } from "../sharing/memberProfiles";
 import { getEnvConfig } from "../env";
 import {
   capturePublicApiProductEvent,
@@ -101,10 +99,7 @@ export const v1Routes: FastifyPluginAsyncZod<V1RoutesOptions> = async (
       if (write && !canWrite(role)) throw new SpaceReadOnlyError();
       // Generated tasks keep their template's creator, so no user trait.
       db = (await getHyperDB(spaceDBConfig(spaceId))).db;
-      await asyncDispatch(
-        db,
-        recordMemberProfile({ userId: user.id, email: user.email }),
-      );
+      await recordMemberProfileIfChanged(db, user);
     } catch (error) {
       return sendError(request, reply, error, "Failed to prepare space data");
     }

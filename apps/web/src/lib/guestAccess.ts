@@ -1,18 +1,9 @@
-// Public links read as `/shared#token=…`. Like invites, the token stays in the
-// fragment so it never reaches server logs, and is captured before router
-// tracing and analytics see the URL.
+import { takeFragmentToken } from "./fragmentToken";
+
+// Public links read as `/shared#token=…`.
 const storageKey = "will-be-done:guest-links";
 
-let openedToken: string | null = null;
-
-if (window.location.pathname === "/shared" && window.location.hash) {
-  openedToken = new URLSearchParams(window.location.hash.slice(1)).get("token");
-  window.history.replaceState(
-    window.history.state,
-    "",
-    window.location.pathname + window.location.search,
-  );
-}
+const openedToken = takeFragmentToken("/shared");
 
 export const getOpenedGuestToken = () => openedToken;
 

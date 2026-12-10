@@ -12,7 +12,7 @@ import {
   v,
 } from "@will-be-done/hyperdb";
 import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
-import { dbIdTrait } from "../traits";
+import { currentUserTrait, dbIdTrait } from "../traits";
 import { richTextMarkdownToPlainText } from "../common/richText";
 import { registeredSpaceSyncableTables } from "./syncMap";
 import { getSpaceBackup, loadSpaceBackup } from "./backup";
@@ -1165,6 +1165,30 @@ describe("mindmaps", () => {
     );
     const topic = syncDispatch(db, convertMindmapNodeToTopic({ id: "idea" }));
     expect(topic.content).toBe("Edited on the note");
+  });
+
+  test("a topic's author stays its creator when it becomes a task or note", () => {
+    const db = createDB();
+    for (const id of ["to-task", "to-note"])
+      syncDispatch(
+        db.withTraits(currentUserTrait("author")),
+        createMindmapNode({
+          mindmapId: "map",
+          id,
+          title: id,
+          placement: { parentId: "map", position: "last" },
+        }),
+      );
+    const converter = db.withTraits(currentUserTrait("converter"));
+
+    expect(
+      syncDispatch(converter, convertMindmapNodeToTask({ id: "to-task" }))
+        .createdBy,
+    ).toBe("author");
+    expect(
+      syncDispatch(converter, convertMindmapNodeToNote({ id: "to-note" }))
+        .createdBy,
+    ).toBe("author");
   });
 
   test("a cleared topic is discarded only when nothing else is in it", () => {

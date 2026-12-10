@@ -37,7 +37,7 @@ import { registerSyncChangeHooks } from "./syncChangeHooks";
 import { getDbName, initClock } from "./syncClock";
 import { Syncer, type SyncerServices } from "./syncer";
 import { syncByDB } from "./syncStatus";
-import type { SyncConfig } from "./syncTypes";
+import { shareTokenOf, type SyncConfig } from "./syncTypes";
 
 export class StoreStorage extends Context.Service<
   StoreStorage,
@@ -130,9 +130,7 @@ const startStore = (
         const transfers = yield* makeAttachmentTransfers({
           dbName,
           spaceId: syncConfig.dbId,
-          ...(syncConfig.shareToken
-            ? { shareToken: syncConfig.shareToken }
-            : {}),
+          shareToken: shareTokenOf(syncConfig),
           syncEnabled: !syncConfig.disableSync,
           syncStatus: syncer.status,
           store: yield* makeAttachmentBlobStore(indexedDB, dbName),

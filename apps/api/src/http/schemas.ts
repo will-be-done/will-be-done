@@ -268,6 +268,15 @@ export const SpaceParamsSchema = z.object({
 
 export const DeleteSpaceParamsSchema = SpaceParamsSchema;
 
+export const DeleteSpaceQuerySchema = z.object({
+  action: z
+    .enum(["delete", "leave"])
+    .default("delete")
+    .describe(
+      "What the caller means to do. If it doesn't match their role (only the owner deletes, anyone else leaves), the request fails with 403 and changes nothing.",
+    ),
+});
+
 export const UpdateSpaceBodySchema = z
   .object({
     name: z.string().trim().min(1).optional(),

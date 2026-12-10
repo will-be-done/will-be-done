@@ -185,8 +185,13 @@ test("a viewer of a shared space reads it but can't change it", async () => {
     expectResponseStatus(await getSpace(space.id, viewer), 200).data.space.name,
   ).toBe("Renamed");
 
-  // Leaving removes the space for the viewer only.
-  expectResponseStatus(await deleteSpace(space.id, viewer), 204);
+  // Leaving removes the space for the viewer only. A member's delete is
+  // refused rather than turned into a leave.
+  expect((await deleteSpace(space.id, undefined, viewer)).status).toBe(403);
+  expectResponseStatus(
+    await deleteSpace(space.id, { action: "leave" }, viewer),
+    204,
+  );
   expect((await getSpace(space.id, viewer)).status).toBe(403);
   expectResponseStatus(
     await getSpace(space.id, requestOptions(ownerAuthorization)),

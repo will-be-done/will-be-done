@@ -58,7 +58,7 @@ import {
   type SyncError,
 } from "./syncErrors";
 import { Database } from "./database";
-import type { SyncConfig } from "./syncTypes";
+import { shareTokenOf, type SyncConfig } from "./syncTypes";
 import { initialSyncStatus, type SyncStatus } from "./syncStatus";
 import { markSyncUpdateRequired, syncChannelName } from "./syncCompatibility";
 
@@ -380,9 +380,7 @@ export class Syncer {
         .watch({
           dbId: this.syncConfig.dbId,
           dbType: this.syncConfig.dbType,
-          ...(this.syncConfig.shareToken
-            ? { shareToken: this.syncConfig.shareToken }
-            : {}),
+          shareToken: shareTokenOf(this.syncConfig),
         })
         .pipe(
           // A failed subscription is over, e.g. for a space the server did not
@@ -476,7 +474,7 @@ export class Syncer {
     request: HttpClientRequest.HttpClientRequest,
     timeoutMs = SYNC_REQUEST_TIMEOUT_MS,
   ) {
-    const { shareToken } = this.syncConfig;
+    const shareToken = shareTokenOf(this.syncConfig);
     return Effect.gen(function* () {
       const client = yield* HttpClient.HttpClient;
       const startedAt = yield* Clock.currentTimeMillis;

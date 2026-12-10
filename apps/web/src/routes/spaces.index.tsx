@@ -271,81 +271,76 @@ function SpacePageComponent() {
       {/* Spaces grid */}
       {spaces.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {spaces.map((space) => (
-            <Link
-              to="/spaces/$spaceId/dates"
-              params={{
-                spaceId: space.id,
-              }}
-              key={space.id}
-              data-space-card
-              className="group relative overflow-hidden rounded-lg bg-white/[0.03] p-5 ring-1 ring-white/[0.06] transition-all hover:bg-white/[0.05] hover:ring-white/[0.1]"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="truncate text-[15px] font-medium text-white">
-                    {space.name}
-                  </span>
-                  {spaceRoleOf(space) !== "owner" && (
-                    <span className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[11px] text-slate-400">
-                      Shared · {roleLabels[spaceRoleOf(space)]}
+          {spaces.map((space) => {
+            const role = spaceRoleOf(space);
+            const owner = role === "owner";
+            return (
+              <Link
+                to="/spaces/$spaceId/dates"
+                params={{
+                  spaceId: space.id,
+                }}
+                key={space.id}
+                data-space-card
+                className="group relative overflow-hidden rounded-lg bg-white/[0.03] p-5 ring-1 ring-white/[0.06] transition-all hover:bg-white/[0.05] hover:ring-white/[0.1]"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="truncate text-[15px] font-medium text-white">
+                      {space.name}
                     </span>
-                  )}
-                </div>
-                <div className="relative z-10 flex items-center opacity-0 transition-opacity group-hover:opacity-100">
-                  {canManage(spaceRoleOf(space)) && (
+                    {!owner && (
+                      <span className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[11px] text-slate-400">
+                        Shared · {roleLabels[role]}
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative z-10 flex items-center opacity-0 transition-opacity group-hover:opacity-100">
+                    {canManage(role) && (
+                      <button
+                        onClick={(e) =>
+                          void handleUpdateSpace(space.id, space.name, e)
+                        }
+                        className="cursor-pointer rounded-md p-1 text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-blue-400"
+                        aria-label="Edit space"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                    )}
                     <button
                       onClick={(e) =>
-                        void handleUpdateSpace(space.id, space.name, e)
+                        void handleDeleteSpace(space.id, space.name, owner, e)
                       }
-                      className="cursor-pointer rounded-md p-1 text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-blue-400"
-                      aria-label="Edit space"
+                      className="cursor-pointer rounded-md p-1 mr-1.5 text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-red-400"
+                      aria-label={owner ? "Delete space" : "Leave space"}
                     >
-                      <Pencil className="h-4 w-4" />
+                      {owner ? (
+                        <Trash2 className="h-4 w-4" />
+                      ) : (
+                        <LogOut className="h-4 w-4" />
+                      )}
                     </button>
-                  )}
-                  <button
-                    onClick={(e) =>
-                      void handleDeleteSpace(
-                        space.id,
-                        space.name,
-                        spaceRoleOf(space) === "owner",
-                        e,
-                      )
-                    }
-                    className="cursor-pointer rounded-md p-1 mr-1.5 text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-red-400"
-                    aria-label={
-                      spaceRoleOf(space) === "owner"
-                        ? "Delete space"
-                        : "Leave space"
-                    }
-                  >
-                    {spaceRoleOf(space) === "owner" ? (
-                      <Trash2 className="h-4 w-4" />
-                    ) : (
-                      <LogOut className="h-4 w-4" />
-                    )}
-                  </button>
+                  </div>
                 </div>
-              </div>
-              {/* Subtle arrow indicator */}
-              <div className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-600 transition-all group-hover:translate-x-2 group-hover:text-slate-400">
-                <svg
-                  className="h-5 w-5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={1.5}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M8.25 4.5l7.5 7.5-7.5 7.5"
-                  />
-                </svg>
-              </div>
-            </Link>
-          ))}
+                {/* Subtle arrow indicator */}
+                <div className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-600 transition-all group-hover:translate-x-2 group-hover:text-slate-400">
+                  <svg
+                    className="h-5 w-5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={1.5}
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M8.25 4.5l7.5 7.5-7.5 7.5"
+                    />
+                  </svg>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center rounded-lg bg-white/[0.02] py-16 ring-1 ring-white/[0.04]">

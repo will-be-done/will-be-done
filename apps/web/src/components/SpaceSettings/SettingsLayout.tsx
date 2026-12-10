@@ -161,6 +161,7 @@ export function SettingsLayout() {
                 to={to}
                 params={{ spaceId }}
                 replace
+                preload="intent"
                 className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] sm:gap-2.5 sm:px-3 sm:py-2 sm:text-[14px] text-content-tinted/70 transition-colors hover:bg-white/[0.04] hover:text-content data-[status=active]:bg-white/[0.07] data-[status=active]:text-content"
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />

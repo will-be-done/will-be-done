@@ -1,6 +1,7 @@
-// Capture before router tracing/analytics initialize. Fragments never reach
-// the server. The token is kept until it is used, so it survives signing up
-// or logging in first.
+import { takeFragmentToken } from "./fragmentToken";
+
+// The token is kept until it is used, so it survives signing up or logging in
+// first.
 const storageKey = "will-be-done:pending-invite";
 
 const read = () => {
@@ -13,23 +14,14 @@ const read = () => {
 
 let token = read();
 
-if (window.location.pathname === "/invite" && window.location.hash) {
-  const fromLink = new URLSearchParams(window.location.hash.slice(1)).get(
-    "token",
-  );
-  if (fromLink) {
-    token = fromLink;
-    try {
-      localStorage.setItem(storageKey, fromLink);
-    } catch {
-      // Without storage the invite still works in this tab.
-    }
+const fromLink = takeFragmentToken("/invite");
+if (fromLink) {
+  token = fromLink;
+  try {
+    localStorage.setItem(storageKey, fromLink);
+  } catch {
+    // Without storage the invite still works in this tab.
   }
-  window.history.replaceState(
-    window.history.state,
-    "",
-    window.location.pathname + window.location.search,
-  );
 }
 
 export function getPendingInviteToken() {

@@ -368,9 +368,33 @@ describe("space sharing", () => {
       userId: bob,
       token: (await invite("editor")).token,
     });
-    await deleteOrLeaveSpace(mainDB, { spaceId, userId: bob });
+    await deleteOrLeaveSpace(mainDB, { spaceId, userId: bob, action: "leave" });
     expect(spaceIn(bob, spaceId)).toBeUndefined();
     expect(spaceIn(owner, spaceId)).toBeDefined();
+  });
+
+  test("demoting a member to viewer disconnects their calendars", async () => {
+    await acceptInvite(mainDB, undefined, {
+      userId: bob,
+      token: (await invite("editor")).token,
+    });
+    syncDispatch(mainDB, calendarSource(bob, spaceId));
+    await changeMemberRole(mainDB, {
+      spaceId,
+      actorId: owner,
+      userId: bob,
+      role: "admin",
+    });
+    expect(calendarOwners()).toContain(bob);
+
+    await changeMemberRole(mainDB, {
+      spaceId,
+      actorId: owner,
+      userId: bob,
+      role: "viewer",
+    });
+    expect(calendarOwners()).not.toContain(bob);
+    expect(spaceRoleOf(spaceIn(bob, spaceId)!)).toBe("viewer");
   });
 
   test("a removal that fails to disconnect calendars can be retried", async () => {
@@ -416,7 +440,11 @@ describe("space sharing", () => {
     expect(await getSpaceRole(spaceId, owner, mainDB)).toBe("admin");
     expect(spaceIn(owner, spaceId)?.role).toBe("admin");
 
-    await deleteOrLeaveSpace(mainDB, { spaceId, userId: bob });
+    await deleteOrLeaveSpace(mainDB, {
+      spaceId,
+      userId: bob,
+      action: "delete",
+    });
     expect(spaceIn(owner, spaceId)).toBeUndefined();
     expect(spaceIn(bob, spaceId)).toBeUndefined();
 

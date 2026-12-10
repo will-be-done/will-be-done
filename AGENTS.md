@@ -79,15 +79,15 @@ Write a proposal and stop for sign-off before coding when a change adds or alter
 field, sync behavior, permission, storage migration, or v1 API, or when the request leaves a
 product decision open. UI polish, bug fixes, and review follow-ups only need the plan above.
 
-- Put it in `docs/proposals/<branch-slug>.md`, at most one screen: the problem, the scope and what
-  is out of scope, decisions with a one-line reason each, open questions, and which surfaces from
-  "Hit every surface" apply.
+- Put it in `docs/proposals/<yyyy-mm-dd>-<proposal-name>.md`, dated the day it was started, at
+  most one screen: the problem, the scope and what is out of scope, decisions with a one-line
+  reason each, open questions, and which surfaces from "Hit every surface" apply.
 - Ask the open questions and wait, using the `grilling` skill: one numbered round at a time, each
   with your recommended answer. Do not answer them yourself and build.
 - The file is the source of truth for the branch. When a decision changes in chat, edit the file
   in the same turn. After a context compaction or in a new thread, reread it before continuing.
 - Before the PR merges, move decisions a maintainer still needs into the relevant `docs/` file
-  (see Documentation) and delete the proposal.
+  (see Documentation). Keep the proposal; it stays as the record of what was decided and why.
 
 # Hit every surface
 

@@ -13,7 +13,7 @@ import {
   generateNJitteredKeysBetween,
 } from "fractional-indexing-jittered";
 import { uuidv7 } from "uuidv7";
-import { createdByField, withoutCreator } from "../traits";
+import { createdByField, keepCreatedBy, withoutCreator } from "../traits";
 import { action, selector } from "../builders";
 import {
   normalizeRichTextMarkdown,
@@ -1248,6 +1248,7 @@ function* topicItemAttrs(
     title: node.title,
     ...(node.content ? { content: node.content } : {}),
     ...(keepCover ? { coverAttachmentId: cover } : {}),
+    ...keepCreatedBy(node),
   };
 }
 

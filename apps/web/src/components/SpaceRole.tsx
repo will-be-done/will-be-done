@@ -2,11 +2,13 @@ import { useEffect, type ReactNode } from "react";
 import { type SubscribableDB } from "@will-be-done/hyperdb";
 import { DBProvider, useAsyncSelector } from "@will-be-done/hyperdb/react";
 import {
+  canWrite,
   getSpaceById,
   spaceRoleOf,
   type SpaceRole,
 } from "@will-be-done/slices/user";
-import { setSpaceReadOnly } from "@/store/spaceAccess";
+import { toast } from "sonner";
+import { onReadOnlyWriteBlocked, setSpaceReadOnly } from "@/store/spaceAccess";
 import { SpaceRoleContext } from "./spaceRoleContext";
 
 function RoleReader({
@@ -26,7 +28,7 @@ function RoleReader({
   const role = space ? spaceRoleOf(space) : initialRole;
 
   useEffect(() => {
-    setSpaceReadOnly(spaceId, role === "viewer");
+    setSpaceReadOnly(spaceId, !canWrite(role));
   }, [spaceId, role]);
 
   return <SpaceRoleContext value={role}>{children}</SpaceRoleContext>;
@@ -45,6 +47,13 @@ export function SpaceRoleProvider({
   initialRole: SpaceRole;
   children: ReactNode;
 }) {
+  useEffect(
+    () =>
+      onReadOnlyWriteBlocked((error) =>
+        toast.error(error.message, { id: "read-only-space" }),
+      ),
+    [],
+  );
   if (!userDb)
     return <SpaceRoleContext value={initialRole}>{children}</SpaceRoleContext>;
   return (

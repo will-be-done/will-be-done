@@ -324,6 +324,21 @@ export type GetSpace500 = {
   message: string;
 };
 
+export type DeleteSpaceParams = {
+  /**
+   * What the caller means to do. If it doesn't match their role (only the owner deletes, anyone else leaves), the request fails with 403 and changes nothing.
+   */
+  action?: DeleteSpaceAction;
+};
+
+export type DeleteSpaceAction =
+  (typeof DeleteSpaceAction)[keyof typeof DeleteSpaceAction];
+
+export const DeleteSpaceAction = {
+  delete: "delete",
+  leave: "leave",
+} as const;
+
 export type DeleteSpace400Code =
   (typeof DeleteSpace400Code)[keyof typeof DeleteSpace400Code];
 
@@ -361,6 +376,26 @@ export const DeleteSpace401Code = {
  */
 export type DeleteSpace401 = {
   code: DeleteSpace401Code;
+  message: string;
+};
+
+export type DeleteSpace403Code =
+  (typeof DeleteSpace403Code)[keyof typeof DeleteSpace403Code];
+
+export const DeleteSpace403Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type DeleteSpace403 = {
+  code: DeleteSpace403Code;
   message: string;
 };
 
@@ -12779,6 +12814,11 @@ export type deleteSpaceResponse401 = {
   status: 401;
 };
 
+export type deleteSpaceResponse403 = {
+  data: DeleteSpace403;
+  status: 403;
+};
+
 export type deleteSpaceResponse404 = {
   data: DeleteSpace404;
   status: 404;
@@ -12795,6 +12835,7 @@ export type deleteSpaceResponseSuccess = deleteSpaceResponse204 & {
 export type deleteSpaceResponseError = (
   | deleteSpaceResponse400
   | deleteSpaceResponse401
+  | deleteSpaceResponse403
   | deleteSpaceResponse404
   | deleteSpaceResponse500
 ) & {
@@ -12805,19 +12846,35 @@ export type deleteSpaceResponse =
   | deleteSpaceResponseSuccess
   | deleteSpaceResponseError;
 
-export const getDeleteSpaceUrl = (spaceId: string) => {
-  return `${process.env.WBD_API_BASE_URL ?? ""}/api/v1/spaces/${spaceId}`;
+export const getDeleteSpaceUrl = (
+  spaceId: string,
+  params?: DeleteSpaceParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `${process.env.WBD_API_BASE_URL ?? ""}/api/v1/spaces/${spaceId}?${stringifiedParams}`
+    : `${process.env.WBD_API_BASE_URL ?? ""}/api/v1/spaces/${spaceId}`;
 };
 
 /**
- * The owner deletes the space for every member. Anyone else leaves it.
+ * The owner deletes the space for every member; anyone else leaves it with `action=leave`. A mismatched `action` fails with 403, so a role change can't turn a leave into a delete.
  * @summary Delete or leave a space
  */
 export const deleteSpace = async (
   spaceId: string,
+  params?: DeleteSpaceParams,
   options?: RequestInit,
 ): Promise<deleteSpaceResponse> => {
-  const res = await fetch(getDeleteSpaceUrl(spaceId), {
+  const res = await fetch(getDeleteSpaceUrl(spaceId, params), {
     ...options,
     method: "DELETE",
   });

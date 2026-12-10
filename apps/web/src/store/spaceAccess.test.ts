@@ -15,6 +15,7 @@ import {
 import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
 import {
   installReadOnlyGuard,
+  onReadOnlyWriteBlocked,
   ReadOnlySpaceError,
   setSpaceReadOnly,
 } from "./spaceAccess";
@@ -49,9 +50,8 @@ describe("read-only space guard", () => {
     const db = new SubscribableDB(new DB(new BptreeInmemDriver()));
     await execAsync(db.loadTables([synced, derived]));
     const blocked: ReadOnlySpaceError[] = [];
-    installReadOnlyGuard(db, "space-1", [synced], (error) =>
-      blocked.push(error),
-    );
+    installReadOnlyGuard(db, "space-1", [synced]);
+    const unsubscribe = onReadOnlyWriteBlocked((error) => blocked.push(error));
 
     setSpaceReadOnly("space-1", true);
     await expect(asyncDispatch(db, add({ id: "local" }))).rejects.toThrow(
@@ -68,6 +68,7 @@ describe("read-only space guard", () => {
       derived: ["from-server"],
     });
 
+    unsubscribe();
     setSpaceReadOnly("space-1", false);
     await asyncDispatch(db, add({ id: "after-promotion" }));
     expect(

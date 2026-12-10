@@ -1,8 +1,8 @@
-import { asyncDispatch, type DB } from "@will-be-done/hyperdb";
+import { type DB } from "@will-be-done/hyperdb";
 import type { FastifyPluginAsync } from "fastify";
 import { ZodError } from "zod";
 import { SyncCommitRequestSchema } from "@will-be-done/slices/common";
-import { recordMemberProfile } from "@will-be-done/slices/space";
+import { recordMemberProfileIfChanged } from "../sharing/memberProfiles";
 import { dbConfigByType } from "../db/configs";
 import { getHyperDB } from "../db/db";
 import { authenticateRequest } from "../services/authentication";
@@ -44,8 +44,17 @@ const prepare = async (
   request: Parameters<typeof authenticateRequest>[0],
   params: DatabaseParams,
   mainDB?: DB,
-  { write = false, recordMember = false } = {},
+  {
+    write = false,
+    recordMember = false,
+  }: {
+    // Called after authentication, so a request body it reads is only
+    // validated for callers who may send one.
+    write?: boolean | (() => boolean);
+    recordMember?: boolean;
+  } = {},
 ) => {
+  const writes = () => (typeof write === "function" ? write() : write);
   if (params.dbType !== "user" && params.dbType !== "space") {
     throw new SyncInvalidRequestError("Invalid database type");
   }
@@ -56,7 +65,7 @@ const prepare = async (
     if (!guest) return null;
     if (params.dbType !== "space" || params.dbId !== guest.spaceId)
       throw new DatabaseAccessDeniedError(params.dbType);
-    if (write) throw new SpaceReadOnlyError();
+    if (writes()) throw new SpaceReadOnlyError();
     const hyper = await getHyperDB(config);
     return createServerSyncV4({
       db: hyper.db,
@@ -76,15 +85,12 @@ const prepare = async (
   const user = await authenticateRequest(request, undefined, mainDB);
   if (!user) return null;
   await ensureDatabaseAccessOrCreate(
-    { ...params, userId: user.id, write },
+    { ...params, userId: user.id, write: writes() },
     mainDB,
   );
   const hyper = await getHyperDB(config);
   if (recordMember && params.dbType === "space")
-    await asyncDispatch(
-      hyper.db,
-      recordMemberProfile({ userId: user.id, email: user.email }),
-    );
+    await recordMemberProfileIfChanged(hyper.db, user);
   return createServerSyncV4({
     db: hyper.db,
     dbConfig: config,
@@ -205,9 +211,8 @@ export const syncV4Routes: FastifyPluginAsync<{ mainDB?: DB }> = async (
     { bodyLimit: SYNC_V4_SMALL_BODY_LIMIT },
     async (request, reply) => {
       // Recheck: the member may have lost write access since staging chunks.
-      const { chunkCount } = SyncCommitRequestSchema.parse(request.body);
       const sync = await prepare(request, request.params, options.mainDB, {
-        write: chunkCount > 0,
+        write: () => SyncCommitRequestSchema.parse(request.body).chunkCount > 0,
       });
       if (!sync) return reply.code(401).send({ error: "Unauthorized" });
       return await sync.commit(request.params.uploadId, request.body);

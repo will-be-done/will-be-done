@@ -67,26 +67,30 @@ retried with the same link while nobody else can use it. A claimed invite
 whose member was removed since is void.
 
 Removing a member stops server access immediately and disconnects their
-calendars, whose events would otherwise keep mirroring into the space. Data
-already on their devices stays there; local-first sync cannot take it back.
+calendars, whose events would otherwise keep mirroring into the space.
+Demoting one to viewer disconnects them too: the server writes those events on
+the member's behalf, and a viewer can't write. Data already on their devices
+stays there; local-first sync cannot take it back.
 
 Deleting a space keeps its `dbs` row with `deletedAt` set. Without it, any
 device that still lists the space would register it again as its owner on the
 next access, because that is how spaces created offline are registered.
 
 Deleting or leaving goes through the server, which picks the operation from
-the caller's role; the client sends the action the user confirmed so a role
-change in between can't turn a leave into a delete. Offline, the space is only
+the caller's role. Callers send the action the user confirmed (v1 takes it as
+`action`, defaulting to delete), and a mismatch is refused, so a role change
+in between can't turn a leave into a delete. Offline, the space is only
 removed from the local list, as before sharing.
 
 ## Public links
 
 A manager can publish a read-only link (`space_public_links`, one row per
 space). A guest has no account: the token in the link stands in for one, for
-that space only, and only in three places: sync, the WebSocket wake-up, and
-attachment downloads ([guests.ts](../apps/api/src/sharing/guests.ts)). Every
-other route ignores it, so a token can't reach user databases, tRPC, or v1
-writes. Turning the link off deletes the row, which locks guests out at once;
+that space only, and only in sync, the WebSocket wake-up, and attachment
+downloads ([guests.ts](../apps/api/src/sharing/guests.ts)). One public tRPC
+query, `previewPublicLink`, also takes it, to name the space before opening
+it. Every other route ignores it, so a token can't reach user databases, other
+tRPC procedures, or v1 writes. Turning the link off deletes the row, which locks guests out at once;
 making a new link replaces the token. The token travels in the URL fragment,
 like invites, so it stays out of server logs.
 
@@ -95,6 +99,10 @@ which are personal to members (`guestHiddenTables`). Sync filters them out of
 the guest's download stream; a guest never uploads. The client opens a guest
 space through the same pages as members, read-only, with the link's token in
 place of the session; a member opening a link gets their own copy instead.
+A guest's local copy is a separate database (`guest-space-<id>`) with its own
+client ID. Sharing the member's would carry the guest's sync position, which
+skipped the hidden tables, into a later membership, and a removed member's
+unsynced edits into the guest's uploads.
 
 ## Creators
 

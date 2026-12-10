@@ -6,6 +6,7 @@ import {
   deleteSpace as deleteSpaceFromList,
   getSpacesByIds,
   canManage,
+  canWrite,
   putSharedSpace,
   updateSpace,
 } from "@will-be-done/slices/user";
@@ -332,6 +333,10 @@ export async function changeMemberRole(
   args: { spaceId: string; actorId: string; userId: string; role: InviteRole },
 ) {
   const role = await asyncDispatch(mainDB, updateMemberRole(args));
+  // A viewer can't write, and their calendars would keep mirroring events
+  // into the space. Setting the role again retries a failed cleanup.
+  if (!canWrite(role))
+    await removeMemberCalendars(mainDB, args.spaceId, args.userId);
   await putSpaceInList(mainDB, args.userId, args.spaceId, role);
 }
 
@@ -441,12 +446,12 @@ export async function deleteOrLeaveSpace(
     spaceId: string;
     userId: string;
     // What the user confirmed; their role may have changed since.
-    action?: "delete" | "leave";
+    action: "delete" | "leave";
   },
 ) {
   const role = await getSpaceRole(spaceId, userId, mainDB);
   const owner = role === "owner";
-  if (action && action !== (owner ? "delete" : "leave"))
+  if (action !== (owner ? "delete" : "leave"))
     throw new SharingForbiddenError(
       "Your role in this space changed. Reload and try again.",
     );

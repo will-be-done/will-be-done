@@ -35,7 +35,7 @@ export class ServerChanges extends Context.Service<
     readonly watch: (target: {
       readonly dbId: string;
       readonly dbType: "user" | "space";
-      readonly shareToken?: string;
+      readonly shareToken?: string | undefined;
     }) => Stream.Stream<ServerChangeEvent>;
   }
 >()("@will-be-done/web/ServerChanges") {}

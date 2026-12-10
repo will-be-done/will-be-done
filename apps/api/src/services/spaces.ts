@@ -104,14 +104,17 @@ export async function createUserSpace({
   return toPublicSpace(space);
 }
 
-// Owners delete the space for every member; anyone else leaves it.
+// Owners delete the space for every member; anyone else leaves it. `action`
+// is what the caller meant, refused if their role says otherwise.
 export async function deleteUserSpace({
   userId,
   spaceId,
+  action,
   mainDB,
 }: {
   userId: string;
   spaceId: string;
+  action: "delete" | "leave";
   mainDB?: DB;
 }): Promise<boolean> {
   const resolvedMainDB = mainDB ?? (await getMainHyperDB());
@@ -120,7 +123,7 @@ export async function deleteUserSpace({
     args: { id: spaceId },
   });
   if (!space) return false;
-  await deleteOrLeaveSpace(resolvedMainDB, { spaceId, userId });
+  await deleteOrLeaveSpace(resolvedMainDB, { spaceId, userId, action });
   return true;
 }
 

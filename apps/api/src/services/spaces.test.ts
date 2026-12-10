@@ -104,7 +104,12 @@ describe("space service", () => {
       }),
     );
     expect(
-      await deleteUserSpace({ userId: "user-1", spaceId: created.id, mainDB }),
+      await deleteUserSpace({
+        userId: "user-1",
+        spaceId: created.id,
+        action: "delete",
+        mainDB,
+      }),
     ).toBe(true);
     expect(
       selectSync(mainDB, {
@@ -121,7 +126,12 @@ describe("space service", () => {
       }),
     ).toMatchObject({ userId: "user-1", deletedAt: expect.any(Number) });
     expect(
-      await deleteUserSpace({ userId: "user-1", spaceId: created.id, mainDB }),
+      await deleteUserSpace({
+        userId: "user-1",
+        spaceId: created.id,
+        action: "delete",
+        mainDB,
+      }),
     ).toBe(false);
   });
 });

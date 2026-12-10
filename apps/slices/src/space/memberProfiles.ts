@@ -15,14 +15,22 @@ export const memberProfiles = selector({
   },
 });
 
+export const memberProfileById = selector({
+  name: "memberProfileById",
+  args: { userId: v.string() },
+  handler: function* ({ userId }) {
+    return yield* selectFrom(memberProfilesTable, "byId")
+      .where((q) => q.eq("id", userId))
+      .first();
+  },
+});
+
 // Unchanged rows are skipped: this runs on every sync session.
 export const recordMemberProfile = action({
   name: "recordMemberProfile",
   args: { userId: v.string(), email: v.string() },
   handler: function* ({ userId, email }) {
-    const current = yield* selectFrom(memberProfilesTable, "byId")
-      .where((q) => q.eq("id", userId))
-      .first();
+    const current = yield* memberProfileById({ userId });
     if (current?.email === email) return;
     yield* upsert(memberProfilesTable, [
       { type: memberProfileType, id: userId, email },

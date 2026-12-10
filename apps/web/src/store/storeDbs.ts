@@ -82,8 +82,8 @@ export const createStoreDbs = async (
       : "disabled";
   const traits = [
     dbIdTrait(syncConfig.dbType, syncConfig.dbId),
-    ...(syncConfig.currentUserId
-      ? [currentUserTrait(syncConfig.currentUserId)]
+    ...(syncConfig.access?.kind === "member"
+      ? [currentUserTrait(syncConfig.access.userId)]
       : []),
   ];
   if (tracer !== "disabled" && !tracesExposed) {

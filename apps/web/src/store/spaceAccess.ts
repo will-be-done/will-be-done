@@ -34,12 +34,23 @@ export function setSpaceReadOnly(spaceId: string, readOnly: boolean) {
   else readOnlySpaces.delete(spaceId);
 }
 
+const blockedListeners = new Set<(error: ReadOnlySpaceError) => void>();
+
+// Lets the UI tell the user why an edit did nothing.
+export function onReadOnlyWriteBlocked(
+  listener: (error: ReadOnlySpaceError) => void,
+) {
+  blockedListeners.add(listener);
+  return () => {
+    blockedListeners.delete(listener);
+  };
+}
+
 // Writes applied from the server or other tabs carry `skip-sync` and pass.
 export function installReadOnlyGuard(
   db: SubscribableDB,
   spaceId: string,
   syncableTables: TableDefinition[],
-  onBlocked: (error: ReadOnlySpaceError) => void = () => {},
 ) {
   const syncable = new Set(syncableTables);
   const guard = function* (
@@ -53,7 +64,7 @@ export function installReadOnlyGuard(
       !traits.some((trait) => trait.type === "skip-sync")
     ) {
       const error = new ReadOnlySpaceError();
-      onBlocked(error);
+      for (const listener of blockedListeners) listener(error);
       throw error;
     }
     yield* noop();

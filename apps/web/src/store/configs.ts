@@ -37,7 +37,7 @@ import {
   registeredUserSyncableTables,
   spacesTable,
 } from "@will-be-done/slices/user";
-import type { SyncConfig } from "./syncTypes";
+import type { SpaceAccess, SyncConfig } from "./syncTypes";
 import { requestDefaultBackgrounds } from "@/components/Background/defaultBackgrounds";
 import {
   demoGeneration,
@@ -57,7 +57,6 @@ import { Database } from "./database";
 import { scheduleMaintenance } from "./maintenance";
 import { installUndo } from "./undo";
 import { installReadOnlyGuard, isSpaceReadOnly } from "./spaceAccess";
-import { toast } from "sonner";
 import { startSearchIndexer } from "./searchIndexer";
 
 // Background upkeep is not the user's edit, so it stays out of undo history.
@@ -78,12 +77,7 @@ const installSpaceHooks = (dbId: string) =>
     const database = yield* Database;
     installProjectTaskStatsHooks(database.hyperDB);
     installSearchQueueHooks(database.hyperDB);
-    installReadOnlyGuard(
-      database.hyperDB,
-      dbId,
-      registeredSpaceSyncableTables,
-      (error) => toast.error(error.message, { id: "read-only-space" }),
-    );
+    installReadOnlyGuard(database.hyperDB, dbId, registeredSpaceSyncableTables);
     // Resident before the first write, so queueing never reads storage.
     // Folders are few, so the sidebar tree never waits on storage for them. The
     // deferred preload still reloads them with the other domain tables.
@@ -132,14 +126,11 @@ const spacePreloadedTables = [
   ...syncTransferPreloads,
 ] as const;
 
-export const spaceDBConfig = (
-  dbId: string,
-  access: { currentUserId?: string; shareToken?: string } = {},
-) => {
+export const spaceDBConfig = (dbId: string, access?: SpaceAccess) => {
   return {
     dbId,
     dbType: spaceDbType,
-    ...access,
+    ...(access ? { access } : {}),
     persistDBTables: [
       ...registeredSpaceSyncableTables,
       projectSectionTaskStatsTable,

@@ -8,9 +8,13 @@ import {
   type HlcClock,
 } from "@will-be-done/slices/common";
 
-export const getDbName = (syncConfig: Pick<SyncConfig, "dbType" | "dbId">) => {
-  return syncConfig.dbType + "-" + syncConfig.dbId;
-};
+export const getDbName = (
+  syncConfig: Pick<SyncConfig, "dbType" | "dbId" | "access">,
+) =>
+  (syncConfig.access?.kind === "guest" ? "guest-" : "") +
+  syncConfig.dbType +
+  "-" +
+  syncConfig.dbId;
 
 const writerInstanceId = nanoid(8);
 

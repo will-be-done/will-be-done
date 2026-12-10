@@ -201,7 +201,7 @@ export const makeAttachmentTransfers = ({
 }: {
   dbName: string;
   spaceId: string;
-  shareToken?: string;
+  shareToken?: string | undefined;
   syncEnabled: boolean;
   syncStatus: State<SyncStatus>;
   store: AttachmentBlobStore;

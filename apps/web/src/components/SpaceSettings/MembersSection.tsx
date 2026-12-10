@@ -1,13 +1,20 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Check, Copy, LoaderCircle } from "lucide-react";
+import { Check, ChevronDown, Copy, LoaderCircle } from "lucide-react";
 import { canManage, type SpaceRole } from "@will-be-done/slices/user";
 import { authUtils } from "@/lib/auth";
 import { hideSpace, roleDescriptions, roleLabels } from "@/lib/spaceSharing";
 import { useTRPC } from "@/lib/trpc";
 import { Route } from "@/routes/spaces.$spaceId";
 import { publicLinkUrl } from "@/lib/guestAccess";
+import { cn } from "@/lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   SettingsGroup,
   SettingsRow,
@@ -19,7 +26,7 @@ type InviteRole = Exclude<SpaceRole, "owner">;
 const inviteRoles: InviteRole[] = ["admin", "editor", "viewer"];
 
 const selectClass =
-  "cursor-pointer rounded-lg bg-white/[0.06] px-2.5 py-2 text-[13px] text-content ring-1 ring-white/10 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-50";
+  "flex cursor-pointer items-center gap-2 rounded-lg bg-white/[0.06] py-2 pl-2.5 pr-2 text-[13px] text-content ring-1 ring-white/10 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-not-allowed disabled:opacity-50 data-[state=open]:bg-white/10";
 
 function RoleSelect({
   value,
@@ -33,19 +40,40 @@ function RoleSelect({
   label: string;
 }) {
   return (
-    <select
-      aria-label={label}
-      className={selectClass}
-      value={value}
-      disabled={disabled}
-      onChange={(e) => onChange(e.target.value as InviteRole)}
-    >
-      {inviteRoles.map((role) => (
-        <option key={role} value={role} title={roleDescriptions[role]}>
-          {roleLabels[role]}
-        </option>
-      ))}
-    </select>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild disabled={disabled}>
+        <button type="button" aria-label={label} className={selectClass}>
+          {roleLabels[value]}
+          <ChevronDown
+            aria-hidden
+            className="h-3.5 w-3.5 text-content-tinted/60"
+          />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        sideOffset={4}
+        className="min-w-56 bg-task-dropdown shadow-2xl ring-0 backdrop-blur-none"
+      >
+        {inviteRoles.map((role) => (
+          <DropdownMenuItem
+            key={role}
+            onSelect={() => onChange(role)}
+            className="items-start"
+          >
+            <Check
+              className={cn("mt-0.5", role === value ? undefined : "invisible")}
+            />
+            <span className="flex flex-col">
+              {roleLabels[role]}
+              <span className="text-[12px] text-content-tinted/60">
+                {roleDescriptions[role]}
+              </span>
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

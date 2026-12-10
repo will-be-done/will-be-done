@@ -232,16 +232,17 @@ export function EditableDescription({
 
 // ─── CreatedDetailRows ────────────────────────────────────────────────────────
 
-// Shown only when someone else could have created the item. Profiles sync
-// with the space, so this works offline.
+// Profiles sync with the space, so this works offline. Guests never receive
+// them, so an empty list hides other members from a public link.
 function useCreatorLabel(createdBy: string | undefined) {
   const { data: profiles } = useAsyncSelector({
     selector: memberProfiles,
     args: {},
     defaultValue: [],
   });
-  if (!createdBy || profiles.length < 2) return null;
+  if (!createdBy) return null;
   if (createdBy === authUtils.getUserId()) return "You";
+  if (profiles.length === 0) return null;
   return (
     profiles.find((profile) => profile.id === createdBy)?.email ??
     "Unknown member"
