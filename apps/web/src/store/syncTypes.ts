@@ -1,6 +1,6 @@
 import type { Effect, Scope } from "effect";
 import type { Database, DatabaseError } from "./database";
-import { TableDefinition } from "@will-be-done/hyperdb";
+import type { SubscribableDB, TableDefinition } from "@will-be-done/hyperdb";
 import type { ChangesetArrayType } from "@will-be-done/slices/common";
 
 export interface SyncConfig {
@@ -16,6 +16,11 @@ export interface SyncConfig {
   // Run in the store's scope: work forked there stops with the store.
   beforeInit?: Effect.Effect<void, DatabaseError, Database | Scope.Scope>;
   afterInit: Effect.Effect<void, DatabaseError, Database | Scope.Scope>;
+  // Loaded into memory after the first page has read what it shows. Cross-tab
+  // merges and the sync loop start only once it has finished.
+  deferredPreload?: Parameters<SubscribableDB["preloadTables"]>[0];
+  // Keeps `changes` in storage; a record loads together with its row.
+  changesInStorage?: boolean;
   disableSync?: boolean;
 }
 

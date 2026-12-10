@@ -15,13 +15,43 @@ the rules that keep the two halves consistent.
   its sweep mark (see below).
 - **`item_attachments`** lists a file under an item. One file can be listed by
   several items: copies, the tasks a template generates, or a reference pasted
-  into another description. Settings' "used in" reads these links. The
-  `background` owner type is reserved for files shown behind a surface, named
-  by `parentId` (`project:<id>`, `mindmap:<id>`, or a view such as
-  `timeline`), so backgrounds can ship without a sync version bump. Clients
-  that show no backgrounds list such a file as a background, never touch its
-  owner, and drop the link from backups they load; the server's cleanup counts
-  it like any other link.
+  into another description. Settings' "used in" reads these links.
+- **Backgrounds** are links with the `background` owner type, named by
+  `parentId`: `project:<id>`, `mindmap:<id>`, or `timeline`. The link is the
+  only reference, so no row stores the file ID and deleting the file removes
+  the background. A surface shows its last link by order: replicas that set
+  one concurrently each keep theirs and agree on the winner, and the next
+  change replaces both. Deleting a project or mindmap deletes its links in the
+  same undo step; one set meanwhile on another device is removed by the server
+  sweep, as for topics. Backups keep these backgrounds and drop links to
+  surfaces they do not know. The link also holds the surface's panel opacity,
+  so replacing the image carries it over to the new link.
+  The timeline link may name `attachmentId: "unsplash:daily"` instead of a file: the
+  server's Unsplash photo of the day, which each device keeps its last copy of
+  in its own IndexedDB. It needs no file row, so backups keep it as is, and
+  other surfaces refuse it.
+  Any background link may also name a built-in photo as `preset:<id>`
+  ([`presetBackgrounds.ts`](../apps/slices/src/space/presetBackgrounds.ts));
+  the web app ships the images. Picking one stores the ID, so nothing uploads.
+  Presets used to be uploaded; `migratePresetBackgroundFiles` rewrites each
+  link to such a file (matched by the name the picker gave it) to its ID once
+  per replica. It rewrites the row in place: a new link ID would survive a
+  removal synced from a device that has not migrated. The sweep later deletes
+  the unlisted file. A preset an older client uploads after that stays a
+  file. Unknown preset IDs are refused on write and dropped from backups. A client from before presets
+  shows no background for one, as with `unsplash:daily`, so this needed no
+  sync version bump.
+  A new space starts with `setDefaultBackgrounds`: the photo of the day (or a
+  preset when the server has none) on the timeline.
+  The v1 API calls it on `createSpace`. The web calls it only on the device
+  that created the space, from a localStorage marker cleared once the
+  defaults persist, because a space that merely looks empty may not have
+  synced yet
+  ([`defaultBackgrounds.ts`](../apps/web/src/components/Background/defaultBackgrounds.ts)).
+  The demo sets the same marker whenever it regenerates, and its backup gives
+  each project but the inbox, and each mindmap, a random preset.
+  The service worker caches preset images only once requested, so the space
+  page requests the presets its surfaces show to keep them offline.
 - **Inline references** are `![name](wbd-attachment:<id>)` in a title or
   description (see [rich-text.md](rich-text.md)). An inline reference always
   has a link: item writes call `ensureInlineAttachmentLinks`, so "used in"
@@ -85,9 +115,9 @@ and a device with a wrong clock must not shorten the wait.
   every replica. Relisting the file in the meantime restarts the wait, even
   when no sweep saw it listed: a hook clears the mark whenever the file or a
   link to it is written.
-- Links to deleted topics are deleted first, so their files count as unlisted.
-  Only a tombstoned topic counts: one that has not arrived yet keeps its
-  links.
+- Links to deleted topics and backgrounds of deleted projects and mindmaps
+  are deleted first, so their files count as unlisted. Only a tombstoned
+  owner counts: one that has not arrived yet keeps its links.
 - Bytes whose row has been tombstoned for 7 days are deleted, so offline
   replicas that still hold the row can settle.
 - Bytes whose row never arrived are deleted after 30 days. A server

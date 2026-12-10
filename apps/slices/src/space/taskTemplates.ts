@@ -235,6 +235,19 @@ function buildRecurrencePolicy(template: TaskTemplate): RecurrencePolicy {
   };
 }
 
+function occurrenceEpochs(
+  rule: RRule,
+  range: RecurrenceRange,
+  policy: RecurrencePolicy,
+) {
+  // A timezone offset change can map two floating occurrences to one task ID.
+  return new Set(
+    rule
+      .between(range.from, range.to, policy.inclusiveBetween)
+      .map(policy.occurrenceEpoch),
+  );
+}
+
 // Selectors
 export const taskTemplateAllIds = selector({
   name: "taskTemplateAllIds",
@@ -324,9 +337,7 @@ export const taskTemplateNewTasksInRange = selector({
       const policy = buildRecurrencePolicy(template);
       const r = createRuleWithDtstart(template.repeatRule, policy.dtstart);
       const range = policy.canonicalizeRange(from, to);
-      const dates = r.between(range.from, range.to, policy.inclusiveBetween);
-      for (const date of dates) {
-        const epoch = policy.occurrenceEpoch(date);
+      for (const epoch of occurrenceEpochs(r, range, policy)) {
         const taskId = yield* genTaskId({
           taskTemplateId: template.id,
           epoch,
@@ -383,8 +394,7 @@ export const taskTemplateUpcomingOccurrences = selector({
       if (from > range.to) continue;
 
       const time = isDailyOrCoarser(template.repeatRule) ? template.time : null;
-      for (const date of r.between(from, range.to, policy.inclusiveBetween)) {
-        const epoch = policy.occurrenceEpoch(date);
+      for (const epoch of occurrenceEpochs(r, { from, to: range.to }, policy)) {
         candidates.push({
           id: yield* genTaskId({ taskTemplateId: template.id, epoch }),
           template,
@@ -428,10 +438,7 @@ export const newTasksToGenForTaskTemplate = selector({
       new Date(earliestFrom),
       to,
     );
-    const dates = r.between(range.from, range.to, policy.inclusiveBetween);
-
-    for (const date of dates) {
-      const epoch = policy.occurrenceEpoch(date);
+    for (const epoch of occurrenceEpochs(r, range, policy)) {
       const taskId = yield* genTaskId({
         taskTemplateId: template.id,
         epoch,

@@ -1,15 +1,18 @@
 import { changesTable, syncStateTable } from "@will-be-done/slices/common";
 import {
-  allTasks,
+  attachmentsTable,
   checklistItemsTable,
+  itemAttachmentsTable,
   createInboxIfNotExists,
   dailyListsTable,
   generateTasksFromTemplates,
   installProjectTaskStatsHooks,
-  installSearchIndexHooks,
+  installSearchQueueHooks,
   loadSpaceBackup,
   migrateProjectSectionTaskStats,
   migrateScheduledTodoTasks,
+  migrateDailyTaskCounts,
+  migratePresetBackgroundFiles,
   projectSectionsTable,
   projectSectionTaskStatsTable,
   projectsTable,
@@ -18,13 +21,14 @@ import {
   registeredSpaceSyncableTableNameMap,
   registeredSpaceSyncableTables,
   scheduledTodoTasksTable,
+  dailyTaskCountsTable,
   searchIndexTables,
+  searchQueueTable,
   spaceMigrationsTable,
   stashEntriesTable,
   dailyEntriesTable,
   taskTemplatesTable,
   tasksTable,
-  trashedTasks,
   trashedTasksTable,
 } from "@will-be-done/slices/space";
 import {
@@ -33,14 +37,27 @@ import {
   spacesTable,
 } from "@will-be-done/slices/user";
 import type { SyncConfig } from "./syncTypes";
-import { generateDemoBackup } from "@/lib/demoData";
+import { requestDefaultBackgrounds } from "@/components/Background/defaultBackgrounds";
+import {
+  demoGeneration,
+  generateDemoBackup,
+  isDemoStale,
+  markDemoGenerated,
+} from "@/lib/demoData";
 import { Clock, Effect } from "effect";
-import { clientSyncV4Tables } from "./syncV4Tables";
+import {
+  clientSyncDownloadChunksTable,
+  clientSyncDownloadSessionsTable,
+  clientSyncUploadChunksTable,
+  clientSyncUploadSessionsTable,
+  clientSyncV4Tables,
+} from "./syncV4Tables";
 import { Database } from "./database";
 import { scheduleMaintenance } from "./maintenance";
 import { installUndo } from "./undo";
 import { installReadOnlyGuard, isSpaceReadOnly } from "./spaceAccess";
 import { toast } from "sonner";
+import { startSearchIndexer } from "./searchIndexer";
 
 // Background upkeep is not the user's edit, so it stays out of undo history.
 // A viewer's copy is kept up to date by the members who can edit it.
@@ -57,35 +74,55 @@ const runSpaceMaintenance = (dbId: string) =>
 
 const installSpaceHooks = (dbId: string) =>
   Effect.gen(function* () {
-    const { hyperDB } = yield* Database;
-    installProjectTaskStatsHooks(hyperDB);
-    installSearchIndexHooks(hyperDB);
+    const database = yield* Database;
+    installProjectTaskStatsHooks(database.hyperDB);
+    installSearchQueueHooks(database.hyperDB);
     installReadOnlyGuard(
-      hyperDB,
+      database.hyperDB,
       dbId,
       registeredSpaceSyncableTables,
       (error) => toast.error(error.message, { id: "read-only-space" }),
     );
+    // Resident before the first write, so queueing never reads storage.
+    yield* database.preload([{ table: searchQueueTable, scanIndex: "byIds" }]);
+    yield* startSearchIndexer;
   });
 
-const demoDbId = "e89b6c8f-1d6c-4bf4-9d27-478339773fc9";
+export const demoDbId = "e89b6c8f-1d6c-4bf4-9d27-478339773fc9";
 export const spaceDbType = "space";
+
+// Rows read per lock hold while the preload runs behind the first page.
+const pageSize = 500;
+
+// Sync reads its transfer tables inside transactions, and a storage read there
+// holds the write lock that user actions wait on. Preloaded, the chunks a
+// session stages are read back from memory. They are deleted once applied or
+// sent, so only an interrupted transfer's chunks load at startup.
+const syncTransferPreloads = [
+  { table: clientSyncUploadSessionsTable, scanIndex: "byCreatedAtId" },
+  { table: clientSyncUploadChunksTable, scanIndex: "byUploadSequence" },
+  { table: clientSyncDownloadSessionsTable, scanIndex: "byCreatedAtId" },
+  { table: clientSyncDownloadChunksTable, scanIndex: "byDownloadSequence" },
+] as const;
 
 // Mindmap tables stay out so they load on demand when a mindmap is opened.
 const spacePreloadedTables = [
-  { table: changesTable, scanIndex: "byUpdatedAtId" },
-  { table: tasksTable, scanIndex: "byIds" },
-  { table: taskTemplatesTable, scanIndex: "byIds" },
-  { table: notesTable, scanIndex: "byIds" },
-  { table: trashedTasksTable, scanIndex: "byIds" },
-  { table: dailyListsTable, scanIndex: "byIds" },
-  { table: dailyEntriesTable, scanIndex: "byIds" },
-  { table: projectsTable, scanIndex: "byIds" },
-  { table: projectSectionsTable, scanIndex: "byIds" },
-  { table: stashEntriesTable, scanIndex: "byIds" },
-  { table: projectSectionTaskStatsTable, scanIndex: "byIds" },
-  { table: scheduledTodoTasksTable, scanIndex: "byIds" },
-  { table: checklistItemsTable, scanIndex: "byIds" },
+  { table: tasksTable, scanIndex: "byIds", pageSize },
+  { table: taskTemplatesTable, scanIndex: "byIds", pageSize },
+  { table: notesTable, scanIndex: "byIds", pageSize },
+  { table: trashedTasksTable, scanIndex: "byIds", pageSize },
+  { table: dailyListsTable, scanIndex: "byIds", pageSize },
+  { table: dailyEntriesTable, scanIndex: "byIds", pageSize },
+  { table: projectsTable, scanIndex: "byIds", pageSize },
+  { table: projectSectionsTable, scanIndex: "byIds", pageSize },
+  { table: stashEntriesTable, scanIndex: "byIds", pageSize },
+  { table: projectSectionTaskStatsTable, scanIndex: "byIds", pageSize },
+  { table: scheduledTodoTasksTable, scanIndex: "byIds", pageSize },
+  { table: dailyTaskCountsTable, scanIndex: "byIds", pageSize },
+  { table: checklistItemsTable, scanIndex: "byIds", pageSize },
+  { table: itemAttachmentsTable, scanIndex: "byIds", pageSize },
+  { table: attachmentsTable, scanIndex: "byIds", pageSize },
+  ...syncTransferPreloads,
 ] as const;
 
 export const spaceDBConfig = (dbId: string, currentUserId?: string) => {
@@ -97,7 +134,9 @@ export const spaceDBConfig = (dbId: string, currentUserId?: string) => {
       ...registeredSpaceSyncableTables,
       projectSectionTaskStatsTable,
       scheduledTodoTasksTable,
+      dailyTaskCountsTable,
       ...searchIndexTables,
+      searchQueueTable,
       spaceMigrationsTable,
       changesTable,
       syncStateTable,
@@ -107,14 +146,19 @@ export const spaceDBConfig = (dbId: string, currentUserId?: string) => {
     syncableDBTables: registeredSpaceSyncableTables,
     tableNameMap: registeredSpaceSyncableTableNameMap,
     beforeInit: installSpaceHooks(dbId),
+    deferredPreload: spacePreloadedTables,
+    changesInStorage: true,
     afterInit: Effect.gen(function* () {
       const database = yield* Database;
       // A viewer receives the inbox its owner created.
       if (!isSpaceReadOnly(dbId))
         yield* database.dispatch(createInboxIfNotExists({}));
-      yield* database.preload(spacePreloadedTables);
       yield* database.dispatch(migrateProjectSectionTaskStats({}));
       yield* database.dispatch(migrateScheduledTodoTasks({}));
+      yield* database.dispatch(migrateDailyTaskCounts({}));
+      // The server migrates a viewer's copy.
+      if (!isSpaceReadOnly(dbId))
+        yield* database.dispatch(migratePresetBackgroundFiles({}));
       installUndo(database.hyperDB);
       // Delayed so the first maintenance run does not slow down loading.
       yield* scheduleMaintenance(runSpaceMaintenance(dbId), "2 seconds");
@@ -130,19 +174,22 @@ export const demoSpaceDBConfig = () => {
     afterInit: Effect.gen(function* () {
       const database = yield* Database;
       yield* database.dispatch(createInboxIfNotExists({}));
-      const tasks = yield* database.select({ selector: allTasks, args: {} });
-      const trash = yield* database.select({
-        selector: trashedTasks,
+      const generation = yield* database.select({
+        selector: demoGeneration,
         args: {},
       });
-      if (tasks.length === 0 && trash.length === 0) {
+      const now = yield* Clock.currentTimeMillis;
+      if (isDemoStale(generation?.appliedAt, now)) {
         yield* database.dispatch(
           loadSpaceBackup({ backup: generateDemoBackup() }),
         );
+        yield* database.dispatch(markDemoGenerated({ at: now }));
+        requestDefaultBackgrounds(demoDbId);
       }
-      yield* database.preload(spacePreloadedTables);
       yield* database.dispatch(migrateProjectSectionTaskStats({}));
       yield* database.dispatch(migrateScheduledTodoTasks({}));
+      yield* database.dispatch(migrateDailyTaskCounts({}));
+      yield* database.dispatch(migratePresetBackgroundFiles({}));
       installUndo(database.hyperDB);
       yield* scheduleMaintenance(runSpaceMaintenance(demoDbId), 0);
     }),
@@ -165,6 +212,7 @@ export const userDBConfig = (dbId: string) => {
       yield* (yield* Database).preload([
         { table: changesTable, scanIndex: "byUpdatedAtId" },
         { table: spacesTable, scanIndex: "byIds" },
+        ...syncTransferPreloads,
       ]);
     }),
   } satisfies SyncConfig;

@@ -13,12 +13,12 @@ import {
   inboxProjectId,
   parseDMY,
   type TaskTemplateOccurrence,
+  timelineBackgroundParentId,
 } from "@will-be-done/slices/space";
 
 import { cn } from "@/lib/utils.ts";
 import {
   buildFocusKey,
-  focusTaskTitleTextareaByKey,
   prepareTextInputFocus,
   useFocusStore,
 } from "@/store/focusSlice.ts";
@@ -52,6 +52,15 @@ import { captureWebAnalytics } from "@/lib/analytics";
 import { DayEventsStrip } from "@/components/ExternalEvents/ExternalEventChip.tsx";
 import { useDayExternalEvents } from "@/components/ExternalEvents/useExternalEvents.ts";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  BackgroundButton,
+  pillClass,
+  SurfaceBackground,
+} from "@/components/Background/Background.tsx";
+import {
+  backdropProps,
+  useBackground,
+} from "@/components/Background/useBackground.ts";
 
 const ChevronLeft = () => (
   <svg
@@ -156,15 +165,13 @@ const SingleDayColumn = ({
       data-drop-active={isOver || undefined}
       data-column-model-id={dailyList.id}
       data-column-model-type={dailyList.type}
-      className="flex flex-col w-full mt-6"
+      className={cn(
+        "mt-6 flex w-full flex-col rounded-xl bg-column-panel p-3 shadow-lg sm:mt-[calc(1.5rem+var(--tabs-inset,0px))]",
+        isOver && "ring-2 ring-inset ring-accent",
+      )}
     >
       {/* Date header with navigation arrows */}
-      <div
-        className={cn(
-          "flex items-center justify-between mb-5 rounded-md",
-          isOver && "ring-2 ring-accent",
-        )}
-      >
+      <div className="flex items-center justify-between mb-5">
         <Link
           to="/spaces/$spaceId/dates/$date"
           params={{
@@ -320,11 +327,9 @@ export const DateView = ({ selectedDate }: { selectedDate: Date }) => {
   const occurrencesOf = useUpcomingOccurrences(days);
   const dispatch = useAsyncDispatch();
   const select = useSelectAsync();
-  const { data: inboxId = "" } = useAsyncSelector({
-    selector: inboxProjectId,
-    args: {},
-  });
   const stashOffset = useStashDesktopOffset();
+  // The day shares the timeline's background.
+  const background = useBackground(timelineBackgroundParentId);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -340,6 +345,7 @@ export const DateView = ({ selectedDate }: { selectedDate: Date }) => {
       prepareTextInputFocus();
 
       void (async () => {
+        const inboxId = await select({ selector: inboxProjectId, args: {} });
         const task = await dispatch(
           createTaskInList({
             dailyListId: dailyList.id,
@@ -364,26 +370,36 @@ export const DateView = ({ selectedDate }: { selectedDate: Date }) => {
 
         const focusKey = buildFocusKey(entry.id, dailyEntryType);
         useFocusStore.getState().editByKey(focusKey);
-
-        if (focusTaskTitleTextareaByKey(focusKey)) return;
-
-        window.requestAnimationFrame(() => {
-          focusTaskTitleTextareaByKey(focusKey);
-        });
       })();
     },
-    [dispatch, inboxId, select],
+    [dispatch, select],
   );
 
   return (
-    <div className="relative h-full min-w-0 overflow-hidden">
-      <Stash />
+    <div
+      {...backdropProps(background)}
+      className="relative isolate h-full min-w-0 overflow-hidden"
+    >
+      <SurfaceBackground current={background} coverWindow />
+      <Stash belowViewTabs />
+      <div
+        className={cn(
+          "absolute right-[calc(0.5rem+var(--details-inset,0px))] top-2 z-10 flex items-center [app-region:no-drag]",
+          pillClass,
+        )}
+      >
+        <BackgroundButton
+          parentId={timelineBackgroundParentId}
+          current={background}
+        />
+      </div>
       <ScrollArea
         ref={scrollRef}
         data-scroll-restoration-id={scrollRestorationId}
         rootClassName="h-full min-w-0"
         style={{
           paddingLeft: stashOffset ? `${stashOffset}px` : undefined,
+          paddingRight: "var(--details-inset, 0px)",
           transition: "padding-left 200ms ease-out",
         }}
       >

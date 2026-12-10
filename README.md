@@ -10,7 +10,7 @@ Under the hood, Will Be Done runs on [HyperDB](https://github.com/will-be-done/h
 
 [Try the live demo](https://demo.will-be-done.app) | [Use the cloud app](https://app.will-be-done.app/signup) | [Download desktop app](https://github.com/will-be-done/will-be-done/releases)
 
-<img width="3002" height="1908" alt="Will Be Done weekly planning view" src="https://github.com/user-attachments/assets/b36b1797-83f5-4eca-92c3-75dd7b42a2ac" />
+<img width="2904" height="1992" alt="Will Be Done weekly planning view" src="apps/landing/src/assets/timeline.png" />
 
 <img width="2000" height="1433" alt="Will Be Done weekly calendar view" src="apps/landing/src/assets/calendar-week.png" />
 
@@ -98,14 +98,14 @@ The Docker server hosts the web app, stores server-side data under `/var/lib/wil
   <tr>
     <td width="50%">
       <img
-        src="https://github.com/user-attachments/assets/4f9f5973-e1ba-4d03-af28-5f04f5891ed8"
+        src="apps/landing/public/project.png"
         alt="Project board"
         width="100%"
       />
     </td>
     <td width="50%">
       <img
-        src="https://github.com/user-attachments/assets/7d9f606e-1203-4dce-a82b-9b39ce631a99"
+        src="apps/landing/src/assets/timeline.png"
         alt="Weekly timeline"
         width="100%"
       />
@@ -118,14 +118,14 @@ The Docker server hosts the web app, stores server-side data under `/var/lib/wil
   <tr>
     <td width="50%">
       <img
-        src="https://github.com/user-attachments/assets/effaffd0-4d59-4631-a785-af0b459030c5"
+        src="apps/landing/public/today.png"
         alt="Today view"
         width="100%"
       />
     </td>
     <td width="50%">
       <img
-        src="https://github.com/user-attachments/assets/36d60659-8725-49cc-807b-79cfa21b88ce"
+        src="apps/landing/src/assets/mobile.png"
         alt="Mobile view"
         width="100%"
       />
@@ -301,8 +301,8 @@ Planned for v1.0:
 - [x] Undo / redo
 - [x] readonly CalDAV integration
 - [x] Multi-select tasks
-- [ ] Global search
-- [ ] Project colors, backgrounds and task colors
+- [x] Global search
+- [x] Project colors, backgrounds and task colors
 - [ ] Global themes
 - [ ] Task comments
 - [ ] Global command palette

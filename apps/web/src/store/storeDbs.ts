@@ -7,6 +7,7 @@ import {
   SubscribableDB,
 } from "@will-be-done/hyperdb";
 import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
+import { exposeHyperDBTraces } from "@will-be-done/hyperdb/tracing";
 import { hyperDBStrictOptions } from "@will-be-done/slices";
 import { currentUserTrait, dbIdTrait } from "@will-be-done/slices/traits";
 import { getDevtoolsEnabled } from "@/lib/devtools";
@@ -21,6 +22,28 @@ import {
 } from "@will-be-done/slices/space";
 
 const startupQueues = new Map<string, Promise<void>>();
+
+let tracesExposed = false;
+
+const READS_QUIET_MS = 50;
+const READS_SETTLE_MAX_MS = 3000;
+
+// Hidden tabs pause animation frames; the timer keeps this from waiting until
+// the tab is shown.
+const nextFrame = () =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, 100);
+    if (typeof requestAnimationFrame !== "undefined") {
+      requestAnimationFrame(() => resolve());
+    }
+  });
+
+const readsSettledByDB = new WeakMap<SubscribableDB, () => Promise<void>>();
+
+// Resolves once a frame has painted and no read has fallen through to storage
+// for a short while: the page's first queries are done.
+export const readsSettled = (db: SubscribableDB): Promise<void> =>
+  readsSettledByDB.get(db)?.() ?? Promise.resolve();
 
 export async function withStoreStartupLock<T>(
   dbName: string,
@@ -63,6 +86,11 @@ export const createStoreDbs = async (
       ? [currentUserTrait(syncConfig.currentUserId)]
       : []),
   ];
+  if (tracer !== "disabled" && !tracesExposed) {
+    // Agents and e2e tests read traces from globalThis.__hyperdbTraces.
+    exposeHyperDBTraces({ record: true, maxTraces: 10_000 });
+    tracesExposed = true;
+  }
 
   const persistentDB = await withStoreStartupLock(dbName, async () => {
     const persistentDriver = await openPersistentDriver(dbName);
@@ -75,7 +103,7 @@ export const createStoreDbs = async (
       });
 
     if (syncConfig.dbType === "space") {
-      const migrationDB = createPersistentDB("migration");
+      const migrationDB = createPersistentDB(`${syncConfig.dbType}-migration`);
       await execAsync(migrationDB.loadTables([spaceMigrationsTable]));
       const migrationApplied = await selectAsync(migrationDB, {
         selector: areSpaceStorageMigrationsApplied,
@@ -88,7 +116,7 @@ export const createStoreDbs = async (
       }
     }
 
-    const db = createPersistentDB("persistent");
+    const db = createPersistentDB(syncConfig.dbType);
     await execAsync(db.loadTables(syncConfig.persistDBTables));
     await preparePersistentDB?.(db);
     if (syncConfig.dbType === "space") await migrateSearchIndex(db);
@@ -99,13 +127,34 @@ export const createStoreDbs = async (
     traits,
     tracer,
     ...hyperDBStrictOptions,
-    dbName: "hybrid-cache",
+    dbName: `${syncConfig.dbType}-cache`,
   });
+  let lastStorageReadAt = 0;
   const syncSubDb = new SubscribableDB(
     new HybridDB(persistentDB, cacheDB, {
       uncachedTables: syncConfig.uncachedTables,
+      debug: (event) => {
+        if (event.type === "persistent-scan") {
+          lastStorageReadAt = performance.now();
+        }
+      },
     }),
   );
+  readsSettledByDB.set(syncSubDb, async () => {
+    const start = performance.now();
+    await nextFrame();
+    await nextFrame();
+    for (;;) {
+      const now = performance.now();
+      const quietFor = now - lastStorageReadAt;
+      if (quietFor >= READS_QUIET_MS || now - start >= READS_SETTLE_MAX_MS) {
+        return;
+      }
+      await new Promise((resolve) =>
+        setTimeout(resolve, READS_QUIET_MS - quietFor),
+      );
+    }
+  });
   await execAsync(syncSubDb.loadTables(syncConfig.persistDBTables));
 
   // const canPreloadChanges = syncConfig.persistDBTables.includes(changesTable);

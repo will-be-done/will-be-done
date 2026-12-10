@@ -66,7 +66,7 @@ export function PromptDialogHost() {
     >
       <DialogContent
         // Above every panel, popup, and modal that can ask for it.
-        className="z-[10002] bg-popover backdrop-blur-xl ring-1 ring-ring border-none sm:max-w-sm gap-5 [&>button]:text-content-tinted"
+        className="z-[10002] bg-popover rounded-xl ring-1 ring-dialog-border border-none sm:max-w-sm gap-5 [&>button]:text-content-tinted"
         overlayClassName="z-[10002]"
         onOpenAutoFocus={(e) => {
           e.preventDefault();

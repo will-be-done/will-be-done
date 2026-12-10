@@ -169,6 +169,16 @@ function isPlaceholderAlt(alt: string): boolean {
   return /^(image|screenshot|img|picture)\b/i.test(trimmed);
 }
 
+function sniffExtension(bytes: Buffer): string | undefined {
+  const ascii = (start: number, end: number) =>
+    bytes.subarray(start, end).toString("latin1");
+  if (ascii(1, 4) === "PNG") return "png";
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpg";
+  if (ascii(0, 4) === "GIF8") return "gif";
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "webp";
+  return undefined;
+}
+
 /** Enough pixels for the 768px release column on a 2x display. */
 const MAX_IMAGE_WIDTH = 1600;
 
@@ -184,12 +194,14 @@ async function downloadImage(url: string, targetBase: string): Promise<string> {
     .split(";")[0]
     .trim()
     .toLowerCase();
-  const extension = EXTENSION_BY_MIME[mime];
+  const source = Buffer.from(await response.arrayBuffer());
+  // Release assets download as application/octet-stream whatever type they were uploaded with.
+  const extension =
+    EXTENSION_BY_MIME[mime] ??
+    (mime === "application/octet-stream" ? sniffExtension(source) : undefined);
   if (!extension) {
     throw new Error(`Unsupported image type "${mime}" for ${url}`);
   }
-
-  const source = Buffer.from(await response.arrayBuffer());
 
   // GitHub serves retina-sized PNG screenshots, which are megabytes each. Store
   // webp instead so the repo stays small; Astro still derives its own sizes from

@@ -35,6 +35,8 @@ export type CalendarEvent = {
   date: string;
   title: string;
   nature: TaskNature;
+  // Projected events stay untinted, like their dashed preview.
+  projectColor: string | null;
   time: string | null;
   durationMinutes: number | null;
   isDone: boolean;

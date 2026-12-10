@@ -37,10 +37,9 @@ export const useCurrentDate = () => {
   return date;
 };
 
+// Per-day override of the default: empty days other than today are hidden.
 export type HiddenDays = {
   hiddenDays: Record<string, boolean>;
-  setHiddenDays: (value: Record<string, boolean>) => void;
-  toggleIsHidden: (dailyListId: string) => void;
   setIsHidden: (dailyListId: string, value: boolean) => void;
 };
 
@@ -48,26 +47,14 @@ export const useHiddenDays = create<HiddenDays>()(
   persist(
     (set) => ({
       hiddenDays: {},
-      setHiddenDays: (value: Record<string, boolean>) => {
-        set({ hiddenDays: value });
-      },
       setIsHidden: (dailyListId: string, value: boolean) => {
-        set((state) => {
-          const newHiddenDays = { ...state.hiddenDays };
-          newHiddenDays[dailyListId] = value;
-          return { hiddenDays: newHiddenDays };
-        });
-      },
-      toggleIsHidden: (dailyListId: string) => {
-        set((state) => {
-          const newHiddenDays = { ...state.hiddenDays };
-          newHiddenDays[dailyListId] = !state.hiddenDays[dailyListId];
-          return { hiddenDays: newHiddenDays };
-        });
+        set((state) => ({
+          hiddenDays: { ...state.hiddenDays, [dailyListId]: value },
+        }));
       },
     }),
     {
-      name: "hidden-days",
+      name: "day-visibility",
       storage: createJSONStorage(() => localStorage),
     },
   ),

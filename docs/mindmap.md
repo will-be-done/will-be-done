@@ -163,9 +163,9 @@ toast instead.
 Items created from a map go to the `projectSectionId` argument while that
 section exists; otherwise to the **first** section of the project shown in
 the page's bottom panel (the `projectId` argument), or of the inbox when none
-is given or the project is gone (`sectionForNewItem`). It is the first section
-rather than a fixed one because sections, including the inbox's original one,
-can be deleted:
+is given or the project has no sections. If the inbox is empty, the operation
+creates a fresh section so it can add the item without restoring a deleted
+section (`sectionForNewItem`).
 
 - `createMindmapTask` / `createMindmapNote` create an empty item and place it;
 - `convertMindmapNodeToTask` / `convertMindmapNodeToNote` turn a topic into an
@@ -244,6 +244,9 @@ lifts its children and restoring brings it back`.
   parent to create or float a topic there; floating a task or note is a 409.
 - A mindmap's `title` is its plain-text name; the central topic's text is the
   root node's `title`.
+- A mindmap's `backgroundAttachmentId` is the image the apps show behind it,
+  a built-in photo as `preset:<id>`, or `null` when its file is gone or not
+  an image.
 - Moving or deleting the central topic is a 409.
 - A node reports `kind` (`topic`, `task`, `note`), `taskId`, `noteId` (`null`
   when absent), and `title`, `content`, and `coverAttachmentId`, which are the

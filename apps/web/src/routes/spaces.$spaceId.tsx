@@ -15,10 +15,13 @@ import { listedSpaceRole, setSpaceReadOnly } from "@/store/spaceAccess";
 import { SpaceRoleProvider } from "@/components/SpaceRole";
 import { DBProvider } from "@will-be-done/hyperdb/react";
 import { initDbStore } from "@/store/load.ts";
+import { readsSettled } from "@/store/storeDbs";
+import { preloadRichTextEditor } from "@/components/RichText/loadRichTextEditor";
 import { authUtils } from "@/lib/auth";
 import { isDemoMode } from "@/lib/demoMode";
 import { redirectToPendingInvite } from "@/lib/spaceSharing";
 import {
+  demoDbId,
   demoSpaceDBConfig,
   spaceDBConfig,
   userDBConfig,
@@ -26,6 +29,10 @@ import {
 import { useFocusStore } from "@/store/focusSlice.ts";
 import { useEffect } from "react";
 import { captureWebAnalytics } from "@/lib/analytics";
+import {
+  useDefaultBackgrounds,
+  usePresetBackgroundsOffline,
+} from "@/components/Background/useDefaultBackgrounds";
 import {
   InitialSyncGate,
   LoadingScreen,
@@ -87,6 +94,10 @@ function RouteComponent() {
   const { spaceId } = Route.useParams();
 
   useEffect(() => {
+    void readsSettled(newStore as SubscribableDB).then(preloadRichTextEditor);
+  }, [newStore]);
+
+  useEffect(() => {
     if (isDemoMode()) return;
     captureWebAnalytics({
       name: "space_opened",
@@ -105,6 +116,7 @@ function RouteComponent() {
 
                 <GlobalListener />
                 <ResetFocusOnNavigate />
+                <Backgrounds dbId={isDemoMode() ? demoDbId : spaceId} />
 
                 <Outlet />
               </div>
@@ -114,6 +126,12 @@ function RouteComponent() {
       </DBProvider>
     </SpaceRoleProvider>
   );
+}
+
+function Backgrounds({ dbId }: { dbId: string }) {
+  useDefaultBackgrounds(dbId);
+  usePresetBackgroundsOffline();
+  return null;
 }
 
 function ResetFocusOnNavigate() {

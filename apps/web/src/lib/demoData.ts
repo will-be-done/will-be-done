@@ -1,6 +1,44 @@
 import { format, startOfWeek, addDays, subWeeks } from "date-fns";
 import { generateNKeysBetween } from "fractional-indexing-jittered";
-import { type Backup } from "@will-be-done/slices/space";
+import { selectFrom, upsert, v } from "@will-be-done/hyperdb";
+import {
+  type Backup,
+  attachmentBackgroundType,
+  mindmapBackgroundParentId,
+  presetBackgroundAttachmentId,
+  presetBackgrounds,
+  projectBackgroundParentId,
+  spaceMigrationsTable,
+} from "@will-be-done/slices/space";
+import { action, selector } from "@/store/builders";
+import { generateTimelineTasks } from "./demoTimelineTasks";
+
+const demoGenerationId = "demo-data-generated";
+const demoMaxAgeMs = 3 * 24 * 60 * 60 * 1000;
+
+// The demo timeline is relative to today, so an old demo drifts out of range.
+export const isDemoStale = (generatedAt: number | undefined, now: number) =>
+  generatedAt === undefined || now - generatedAt > demoMaxAgeMs;
+
+export const demoGeneration = selector({
+  name: "demoGeneration",
+  args: {},
+  handler: function* demoGeneration() {
+    return yield* selectFrom(spaceMigrationsTable, "byId")
+      .where((q) => q.eq("id", demoGenerationId))
+      .firstOr(null);
+  },
+});
+
+export const markDemoGenerated = action({
+  name: "markDemoGenerated",
+  args: { at: v.number() },
+  handler: function* markDemoGenerated({ at }) {
+    yield* upsert(spaceMigrationsTable, [
+      { id: demoGenerationId, appliedAt: at },
+    ]);
+  },
+});
 
 const dmy = (date: Date) => format(date, "yyyy-MM-dd");
 
@@ -1489,6 +1527,19 @@ export function generateDemoBackup(): Backup {
     ],
   ];
 
+  // Nothing scheduled after today can be done yet.
+  const todayDMY = dmy(today);
+  const futureTaskIds = new Set(
+    days.flatMap((date, i) =>
+      dmy(date) > todayDMY ? (dailyEntrySlots[i] ?? []) : [],
+    ),
+  );
+  const curatedTasks = backupTasks.map((task) =>
+    futureTaskIds.has(task.id)
+      ? { ...task, state: "todo" as const, lastToggledAt: 0 }
+      : task,
+  );
+
   // Previous week: mix of completed tasks and overdue tasks not done last week.
   const previousDailyEntrySlots: string[][] = [
     /* Mon */ ["tk-ov-1", "tk-ov-2", "tk-rd-2", "tk-hr-2"],
@@ -1535,6 +1586,14 @@ export function generateDemoBackup(): Backup {
     }),
   ];
 
+  const timeline = generateTimelineTasks({
+    today,
+    days: 120,
+    skip: new Set(dailyLists.map((list) => list.date)),
+    now: base,
+    afterOrderToken: K[K.length - 1]!,
+  });
+
   const notes = [
     {
       id: "nt-launch-checklist",
@@ -1556,15 +1615,45 @@ export function generateDemoBackup(): Backup {
     },
   ];
 
+  const mindmapRows = demoMindmapRows(t(2_000_000));
   return {
     projects,
     projectSections,
-    tasks: backupTasks,
+    tasks: [...curatedTasks, ...timeline.tasks],
     taskTemplates: [],
-    dailyLists,
+    dailyLists: [...dailyLists, ...timeline.dailyLists],
     // Retain the serialized key for backup compatibility.
-    dailyEntries,
+    dailyEntries: [...dailyEntries, ...timeline.dailyEntries],
     notes,
-    ...demoMindmapRows(t(2_000_000)),
+    ...mindmapRows,
+    itemAttachments: randomPresetBackgrounds(
+      [
+        ...projects
+          .filter((project) => !project.isInbox)
+          .map((project) => projectBackgroundParentId(project.id)),
+        ...(mindmapRows.mindmaps ?? []).map((mindmap) =>
+          mindmapBackgroundParentId(mindmap.id),
+        ),
+      ],
+      base,
+    ),
   };
 }
+
+// A different random photo behind each surface while there are enough.
+const randomPresetBackgrounds = (
+  parentIds: string[],
+  createdAt: number,
+): NonNullable<Backup["itemAttachments"]> => {
+  const shuffled = [...presetBackgrounds].sort(() => Math.random() - 0.5);
+  return parentIds.map((parentId, index) => ({
+    id: `demo-background-${parentId}`,
+    attachmentId: presetBackgroundAttachmentId(
+      shuffled[index % shuffled.length]!.id,
+    ),
+    parentType: attachmentBackgroundType,
+    parentId,
+    orderToken: K[0]!,
+    createdAt,
+  }));
+};

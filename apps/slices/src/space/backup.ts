@@ -16,6 +16,7 @@ import { allNotes } from "./notes";
 import { dailyListAllIds, dailyListById, dailyListGetId } from "./dailyLists";
 import { dailyEntryAllIds, dailyEntryById } from "./dailyEntries";
 import { inboxProjectId as getInboxProjectId } from "./projects";
+import { presetBackgroundOf } from "./presetBackgrounds";
 import { appTypeTablesMap } from "./maps";
 import {
   registeredSpaceSyncableTables,
@@ -62,8 +63,15 @@ import {
   type TrashSnapshot,
 } from "./tables";
 import { uuidv7 } from "uuidv7";
+import {
+  attachmentRowProblem,
+  imageSizeProblem,
+  mindmapBackgroundParentId,
+  projectBackgroundParentId,
+  dailyBackgroundAttachmentId,
+  timelineBackgroundParentId,
+} from "./attachments";
 import { createdByField, keepCreatedBy, type Creator } from "../traits";
-import { attachmentRowProblem, imageSizeProblem } from "./attachments";
 
 // TODO: use type from  vackupValidator
 interface ProjectSectionBackup {
@@ -101,6 +109,7 @@ interface ProjectBackup {
   id: string;
   title: string;
   icon: string;
+  color?: string | null;
   isInbox: boolean;
   orderToken: string;
   createdAt: number;
@@ -212,6 +221,7 @@ interface ItemAttachmentBackup {
   parentType: ItemAttachment["parentType"];
   orderToken: string;
   createdAt: number;
+  panelOpacity?: number;
 }
 
 interface TrashedTaskBackup {
@@ -292,6 +302,7 @@ const backupSchema = v.object({
       id: v.string(),
       title: v.string(),
       icon: v.string(),
+      color: v.optional(v.union(v.string(), v.null())),
       isInbox: v.boolean(),
       orderToken: v.string(),
       createdAt: v.number(),
@@ -453,14 +464,14 @@ const backupSchema = v.object({
         id: v.string(),
         attachmentId: v.string(),
         parentId: v.string(),
-        // Background links are dropped on load: this version restores no
-        // backgrounds.
+        // Backgrounds of surfaces this version does not know are dropped.
         parentType: v.union(
           attachmentParentType,
           v.literal(attachmentBackgroundType),
         ),
         orderToken: v.string(),
         createdAt: v.number(),
+        panelOpacity: v.optional(v.number()),
       }),
     ),
   ),
@@ -491,6 +502,7 @@ const legacyBackupSchema = v.object({
       id: v.string(),
       title: v.string(),
       icon: v.string(),
+      color: v.optional(v.union(v.string(), v.null())),
       isInbox: v.boolean(),
       orderToken: v.string(),
       createdAt: v.number(),
@@ -667,6 +679,7 @@ const getNewModels = action({
           : projectBackup.id,
         title: projectBackup.title,
         icon: projectBackup.icon,
+        ...(projectBackup.color == null ? {} : { color: projectBackup.color }),
         isInbox: projectBackup.isInbox,
         orderToken: projectBackup.orderToken,
         createdAt: projectBackup.createdAt,
@@ -1021,10 +1034,37 @@ const getNewModels = action({
       ...mindmapNodes.map(({ id }) => `${mindmapNodeType}:${id}`),
       ...trashedParents,
     ]);
+    for (const parentId of [
+      timelineBackgroundParentId,
+      ...models
+        .filter((model) => model.type === projectType)
+        .map(({ id }) => projectBackgroundParentId(id)),
+      ...mindmaps.map(({ id }) => mindmapBackgroundParentId(id)),
+    ]) {
+      parentIds.add(`${attachmentBackgroundType}:${parentId}`);
+    }
+    const backupInboxBackground =
+      inboxProjectIdInBackup &&
+      projectBackgroundParentId(inboxProjectIdInBackup);
     const itemAttachments: ItemAttachment[] = [];
-    for (const link of backup.itemAttachments || []) {
+    for (const backupLink of backup.itemAttachments || []) {
+      const link =
+        backupLink.parentType === attachmentBackgroundType &&
+        backupLink.parentId === backupInboxBackground
+          ? {
+              ...backupLink,
+              parentId: projectBackgroundParentId(inboxProjectId),
+            }
+          : backupLink;
+      const isDaily =
+        link.parentType === attachmentBackgroundType &&
+        link.parentId === timelineBackgroundParentId &&
+        link.attachmentId === dailyBackgroundAttachmentId;
+      const isPreset =
+        link.parentType === attachmentBackgroundType &&
+        presetBackgroundOf(link.attachmentId) !== undefined;
       if (
-        !attachmentIds.has(link.attachmentId) ||
+        (!isDaily && !isPreset && !attachmentIds.has(link.attachmentId)) ||
         !parentIds.has(`${link.parentType}:${link.parentId}`)
       ) {
         console.warn(`Attachment link ${link.id} omitted: target not found`);
@@ -1170,6 +1210,7 @@ export const getSpaceBackup = selector({
         id: project.id,
         title: project.title,
         icon: project.icon,
+        ...(project.color == null ? {} : { color: project.color }),
         isInbox: project.isInbox,
         orderToken: project.orderToken,
         createdAt: project.createdAt,

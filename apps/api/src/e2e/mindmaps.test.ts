@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   convertNoteToTask,
   convertTaskToNote,
+  createAttachment,
   createMindmap,
   createMindmapNode,
   createSectionTask,
@@ -322,4 +323,82 @@ test("covers every mindmap operation", async () => {
   );
   expectResponseStatus(await getMindmap(space.id, mindmap.id, options), 404);
   expectResponseStatus(await getTask(space.id, task.id, options), 200);
+});
+
+test("a mindmap's background is set on create and update", async () => {
+  const { space, options } = await createTaskFixture(
+    await createAuthorization(),
+  );
+  const file = async (name: string, mimeType: string) =>
+    expectResponseStatus(
+      await createAttachment(
+        space.id,
+        new Blob([new TextEncoder().encode(name)]),
+        { name, mimeType },
+        options,
+      ),
+      201,
+    ).data.attachment.id;
+  const image = await file("bg.png", "image/png");
+  const text = await file("notes.txt", "text/plain");
+
+  const mindmap = expectResponseStatus(
+    await createMindmap(
+      space.id,
+      { title: "Launch", backgroundAttachmentId: image },
+      options,
+    ),
+    201,
+  ).data.mindmap;
+  expect(mindmap.backgroundAttachmentId).toBe(image);
+  expect(
+    expectResponseStatus(await listMindmaps(space.id, options), 200).data
+      .mindmaps[0]?.backgroundAttachmentId,
+  ).toBe(image);
+  expect(
+    expectResponseStatus(await getMindmap(space.id, mindmap.id, options), 200)
+      .data.mindmap.backgroundAttachmentId,
+  ).toBe(image);
+
+  expect(
+    (
+      await updateMindmap(
+        space.id,
+        mindmap.id,
+        { backgroundAttachmentId: text },
+        options,
+      )
+    ).status,
+  ).toBe(400);
+  expect((await updateMindmap(space.id, mindmap.id, {}, options)).status).toBe(
+    400,
+  );
+  const cleared = expectResponseStatus(
+    await updateMindmap(
+      space.id,
+      mindmap.id,
+      { backgroundAttachmentId: null },
+      options,
+    ),
+    200,
+  ).data.mindmap;
+  expect(cleared).toMatchObject({
+    title: "Launch",
+    backgroundAttachmentId: null,
+  });
+
+  // A rejected background leaves no mindmap behind.
+  expect(
+    (
+      await createMindmap(
+        space.id,
+        { title: "Text", backgroundAttachmentId: text },
+        options,
+      )
+    ).status,
+  ).toBe(400);
+  expect(
+    expectResponseStatus(await listMindmaps(space.id, options), 200).data
+      .mindmaps,
+  ).toHaveLength(1);
 });

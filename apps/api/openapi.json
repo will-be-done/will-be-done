@@ -871,6 +871,37 @@
                           },
                           "title": { "type": "string" },
                           "icon": { "type": "string" },
+                          "color": {
+                            "anyOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "red",
+                                      "orange",
+                                      "yellow",
+                                      "green",
+                                      "teal",
+                                      "blue",
+                                      "purple",
+                                      "pink"
+                                    ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "pattern": "^#[0-9a-fA-F]{6}$"
+                                  }
+                                ],
+                                "description": "Tints the project's task cards in timeline, calendar, and mindmap views: a preset name or a #rrggbb color"
+                              },
+                              { "type": "null" }
+                            ]
+                          },
+                          "backgroundAttachmentId": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board"
+                          },
                           "isInbox": { "type": "boolean" },
                           "createdBy": {
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
@@ -887,6 +918,8 @@
                           "id",
                           "title",
                           "icon",
+                          "color",
+                          "backgroundAttachmentId",
                           "isInbox",
                           "createdBy",
                           "createdAt"
@@ -1052,6 +1085,37 @@
                 "properties": {
                   "title": { "type": "string", "minLength": 1 },
                   "icon": { "type": "string" },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "red",
+                              "orange",
+                              "yellow",
+                              "green",
+                              "teal",
+                              "blue",
+                              "purple",
+                              "pink"
+                            ]
+                          },
+                          { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+                        ],
+                        "description": "Tints the project's task cards in timeline, calendar, and mindmap views: a preset name or a #rrggbb color"
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "backgroundAttachmentId": {
+                    "description": "An image attachment's ID, or a built-in photo (`preset:<id>`), to show behind the board",
+                    "anyOf": [
+                      { "type": "string", "minLength": 1 },
+                      { "type": "null" }
+                    ]
+                  },
                   "placement": {
                     "oneOf": [
                       {
@@ -1133,6 +1197,37 @@
                         },
                         "title": { "type": "string" },
                         "icon": { "type": "string" },
+                        "color": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "red",
+                                    "orange",
+                                    "yellow",
+                                    "green",
+                                    "teal",
+                                    "blue",
+                                    "purple",
+                                    "pink"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^#[0-9a-fA-F]{6}$"
+                                }
+                              ],
+                              "description": "Tints the project's task cards in timeline, calendar, and mindmap views: a preset name or a #rrggbb color"
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "backgroundAttachmentId": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board"
+                        },
                         "isInbox": { "type": "boolean" },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
@@ -1149,6 +1244,8 @@
                         "id",
                         "title",
                         "icon",
+                        "color",
+                        "backgroundAttachmentId",
                         "isInbox",
                         "createdBy",
                         "createdAt"
@@ -1340,6 +1437,37 @@
                         },
                         "title": { "type": "string" },
                         "icon": { "type": "string" },
+                        "color": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "red",
+                                    "orange",
+                                    "yellow",
+                                    "green",
+                                    "teal",
+                                    "blue",
+                                    "purple",
+                                    "pink"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^#[0-9a-fA-F]{6}$"
+                                }
+                              ],
+                              "description": "Tints the project's task cards in timeline, calendar, and mindmap views: a preset name or a #rrggbb color"
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "backgroundAttachmentId": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board"
+                        },
                         "isInbox": { "type": "boolean" },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
@@ -1356,6 +1484,8 @@
                         "id",
                         "title",
                         "icon",
+                        "color",
+                        "backgroundAttachmentId",
                         "isInbox",
                         "createdBy",
                         "createdAt"
@@ -1519,7 +1649,38 @@
                 "type": "object",
                 "properties": {
                   "title": { "type": "string", "minLength": 1 },
-                  "icon": { "type": "string" }
+                  "icon": { "type": "string" },
+                  "color": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "red",
+                              "orange",
+                              "yellow",
+                              "green",
+                              "teal",
+                              "blue",
+                              "purple",
+                              "pink"
+                            ]
+                          },
+                          { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+                        ],
+                        "description": "Tints the project's task cards in timeline, calendar, and mindmap views: a preset name or a #rrggbb color"
+                      },
+                      { "type": "null" }
+                    ]
+                  },
+                  "backgroundAttachmentId": {
+                    "description": "An image attachment's ID, a built-in photo (`preset:<id>`), or null to remove the background",
+                    "anyOf": [
+                      { "type": "string", "minLength": 1 },
+                      { "type": "null" }
+                    ]
+                  }
                 },
                 "additionalProperties": false
               }
@@ -1560,6 +1721,37 @@
                         },
                         "title": { "type": "string" },
                         "icon": { "type": "string" },
+                        "color": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "red",
+                                    "orange",
+                                    "yellow",
+                                    "green",
+                                    "teal",
+                                    "blue",
+                                    "purple",
+                                    "pink"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^#[0-9a-fA-F]{6}$"
+                                }
+                              ],
+                              "description": "Tints the project's task cards in timeline, calendar, and mindmap views: a preset name or a #rrggbb color"
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "backgroundAttachmentId": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board"
+                        },
                         "isInbox": { "type": "boolean" },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
@@ -1576,6 +1768,8 @@
                         "id",
                         "title",
                         "icon",
+                        "color",
+                        "backgroundAttachmentId",
                         "isInbox",
                         "createdBy",
                         "createdAt"
@@ -2042,6 +2236,37 @@
                         },
                         "title": { "type": "string" },
                         "icon": { "type": "string" },
+                        "color": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "red",
+                                    "orange",
+                                    "yellow",
+                                    "green",
+                                    "teal",
+                                    "blue",
+                                    "purple",
+                                    "pink"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^#[0-9a-fA-F]{6}$"
+                                }
+                              ],
+                              "description": "Tints the project's task cards in timeline, calendar, and mindmap views: a preset name or a #rrggbb color"
+                            },
+                            { "type": "null" }
+                          ]
+                        },
+                        "backgroundAttachmentId": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board"
+                        },
                         "isInbox": { "type": "boolean" },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
@@ -2058,6 +2283,8 @@
                         "id",
                         "title",
                         "icon",
+                        "color",
+                        "backgroundAttachmentId",
                         "isInbox",
                         "createdBy",
                         "createdAt"
@@ -13945,6 +14172,10 @@
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "ID of the user who created it; null when unknown"
                           },
+                          "backgroundAttachmentId": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the map"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -13956,6 +14187,7 @@
                           "id",
                           "title",
                           "createdBy",
+                          "backgroundAttachmentId",
                           "createdAt"
                         ],
                         "additionalProperties": false
@@ -14142,7 +14374,16 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": { "title": { "type": "string", "minLength": 1 } },
+                "properties": {
+                  "title": { "type": "string", "minLength": 1 },
+                  "backgroundAttachmentId": {
+                    "description": "An image attachment's ID, or a built-in photo (`preset:<id>`), to show behind the map",
+                    "anyOf": [
+                      { "type": "string", "minLength": 1 },
+                      { "type": "null" }
+                    ]
+                  }
+                },
                 "required": ["title"],
                 "additionalProperties": false
               }
@@ -14183,6 +14424,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "backgroundAttachmentId": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the map"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -14194,6 +14439,7 @@
                         "id",
                         "title",
                         "createdBy",
+                        "backgroundAttachmentId",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -14416,6 +14662,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "backgroundAttachmentId": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the map"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -14427,6 +14677,7 @@
                         "id",
                         "title",
                         "createdBy",
+                        "backgroundAttachmentId",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -14695,7 +14946,7 @@
       },
       "patch": {
         "operationId": "updateMindmap",
-        "summary": "Rename a mindmap",
+        "summary": "Update a mindmap",
         "tags": ["Mindmaps"],
         "requestBody": {
           "required": true,
@@ -14705,11 +14956,17 @@
                 "type": "object",
                 "properties": {
                   "title": {
-                    "type": "string",
-                    "description": "Empty clears the name, so apps show the central topic's text"
+                    "description": "Empty clears the name, so apps show the central topic's text",
+                    "type": "string"
+                  },
+                  "backgroundAttachmentId": {
+                    "description": "An image attachment's ID, a built-in photo (`preset:<id>`), or null to remove the background",
+                    "anyOf": [
+                      { "type": "string", "minLength": 1 },
+                      { "type": "null" }
+                    ]
                   }
                 },
-                "required": ["title"],
                 "additionalProperties": false
               }
             }
@@ -14756,6 +15013,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "backgroundAttachmentId": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the map"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -14767,6 +15028,7 @@
                         "id",
                         "title",
                         "createdBy",
+                        "backgroundAttachmentId",
                         "createdAt"
                       ],
                       "additionalProperties": false

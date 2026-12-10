@@ -1,3 +1,4 @@
+import { dailyBackgroundTable } from "../dailyBackground/tables";
 import { Database } from "bun:sqlite";
 import { AsyncSqlDriver } from "@will-be-done/hyperdb/drivers/sqlite";
 import {
@@ -46,6 +47,8 @@ import {
   migrateLegacySpaceStorage,
   migrateProjectSectionTaskStats,
   migrateScheduledTodoTasks,
+  migrateDailyTaskCounts,
+  migratePresetBackgroundFiles,
   migrateSearchIndex,
   spaceStorageMigrationTables,
 } from "@will-be-done/slices/space";
@@ -179,6 +182,7 @@ export const getMainHyperDB = async () => {
         backupStateTable,
         backupTierStateTable,
         backupFileTable,
+        dailyBackgroundTable,
       ]),
     );
     let after = await asyncDispatch(db, backfillUserEmails({}));
@@ -382,6 +386,7 @@ export const getHyperDB = async (dbConfig: DBConfig) => {
     if (dbConfig.dbType === "space") {
       await asyncDispatch(hyperDB, migrateProjectSectionTaskStats({}));
       await asyncDispatch(hyperDB, migrateScheduledTodoTasks({}));
+      await asyncDispatch(hyperDB, migrateDailyTaskCounts({}));
       await migrateSearchIndex(hyperDB);
       await asyncDispatch(hyperDB, createInboxIfNotExists({}));
       // Access checks register a space before opening it, so it has an owner.
@@ -390,6 +395,7 @@ export const getHyperDB = async (dbConfig: DBConfig) => {
         args: { id: dbConfig.dbId, type: "space" },
       });
       if (registered) await backfillSpaceCreators(hyperDB, registered.userId);
+      await asyncDispatch(hyperDB, migratePresetBackgroundFiles({}));
     }
 
     const result = { db: hyperDB, dbConfig, nextClock, clientId };

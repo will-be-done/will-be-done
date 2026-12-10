@@ -1,6 +1,7 @@
 import {
   memo,
   useCallback,
+  useLayoutEffect,
   useEffect,
   useEffectEvent,
   useMemo,
@@ -33,6 +34,7 @@ import {
   getDMY,
   inboxProjectId,
   parseDMY,
+  timelineBackgroundParentId,
   type TaskTemplateOccurrence,
 } from "@will-be-done/slices/space";
 import { cn } from "@/lib/utils.ts";
@@ -41,17 +43,31 @@ import { PreloadedTaskComp } from "@/components/Task/Task.tsx";
 import { ProjectedTaskCard } from "@/components/Task/ProjectedTaskCard.tsx";
 import { useUpcomingOccurrences } from "@/components/Task/useUpcomingOccurrences.ts";
 import { NavPanel } from "./NavPanel.tsx";
+import { useItemDetailsInset } from "@/components/ItemDetails/ItemDetailsStore.ts";
 import { useCurrentDMY, useHiddenDays } from "./hooks.tsx";
-import { DAY_WIDTH, useInfiniteDays } from "./useInfiniteDays.ts";
+import { useInfiniteDays, WEEK_GAP } from "./useInfiniteDays.ts";
+import { COLUMN_WIDTH, FOLDED_COLUMN_WIDTH } from "../TasksGrid/columnWidth.ts";
 import {
   DATA_CHUNK_DAYS,
   OVERSCAN_DAYS,
+  countsWindow,
   dataWindowDates,
+  eventsRange,
 } from "./timelineWindow.ts";
-import { InfiniteScrollbar } from "./InfiniteScrollbar.tsx";
+import { TimelineMinimap } from "./TimelineMinimap.tsx";
+import { useDayTaskCounts } from "./useDayTaskCounts.ts";
 import { ProjectsSplit } from "../ProjectView/ProjectsSplit.tsx";
+import { SurfaceBackground } from "@/components/Background/Background.tsx";
+import {
+  useBackground,
+  backdropProps,
+  type Background,
+} from "@/components/Background/useBackground.ts";
 import { useProjectsViewSize } from "../ProjectView/ProjectsViewStore.ts";
-import { TasksColumn } from "@/components/TasksGrid/TasksGrid.tsx";
+import {
+  columnPanelClass,
+  TasksColumn,
+} from "@/components/TasksGrid/TasksGrid.tsx";
 import { useHorizontalDragAutoScroll } from "@/components/TasksGrid/useHorizontalDragAutoScroll.ts";
 import { Link } from "@tanstack/react-router";
 import { Route } from "@/routes/spaces.$spaceId.tsx";
@@ -103,29 +119,41 @@ const DayHeader = ({
 );
 
 // Stands in for a day until its DailyList exists: cheap to render while
-// scrolling, and as wide as the open column it becomes.
-const DayColumnMock = ({ date }: { date: string }) => {
+// scrolling, and as wide as the column it becomes, which has no tasks yet.
+const DayColumnMock = ({
+  date,
+  hasContent,
+}: {
+  date: string;
+  hasContent: boolean;
+}) => {
   const isToday = useCurrentDMY() === date;
 
   return (
     <div
       aria-hidden
       className="flex h-full px-1 pt-1"
-      style={{ minWidth: `${DAY_WIDTH}px` }}
+      style={
+        isToday || hasContent ? { minWidth: `${COLUMN_WIDTH}px` } : undefined
+      }
     >
-      <div
-        className="flex justify-end"
-        style={{
-          writingMode: "vertical-rl",
-          textOrientation: "mixed",
-          transform: "rotate(180deg)",
-        }}
-      >
-        <div className="mb-4 flex">
-          <div className="mb-2 size-6" />
-        </div>
-        <div className="flex gap-3 justify-end flex-shrink-0 p-1">
-          <DayHeader date={date} isToday={isToday} count={0} />
+      <div className={columnPanelClass}>
+        <div
+          className="flex w-11 shrink-0 justify-end"
+          style={{
+            writingMode: "vertical-rl",
+            textOrientation: "mixed",
+            transform: "rotate(180deg)",
+          }}
+        >
+          <div className="flex pt-3">
+            <div className="mb-4 flex">
+              <div className="mb-2 size-6" />
+            </div>
+            <div className="flex gap-3 justify-end flex-shrink-0 p-1">
+              <DayHeader date={date} isToday={isToday} count={0} />
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -137,10 +165,13 @@ const ColumnView = memo(function ColumnView({
   date,
   occurrences,
   externalEvents,
+  taskCount,
   onTaskAdd,
 }: {
   dailyListId: string;
   date: string;
+  // From the derived day counts, known before the day's tasks load.
+  taskCount: number;
   occurrences: TaskTemplateOccurrence[];
   externalEvents: DayExternalEvent[];
   onTaskAdd: (dailyListId: string) => void;
@@ -159,14 +190,10 @@ const ColumnView = memo(function ColumnView({
       args: { dailyListId },
     });
 
-  // const [isHiddenClicked, setIsHiddenClicked] = useState(false);
-
-  const isManuallyHidden = useHiddenDays(
+  const hiddenOverride = useHiddenDays(
     (state) => state.hiddenDays[dailyListId],
   );
   const setIsHidden = useHiddenDays((state) => state.setIsHidden);
-  const toggleIsHidden = useHiddenDays((state) => state.toggleIsHidden);
-  const isHidden = !!isManuallyHidden;
   // Still a column while its tasks load, so keys and moves don't pass it by.
   const isEmpty =
     !isPending &&
@@ -175,7 +202,14 @@ const ColumnView = memo(function ColumnView({
     doneItemsForDisplay.length == 0 &&
     occurrences.length == 0 &&
     externalEvents.length == 0;
-  const handleHideClick = () => toggleIsHidden(dailyListId);
+  const hasContent =
+    taskCount > 0 ||
+    itemsForDisplay.length > 0 ||
+    doneItemsForDisplay.length > 0 ||
+    occurrences.length > 0 ||
+    externalEvents.length > 0;
+  const isHidden = hiddenOverride ?? (!hasContent && !isToday);
+  const handleHideClick = () => setIsHidden(dailyListId, !isHidden);
 
   const handleAddClick = () => {
     if (isHidden) {
@@ -198,10 +232,9 @@ const ColumnView = memo(function ColumnView({
       }
       columnModelId={dailyListId}
       columnModelType={dailyListType}
-      panelWidth={DAY_WIDTH}
       onAddClick={handleAddClick}
     >
-      <div className={cn("flex flex-col gap-4 w-full py-4")}>
+      <div className="flex flex-col gap-2 w-full pt-0.5 pb-1">
         <DayEventsStrip events={externalEvents} />
 
         {isEmpty && (
@@ -209,12 +242,12 @@ const ColumnView = memo(function ColumnView({
             type="button"
             onClick={handleAddClick}
             // Lit while keys focus the day, through its column's placeholder.
-            className="group/empty flex w-full cursor-pointer flex-col items-center gap-1 rounded-lg border border-dashed border-content-tinted/15 py-8 transition-colors hover:border-content-tinted/30 group-has-[[data-focus-placeholder]:focus]/column:border-accent"
+            className="group/empty flex w-full cursor-pointer flex-col items-center gap-0.5 rounded-lg border border-dashed border-transparent py-3 transition-colors hover:border-content-tinted/20 group-data-placeholder-focused/column:border-accent"
           >
-            <span className="text-sm text-content-tinted/50 transition-colors group-hover/empty:text-content-tinted">
+            <span className="text-sm text-content-tinted/40 transition-colors group-hover/empty:text-content-tinted">
               Nothing planned
             </span>
-            <span className="text-xs text-content-tinted/30 transition-colors group-hover/empty:text-content-tinted/60">
+            <span className="text-xs text-content-tinted/25 transition-colors group-hover/empty:text-content-tinted/60">
               Drop a task here or click to add one
             </span>
           </button>
@@ -275,15 +308,19 @@ const DaysTimeline = ({
   onScrollDateChange,
   onVisibleDaysChange,
   onTaskAdd,
+  background,
 }: {
   startDate: Date;
   scrollDate: Date | undefined;
   onScrollDateChange: (date: Date, replace: boolean) => void;
   onVisibleDaysChange: (days: DayRange) => void;
   onTaskAdd: (dailyListId: string) => void;
+  background: Background | undefined;
 }) => {
   const isStashOpen = useStashOpen((s) => s.isOpen);
   const stashWidth = useStashSize((s) => s.width);
+  const stashTabInset = isStashOpen ? 0 : 32;
+  const detailsInset = useItemDetailsInset();
 
   const urlDay = scrollDate
     ? differenceInCalendarDays(scrollDate, startDate)
@@ -303,6 +340,24 @@ const DaysTimeline = ({
     },
     [onVisibleDaysChange, onScrollDateChange, startDate, urlDay],
   );
+  // Read lazily: the counts' window follows the rendered days.
+  const taskCountsRef = useRef<ReturnType<typeof useDayTaskCounts>>(new Map());
+  const today = useCurrentDMY();
+  // As wide as the day will render before its tasks load.
+  const guessDayWidth = useCallback(
+    (day: number) => {
+      const dayDate = addDays(startDate, day);
+      const date = getDMY(dayDate);
+      const counts = taskCountsRef.current.get(date);
+      const isOpen =
+        date === today || (!!counts && counts.todo + counts.done > 0);
+      return (
+        (isOpen ? COLUMN_WIDTH : FOLDED_COLUMN_WIDTH) +
+        (dayDate.getDay() === 1 ? WEEK_GAP : 0)
+      );
+    },
+    [startDate, today],
+  );
   const {
     scrollerRef,
     rowRef,
@@ -310,14 +365,17 @@ const DaysTimeline = ({
     rendered,
     rowStyle,
     firstVisible,
+    lastVisible,
     scrollToDay,
     scrollByDay,
     scrollBy,
-    page,
   } = useInfiniteDays({
     overscan: OVERSCAN_DAYS,
     initialDay: urlDay,
     onVisibleDaysChange: handleVisibleDaysChange,
+    guessWidth: guessDayWidth,
+    // The closed stash's tab and the details panel cover the scroller's edges.
+    insets: { left: stashTabInset, right: detailsInset },
   });
   useHorizontalDragAutoScroll(scrollerRef);
   const areaRef = useRef<HTMLDivElement>(null);
@@ -345,8 +403,20 @@ const DaysTimeline = ({
     () => new Map(dailyLists.map((dailyList) => [dailyList.date, dailyList])),
     [dailyLists],
   );
+  const { from: countsFrom, to: countsTo } = countsWindow(windowDates);
+  const taskCounts = useDayTaskCounts(countsFrom, countsTo);
+  useLayoutEffect(() => {
+    taskCountsRef.current = taskCounts;
+  }, [taskCounts]);
+  const taskCountOf = (date: string) => {
+    const counts = taskCounts.get(date);
+    return counts ? counts.todo + counts.done : 0;
+  };
   const occurrencesOf = useUpcomingOccurrences(windowDates);
-  const externalEventsByDate = useExternalEvents(windowDates);
+  const externalEventsByDate = useExternalEvents(
+    windowDates,
+    eventsRange(windowDates, parseDMY(today)),
+  );
 
   const db = useDB();
   const { spaceId } = Route.useParams();
@@ -391,7 +461,7 @@ const DaysTimeline = ({
         <div
           className="h-full"
           style={{
-            paddingLeft: `${isStashOpen ? getStashOpenWidth(stashWidth) : 32}px`,
+            paddingLeft: `${isStashOpen ? getStashOpenWidth(stashWidth) : 0}px`,
             transition: "padding-left 200ms ease-out",
           }}
         >
@@ -400,6 +470,14 @@ const DaysTimeline = ({
               ref={scrollerRef}
               id="timeline-days"
               className="h-full overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              // Padding, so days scroll on under the closed stash's tab.
+              style={{
+                paddingLeft: `${stashTabInset}px`,
+                // Keeps days scrolled into view, as on focus, clear of it.
+                scrollPaddingLeft: `${stashTabInset}px`,
+                scrollPaddingRight: `${detailsInset}px`,
+                transition: "padding-left 200ms ease-out",
+              }}
             >
               <div
                 ref={rowRef}
@@ -407,7 +485,8 @@ const DaysTimeline = ({
                 style={rowStyle}
               >
                 {days.map((day) => {
-                  const date = getDMY(addDays(startDate, day));
+                  const dayDate = addDays(startDate, day);
+                  const date = getDMY(dayDate);
                   const dailyList = dailyListsByDate.get(date);
 
                   return (
@@ -420,29 +499,67 @@ const DaysTimeline = ({
                       data-focus-skip={
                         (isStashOpen && day < firstVisible) || undefined
                       }
-                      className="h-full w-min shrink-0"
+                      className="relative h-full w-min shrink-0"
+                      style={
+                        dayDate.getDay() === 1
+                          ? { paddingLeft: WEEK_GAP }
+                          : undefined
+                      }
                     >
+                      {dayDate.getDay() === 1 && (
+                        <div
+                          className="pointer-events-none absolute top-2 left-0 flex justify-center"
+                          style={{ width: WEEK_GAP }}
+                        >
+                          <div className="flex w-6 justify-center rounded-lg bg-black/20 py-3 ring-1 ring-white/10 backdrop-blur-md">
+                            <span
+                              className="text-xs font-semibold uppercase tracking-wider text-white/80 whitespace-nowrap"
+                              style={{
+                                writingMode: "vertical-rl",
+                                transform: "rotate(180deg)",
+                              }}
+                            >
+                              {/* A week belongs to the month of its Monday. */}
+                              Week {Math.ceil(dayDate.getDate() / 7)} ·{" "}
+                              {format(dayDate, "MMM")}
+                            </span>
+                          </div>
+                        </div>
+                      )}
                       {dailyList ? (
                         <ColumnView
                           dailyListId={dailyList.id}
                           date={date}
                           occurrences={occurrencesOf(date)}
                           externalEvents={eventsOn(date)}
+                          taskCount={taskCountOf(date)}
                           onTaskAdd={onTaskAdd}
                         />
                       ) : (
-                        <DayColumnMock date={date} />
+                        <DayColumnMock
+                          date={date}
+                          hasContent={
+                            taskCountOf(date) > 0 ||
+                            occurrencesOf(date).length > 0 ||
+                            eventsOn(date).length > 0
+                          }
+                        />
                       )}
                     </div>
                   );
                 })}
               </div>
             </div>
-            <InfiniteScrollbar
+            <TimelineMinimap
               areaRef={areaRef}
               scrollerRef={scrollerRef}
               scrollBy={scrollBy}
-              page={page}
+              scrollToDay={(day) => scrollToDay(day, false)}
+              startDate={startDate}
+              firstVisible={firstVisible}
+              lastVisible={lastVisible}
+              onJump={(day) => jumpTo(addDays(startDate, day))}
+              coveredWidth={stashTabInset + detailsInset}
             />
           </div>
         </div>
@@ -453,6 +570,7 @@ const DaysTimeline = ({
         onNext={() => scrollByDay(1)}
         onToday={() => jumpTo(startOfWeek(new Date(), { weekStartsOn: 1 }))}
         onPickDate={jumpTo}
+        background={background}
       />
     </>
   );
@@ -548,6 +666,7 @@ export const Board = ({
   });
 
   const spaceId = Route.useParams().spaceId;
+  const background = useBackground(timelineBackgroundParentId);
 
   const ProjectLink = useCallback(
     // eslint-disable-next-line react-x/no-nested-component-definitions
@@ -581,7 +700,11 @@ export const Board = ({
   );
 
   return (
-    <div className="flex h-full w-full">
+    <div
+      {...backdropProps(background)}
+      className="relative isolate flex h-full w-full"
+    >
+      <SurfaceBackground current={background} />
       <ProjectsSplit
         topClassName="overflow-hidden pt-10 max-sm:pt-24"
         projectLink={ProjectLink}
@@ -596,11 +719,12 @@ export const Board = ({
           onScrollDateChange={onScrollDateChange}
           onVisibleDaysChange={handleVisibleDaysChange}
           onTaskAdd={handleAddTask}
+          background={background}
         />
       </ProjectsSplit>
 
       {/* Phones open details full screen instead. */}
-      <div className="hidden h-full sm:block">
+      <div className="absolute inset-y-0 right-0 hidden sm:block">
         <ItemDetails />
       </div>
     </div>

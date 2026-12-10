@@ -10,6 +10,7 @@ import {
   registeredSpaceSyncableTableNameMap,
   registeredSpaceSyncableTables,
   scheduledTodoTasksTable,
+  dailyTaskCountsTable,
   searchIndexTables,
   spaceMigrationsTable,
 } from "@will-be-done/slices/space";
@@ -39,6 +40,7 @@ export const spaceDBConfig = (dbId: string) => {
       ...registeredSpaceSyncableTables,
       projectSectionTaskStatsTable,
       scheduledTodoTasksTable,
+      dailyTaskCountsTable,
       ...searchIndexTables,
       spaceMigrationsTable,
       changesTable,

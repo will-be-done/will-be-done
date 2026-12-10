@@ -36,13 +36,23 @@ import {
   type TaskTemplate,
 } from "./tables";
 import {
+  BackgroundOwnerNotFoundError,
+  InvalidBackgroundError,
   attachmentSiblings,
   attachmentUsages,
   attachToItem,
   createAttachment,
   deleteAttachments,
   itemAttachments,
+  background,
+  backgroundAttachmentIds,
+  dailyBackgroundAttachmentId,
+  mindmapBackgroundParentId,
+  projectBackgroundParentId,
+  timelineBackgroundParentId,
   removeItemAttachment,
+  setBackground,
+  setBackgroundPanelOpacity,
   setItemCoverAttachment,
   setAttachmentImageSize,
 } from "./attachments";
@@ -55,8 +65,17 @@ import {
   updateTemplate,
 } from "./taskTemplates";
 import { getSpaceBackup, loadSpaceBackup } from "./backup";
+import { presetBackgroundAttachmentId } from "./presetBackgrounds";
+import { setDefaultBackgrounds } from "./defaultBackgrounds";
+import { migratePresetBackgroundFiles } from "./attachments";
+import { spaceMigrationsTable } from "./tables";
 import { insertItemCopies } from "./selection";
 import { deleteItemsByIds } from "./items";
+import {
+  createInboxIfNotExists,
+  createProject,
+  deleteProjects,
+} from "./projects";
 import {
   convertMindmapNodeToNote,
   convertMindmapNodeToTopic,
@@ -212,7 +231,9 @@ function createDB() {
   const db = new DB(new BptreeInmemDriver(), {
     traits: [dbIdTrait("space", "a0000000-0000-4000-8000-000000000001")],
   });
-  execSync(db.loadTables(registeredSpaceSyncableTables));
+  execSync(
+    db.loadTables([...registeredSpaceSyncableTables, spaceMigrationsTable]),
+  );
   syncDispatch(db, seed({}));
   return db;
 }
@@ -244,6 +265,10 @@ function addFile(db: HyperDB, id: string, parentId?: string) {
     }),
   );
 }
+
+const attachmentIdOf = (
+  current: { kind: string; attachment?: { id: string } } | undefined,
+) => current?.attachment?.id;
 
 describe("attachments", () => {
   test.each([
@@ -1009,7 +1034,6 @@ describe("attachments", () => {
     addFile(db, "bad");
     expect(() => setSize("bad", 0, 10)).toThrow("width");
     expect(() => setSize("bad", 10, 2 ** 53)).toThrow("height");
-
     const sizes = (target: HyperDB) =>
       Object.fromEntries(
         read(target).attachments.map((a) => [a.id, [a.width, a.height]]),
@@ -1099,6 +1123,395 @@ describe("attachments", () => {
 
     syncDispatch(db, deleteAttachments({ ids: ["f1"] }));
     expect(read(db).links).toEqual([]);
+  });
+
+  test("a background ID is the image its surface shows", () => {
+    const db = createDB();
+    const idOf = () =>
+      selectSync(db, {
+        selector: backgroundAttachmentIds,
+        args: { parentIds: ["project:p1"] },
+      })["project:p1"];
+
+    // A link can outlive its file when another device deleted it.
+    syncDispatch(db, insertBackgroundLink({ attachmentId: "gone" }));
+    expect(idOf()).toBeNull();
+
+    syncDispatch(
+      db,
+      createAttachment({
+        attachment: {
+          id: "gone",
+          name: "gone.txt",
+          mimeType: "text/plain",
+          size: 3,
+          sha256,
+        },
+      }),
+    );
+    expect(idOf()).toBeNull();
+  });
+
+  test("a surface's background is its last background link", () => {
+    const db = createDB();
+    const project = syncDispatch(
+      db,
+      createProject({ project: { title: "P" }, position: "append" }),
+    );
+    const parentId = projectBackgroundParentId(project.id);
+    const backgroundOf = (target: HyperDB, id: string) =>
+      attachmentIdOf(
+        selectSync(target, { selector: background, args: { parentId: id } }),
+      );
+    const set = (id: string, attachmentId: string | null) =>
+      syncDispatch(db, setBackground({ parentId: id, attachmentId }));
+    addFile(db, "f1");
+    addFile(db, "f2");
+
+    set(parentId, "f1");
+    expect(backgroundOf(db, parentId)).toBe("f1");
+    set(parentId, "f2");
+    expect(backgroundOf(db, parentId)).toBe("f2");
+    expect(read(db).links.map((link) => link.attachmentId)).toEqual(["f2"]);
+
+    // Deleting the file removes the background with it.
+    syncDispatch(db, deleteAttachments({ ids: ["f2"] }));
+    expect(backgroundOf(db, parentId)).toBeUndefined();
+
+    set(parentId, "f1");
+    set(parentId, null);
+    expect(backgroundOf(db, parentId)).toBeUndefined();
+    expect(read(db).links).toEqual([]);
+
+    expect(() => set(projectBackgroundParentId("missing"), "f1")).toThrow(
+      BackgroundOwnerNotFoundError,
+    );
+    expect(() => set("calendar", "f1")).toThrow(BackgroundOwnerNotFoundError);
+  });
+
+  test("the timeline can show the photo of the day, and only the timeline", () => {
+    const db = createDB();
+    const project = syncDispatch(
+      db,
+      createProject({ project: { title: "P" }, position: "append" }),
+    );
+    const timeline = () =>
+      selectSync(db, {
+        selector: background,
+        args: { parentId: timelineBackgroundParentId },
+      });
+    const set = (attachmentId: string | null) =>
+      syncDispatch(
+        db,
+        setBackground({ parentId: timelineBackgroundParentId, attachmentId }),
+      );
+    addFile(db, "f1");
+
+    set(dailyBackgroundAttachmentId);
+    expect(timeline()).toEqual({ kind: "daily", panelOpacity: undefined });
+    syncDispatch(
+      db,
+      setBackgroundPanelOpacity({
+        parentId: timelineBackgroundParentId,
+        panelOpacity: 0.5,
+      }),
+    );
+    set("f1");
+    expect(attachmentIdOf(timeline())).toBe("f1");
+    expect(timeline()?.panelOpacity).toBe(0.5);
+    set(dailyBackgroundAttachmentId);
+    expect(timeline()).toEqual({ kind: "daily", panelOpacity: 0.5 });
+
+    const backup = selectSync(db, { selector: getSpaceBackup, args: {} });
+    const restored = new DB(new BptreeInmemDriver(), {
+      traits: [dbIdTrait("space", "b0000000-0000-4000-8000-000000000003")],
+    });
+    execSync(restored.loadTables(registeredSpaceSyncableTables));
+    syncDispatch(restored, loadSpaceBackup({ backup }));
+    expect(
+      selectSync(restored, {
+        selector: background,
+        args: { parentId: timelineBackgroundParentId },
+      }),
+    ).toEqual({ kind: "daily", panelOpacity: 0.5 });
+
+    set(null);
+    expect(timeline()).toBeUndefined();
+    expect(() =>
+      syncDispatch(
+        db,
+        setBackground({
+          parentId: projectBackgroundParentId(project.id),
+          attachmentId: dailyBackgroundAttachmentId,
+        }),
+      ),
+    ).toThrow(InvalidBackgroundError);
+  });
+
+  test("any surface can show a preset by ID, and backups keep it", () => {
+    const db = createDB();
+    const inbox = syncDispatch(db, createInboxIfNotExists({}));
+    const parentId = projectBackgroundParentId(inbox.id);
+    const wave = presetBackgroundAttachmentId("vYc1k5x_f7I");
+
+    syncDispatch(db, setBackground({ parentId, attachmentId: wave }));
+    expect(
+      selectSync(db, { selector: background, args: { parentId } }),
+    ).toMatchObject({ kind: "preset", preset: { id: "vYc1k5x_f7I" } });
+    expect(
+      selectSync(db, {
+        selector: backgroundAttachmentIds,
+        args: { parentIds: [parentId] },
+      })[parentId],
+    ).toBe(wave);
+    expect(() =>
+      syncDispatch(
+        db,
+        setBackground({ parentId, attachmentId: "preset:unknown" }),
+      ),
+    ).toThrow(InvalidBackgroundError);
+
+    const backup = selectSync(db, { selector: getSpaceBackup, args: {} });
+    const restored = new DB(new BptreeInmemDriver(), {
+      traits: [dbIdTrait("space", "b0000000-0000-4000-8000-000000000004")],
+    });
+    execSync(restored.loadTables(registeredSpaceSyncableTables));
+    syncDispatch(restored, loadSpaceBackup({ backup }));
+    const restoredInbox = syncDispatch(restored, createInboxIfNotExists({}));
+    expect(
+      selectSync(restored, {
+        selector: background,
+        args: { parentId: projectBackgroundParentId(restoredInbox.id) },
+      }),
+    ).toMatchObject({ kind: "preset", preset: { id: "vYc1k5x_f7I" } });
+  });
+
+  test("backgrounds showing an uploaded preset move to its preset ID once", () => {
+    const db = createDB();
+    const inbox = syncDispatch(db, createInboxIfNotExists({}));
+    const inboxParent = projectBackgroundParentId(inbox.id);
+    syncDispatch(
+      db,
+      createAttachment({
+        attachment: {
+          id: "wave",
+          name: "Photo by Joachim Lesne on Unsplash (vYc1k5x_f7I).webp",
+          mimeType: "image/webp",
+          size: 3,
+          sha256,
+        },
+      }),
+    );
+    addFile(db, "f1");
+    syncDispatch(
+      db,
+      setBackground({ parentId: inboxParent, attachmentId: "wave" }),
+    );
+    syncDispatch(
+      db,
+      setBackgroundPanelOpacity({ parentId: inboxParent, panelOpacity: 0.4 }),
+    );
+    syncDispatch(
+      db,
+      setBackground({
+        parentId: timelineBackgroundParentId,
+        attachmentId: "f1",
+      }),
+    );
+
+    const linkIdOf = (parentId: string) =>
+      read(db).links.find((link) => link.parentId === parentId)?.id;
+    const inboxLinkId = linkIdOf(inboxParent);
+    syncDispatch(db, migratePresetBackgroundFiles({}));
+    // Same row, so a removal from a device that has not migrated deletes it.
+    expect(linkIdOf(inboxParent)).toBe(inboxLinkId);
+    const backgroundOf = (parentId: string) =>
+      selectSync(db, { selector: background, args: { parentId } });
+    expect(backgroundOf(inboxParent)).toMatchObject({
+      kind: "preset",
+      preset: { id: "vYc1k5x_f7I" },
+      panelOpacity: 0.4,
+    });
+    expect(attachmentIdOf(backgroundOf(timelineBackgroundParentId))).toBe("f1");
+
+    // Applied once: a preset file picked later by an older client stays.
+    syncDispatch(
+      db,
+      setBackground({ parentId: inboxParent, attachmentId: "wave" }),
+    );
+    syncDispatch(db, migratePresetBackgroundFiles({}));
+    expect(attachmentIdOf(backgroundOf(inboxParent))).toBe("wave");
+  });
+
+  test("the default background fills only an empty timeline", () => {
+    const timeline = (db: HyperDB) =>
+      read(db).links.map(({ parentId, attachmentId }) => [
+        parentId,
+        attachmentId,
+      ]);
+
+    const fresh = createDB();
+    syncDispatch(fresh, createInboxIfNotExists({}));
+    syncDispatch(fresh, setDefaultBackgrounds({ timelineDaily: false }));
+    expect(timeline(fresh)).toEqual([
+      [timelineBackgroundParentId, "preset:mmcSaJrRuCM"],
+    ]);
+
+    const daily = createDB();
+    syncDispatch(daily, setDefaultBackgrounds({ timelineDaily: true }));
+    expect(timeline(daily)).toEqual([
+      [timelineBackgroundParentId, dailyBackgroundAttachmentId],
+    ]);
+
+    const chosen = createDB();
+    addFile(chosen, "f1");
+    syncDispatch(
+      chosen,
+      setBackground({
+        parentId: timelineBackgroundParentId,
+        attachmentId: "f1",
+      }),
+    );
+    syncDispatch(chosen, setDefaultBackgrounds({ timelineDaily: true }));
+    expect(timeline(chosen)).toEqual([[timelineBackgroundParentId, "f1"]]);
+  });
+
+  test("a background keeps its panel opacity when its image is replaced", () => {
+    const db = createDB();
+    const panelOpacityOf = () =>
+      selectSync(db, {
+        selector: background,
+        args: { parentId: timelineBackgroundParentId },
+      })?.panelOpacity;
+    const setOpacity = (panelOpacity: number) =>
+      syncDispatch(
+        db,
+        setBackgroundPanelOpacity({
+          parentId: timelineBackgroundParentId,
+          panelOpacity,
+        }),
+      );
+    addFile(db, "f1");
+    addFile(db, "f2");
+
+    setOpacity(0.3);
+    expect(panelOpacityOf()).toBeUndefined();
+
+    syncDispatch(
+      db,
+      setBackground({
+        parentId: timelineBackgroundParentId,
+        attachmentId: "f1",
+      }),
+    );
+    expect(panelOpacityOf()).toBeUndefined();
+    setOpacity(0.3);
+    expect(panelOpacityOf()).toBe(0.3);
+
+    syncDispatch(
+      db,
+      setBackground({
+        parentId: timelineBackgroundParentId,
+        attachmentId: "f2",
+      }),
+    );
+    expect(panelOpacityOf()).toBe(0.3);
+
+    expect(() => setOpacity(1.5)).toThrow("Panel opacity must be within 0..1");
+  });
+
+  test("backgrounds are listed under their surface and go with it", () => {
+    const db = createDB();
+    const project = syncDispatch(
+      db,
+      createProject({ project: { title: "P" }, position: "append" }),
+    );
+    const mindmap = syncDispatch(db, createMindmap({ title: "M" }));
+    addFile(db, "f1");
+    const parentIds = [
+      projectBackgroundParentId(project.id),
+      mindmapBackgroundParentId(mindmap.id),
+      timelineBackgroundParentId,
+    ];
+    // An unnamed map goes by its center topic, as everywhere else.
+    const unnamed = syncDispatch(db, createMindmap({}));
+    syncDispatch(
+      db,
+      updateMindmapNode({ id: unnamed.id, node: { title: "Roadmap" } }),
+    );
+    parentIds.push(mindmapBackgroundParentId(unnamed.id));
+    for (const parentId of parentIds) {
+      syncDispatch(db, setBackground({ parentId, attachmentId: "f1" }));
+    }
+
+    expect(
+      selectSync(db, {
+        selector: attachmentUsages,
+        args: { attachmentIds: ["f1"] },
+      }).f1,
+    ).toEqual(
+      expect.arrayContaining(
+        [
+          [parentIds[0], "P"],
+          [parentIds[1], "M"],
+          [parentIds[2], "Timeline"],
+          [parentIds[3], "Roadmap"],
+        ].map(([parentId, title]) => ({
+          parentType: attachmentBackgroundType,
+          parentId,
+          title,
+          trashed: false,
+        })),
+      ),
+    );
+
+    syncDispatch(db, deleteProjects({ ids: [project.id] }));
+    syncDispatch(db, deleteMindmap({ id: mindmap.id }));
+    syncDispatch(db, deleteMindmap({ id: unnamed.id }));
+    expect(read(db).links.map((link) => link.parentId)).toEqual([
+      timelineBackgroundParentId,
+    ]);
+  });
+
+  test("backups restore backgrounds, the inbox's included", () => {
+    const db = createDB();
+    const inbox = syncDispatch(db, createInboxIfNotExists({}));
+    const mindmap = syncDispatch(db, createMindmap({}));
+    addFile(db, "f1");
+    for (const parentId of [
+      projectBackgroundParentId(inbox.id),
+      mindmapBackgroundParentId(mindmap.id),
+      timelineBackgroundParentId,
+    ]) {
+      syncDispatch(db, setBackground({ parentId, attachmentId: "f1" }));
+      syncDispatch(
+        db,
+        setBackgroundPanelOpacity({ parentId, panelOpacity: 0.4 }),
+      );
+    }
+    const backup = selectSync(db, { selector: getSpaceBackup, args: {} });
+
+    // Another space derives another inbox ID.
+    const restored = new DB(new BptreeInmemDriver(), {
+      traits: [dbIdTrait("space", "b0000000-0000-4000-8000-000000000002")],
+    });
+    execSync(restored.loadTables(registeredSpaceSyncableTables));
+    syncDispatch(restored, loadSpaceBackup({ backup }));
+    const restoredInbox = syncDispatch(restored, createInboxIfNotExists({}));
+
+    expect(restoredInbox.id).not.toBe(inbox.id);
+    for (const parentId of [
+      projectBackgroundParentId(restoredInbox.id),
+      mindmapBackgroundParentId(mindmap.id),
+      timelineBackgroundParentId,
+    ]) {
+      const restoredBackground = selectSync(restored, {
+        selector: background,
+        args: { parentId },
+      });
+      expect(attachmentIdOf(restoredBackground)).toBe("f1");
+      expect(restoredBackground?.panelOpacity).toBe(0.4);
+    }
   });
 
   // Text edits are not undo steps, so undoing file changes would leave

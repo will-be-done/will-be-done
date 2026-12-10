@@ -28,6 +28,7 @@ import {
   Settings2,
 } from "lucide-react";
 import { initDbStore } from "@/store/load";
+import { requestDefaultBackgrounds } from "@/components/Background/defaultBackgrounds";
 import { type SubscribableDB } from "@will-be-done/hyperdb";
 import { DBProvider } from "@will-be-done/hyperdb/react";
 import {
@@ -118,6 +119,7 @@ function SpacePageComponent() {
     if (!name?.trim()) return;
 
     const space = await dispatch(createSpace({ name: name }));
+    requestDefaultBackgrounds(space.id);
     captureWebAnalytics({
       name: "space_created",
       properties: { creation_method: "web" },

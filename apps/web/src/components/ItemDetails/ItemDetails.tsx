@@ -13,6 +13,7 @@ import { ItemPeek } from "@/components/ItemPage/ItemPopup.tsx";
 import { useItemPeek } from "@/components/ItemPage/useItemPeek.ts";
 import { Route as SpaceRoute } from "@/routes/spaces.$spaceId.tsx";
 import { useItemDetailsEditing } from "./useItemDetailsEditing.ts";
+import { MindmapsRowItemIdProvider } from "@/components/Mindmap/ItemMindmapsRow.tsx";
 import { useItemReplacement } from "./useItemReplacement.ts";
 import { cn } from "@/lib/utils";
 import { useAsyncSelector } from "@will-be-done/hyperdb/react";
@@ -55,6 +56,9 @@ const isListItemType = (type: string): type is ListItemType =>
   type === stashEntryType;
 
 // ─── Main sidebar panel ──────────────────────────────────────────────────────
+
+// Matches the panel's inset-2, where the resize handle sits.
+const panelInset = 8;
 
 export function ItemDetails() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -140,7 +144,7 @@ export function ItemDetails() {
     (clientX: number) => {
       const rootRight =
         rootRef.current?.getBoundingClientRect().right ?? window.innerWidth;
-      setWidth(rootRight - clientX);
+      setWidth(rootRight - clientX + panelInset);
     },
     [setWidth],
   );
@@ -153,9 +157,16 @@ export function ItemDetails() {
     ? "transition-colors"
     : "transition-[right,colors] duration-300 ease-out";
 
+  const [mindmapsRowItemId, setMindmapsRowItemId] = useState<string | null>(
+    null,
+  );
+  const loadMindmapsRow = () => setMindmapsRowItemId(focusedItem?.id ?? null);
+
   return (
     <div
       ref={rootRef}
+      onPointerMove={loadMindmapsRow}
+      onFocusCapture={loadMindmapsRow}
       className={cn(
         "relative h-full flex-shrink-0 z-1000",
         widthTransitionClass,
@@ -167,13 +178,14 @@ export function ItemDetails() {
       {/* Toggle button */}
       <button
         type="button"
+        aria-label={isPanelOpen ? "Hide item details" : "Show item details"}
         onClick={toggle}
         className={cn(
-          "absolute top-1/2 -translate-y-1/2 z-10 w-3 h-6 bg-task-panel border border-task-panel-ring/40 border-r-0 rounded-l-md flex justify-center items-center cursor-pointer hover:brightness-125 focus:outline-none",
+          "absolute top-1/2 -translate-y-1/2 z-30 w-3 h-6 bg-task-panel border border-task-panel-ring/40 border-r-0 rounded-l-md flex justify-center items-center cursor-pointer hover:brightness-125 focus:outline-none",
           buttonTransitionClass,
         )}
         style={{
-          right: `${panelWidth}px`,
+          right: `${Math.max(panelWidth - panelInset, 0)}px`,
         }}
       >
         <svg
@@ -199,13 +211,7 @@ export function ItemDetails() {
 
       {/* Panel content */}
       <div
-        className={cn(
-          "absolute right-0 top-0 h-full",
-          widthTransitionClass,
-          "bg-task-panel/95 backdrop-blur-sm safari:bg-task-panel safari:backdrop-blur-none",
-          isPanelOpen && "border-l border-task-panel-ring/20",
-          "overflow-hidden",
-        )}
+        className={cn("absolute right-0 top-0 h-full", widthTransitionClass)}
         style={{
           width: `${panelWidth}px`,
         }}
@@ -216,85 +222,94 @@ export function ItemDetails() {
             onResizePosition={handleResize}
             onResizeStart={() => setIsResizing(true)}
             onResizeEnd={() => setIsResizing(false)}
-            className="left-0 top-0"
+            className="left-2 inset-y-2 after:inset-y-3 after:bg-transparent"
           />
         )}
         <div
-          aria-hidden={!isPanelOpen}
-          data-testid="item-details-panel"
           className={cn(
-            "h-full transition-[transform,opacity] duration-300 ease-out",
-            isPanelOpen
-              ? "translate-x-0 opacity-100"
-              : "translate-x-6 opacity-0 pointer-events-none",
+            "absolute inset-2 overflow-hidden rounded-xl bg-task-panel/95 backdrop-blur-sm safari:bg-task-panel safari:backdrop-blur-none",
+            isPanelOpen && "ring-1 ring-task-panel-ring/20",
           )}
-          style={{ width: `${width}px` }}
         >
-          <AttachmentDropZone
-            parent={
-              focusedItem
-                ? { parentType: focusedItem.type, parentId: focusedItem.id }
-                : focusedTopic
-                  ? { parentType: mindmapNodeType, parentId: focusedTopic.id }
-                  : undefined
-            }
-            className="h-full"
+          <div
+            aria-hidden={!isPanelOpen}
+            data-testid="item-details-panel"
+            className={cn(
+              "h-full transition-[transform,opacity] duration-300 ease-out",
+              isPanelOpen
+                ? "translate-x-0 opacity-100"
+                : "translate-x-6 opacity-0 pointer-events-none",
+            )}
+            style={{ width: `${width - 2 * panelInset}px` }}
           >
-            <ScrollArea rootClassName="h-full">
-              {/* Header */}
-              <div className="flex items-center gap-2 px-3 py-2 border-b border-task-panel-divider">
-                <span className="text-content-tinted text-xs font-medium flex-1">
-                  Item Details
-                </span>
-                {focusedItem && (
-                  <button
-                    type="button"
-                    title="Open in popup"
-                    aria-label="Open in popup"
-                    onClick={() => openPeek(focusedItem.id)}
-                    className="-my-1 cursor-pointer rounded p-1 text-content-tinted transition-colors hover:bg-task-panel-hover hover:text-content"
-                  >
-                    <PanelTop className="h-3.5 w-3.5" />
-                  </button>
-                )}
-                {focusedItem && (
-                  <Link
-                    {...itemPageLocation(spaceId, focusedItem)}
-                    title="Open as page"
-                    aria-label="Open as page"
-                    className="-my-1 cursor-pointer rounded p-1 text-content-tinted transition-colors hover:bg-task-panel-hover hover:text-content"
-                  >
-                    <Maximize2 className="h-3.5 w-3.5" />
-                  </Link>
-                )}
-              </div>
+            <AttachmentDropZone
+              parent={
+                focusedItem
+                  ? { parentType: focusedItem.type, parentId: focusedItem.id }
+                  : focusedTopic
+                    ? { parentType: mindmapNodeType, parentId: focusedTopic.id }
+                    : undefined
+              }
+              className="h-full"
+            >
+              <ScrollArea rootClassName="h-full">
+                {/* Header */}
+                <div className="flex items-center gap-2 px-3 py-2 border-b border-task-panel-divider">
+                  <span className="text-content-tinted text-xs font-medium flex-1">
+                    Item Details
+                  </span>
+                  {focusedItem && (
+                    <button
+                      type="button"
+                      title="Open in popup"
+                      aria-label="Open in popup"
+                      onClick={() => openPeek(focusedItem.id)}
+                      className="-my-1 cursor-pointer rounded p-1 text-content-tinted transition-colors hover:bg-task-panel-hover hover:text-content"
+                    >
+                      <PanelTop className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  {focusedItem && (
+                    <Link
+                      {...itemPageLocation(spaceId, focusedItem)}
+                      title="Open as page"
+                      aria-label="Open as page"
+                      className="-my-1 cursor-pointer rounded p-1 text-content-tinted transition-colors hover:bg-task-panel-hover hover:text-content"
+                    >
+                      <Maximize2 className="h-3.5 w-3.5" />
+                    </Link>
+                  )}
+                </div>
 
-              <Suspense fallback={null}>
-                {focusedItem ? (
-                  <ItemDetailsBody
-                    item={focusedItem}
-                    isEditingTitle={isEditingTitle}
-                    setIsEditingTitle={setIsEditingTitle}
-                    isEditingDescription={isEditingDescription}
-                    setIsEditingDescription={setIsEditingDescription}
-                    replaceItem={replaceItem}
-                  />
-                ) : focusedTopic ? (
-                  <TopicBody
-                    node={focusedTopic}
-                    isEditingTitle={isEditingTitle}
-                    setIsEditingTitle={setIsEditingTitle}
-                    isEditingDescription={isEditingDescription}
-                    setIsEditingDescription={setIsEditingDescription}
-                  />
-                ) : (
-                  <div className="flex items-center justify-center h-32 text-content-tinted/50 text-sm">
-                    Select a task
-                  </div>
-                )}
-              </Suspense>
-            </ScrollArea>
-          </AttachmentDropZone>
+                <Suspense fallback={null}>
+                  {focusedItem ? (
+                    <MindmapsRowItemIdProvider value={mindmapsRowItemId}>
+                      <ItemDetailsBody
+                        item={focusedItem}
+                        isEditingTitle={isEditingTitle}
+                        setIsEditingTitle={setIsEditingTitle}
+                        isEditingDescription={isEditingDescription}
+                        setIsEditingDescription={setIsEditingDescription}
+                        replaceItem={replaceItem}
+                      />
+                    </MindmapsRowItemIdProvider>
+                  ) : focusedTopic ? (
+                    <TopicBody
+                      node={focusedTopic}
+                      isEditingTitle={isEditingTitle}
+                      setIsEditingTitle={setIsEditingTitle}
+                      isEditingDescription={isEditingDescription}
+                      setIsEditingDescription={setIsEditingDescription}
+                    />
+                  ) : (
+                    <div className="flex items-center justify-center h-32 text-content-tinted/50 text-sm">
+                      Select a task
+                    </div>
+                  )}
+                </Suspense>
+              </ScrollArea>
+            </AttachmentDropZone>
+          </div>
         </div>
       </div>
       <ItemPeek />

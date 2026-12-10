@@ -37,6 +37,10 @@
   --color-panel: oklch(37.2% 0.045 257 / 0.8);
   --color-panel-tinted: oklch(27.9% 0.041 259 / 0.8);
   --color-panel-tinted-opaque: oklch(27.9% 0.041 259);
+  /* A column or section holding its header and cards. */
+  --color-column-panel: oklch(19% 0.03 260);
+  /* Deeper mindmap nodes: panel-tinted, lighter. */
+  --color-mindmap-node: oklch(27.9% 0.041 259 / 0.56);
   --color-panel-hover: oklch(38% 0.045 257 / 0.8);
 
   /* Done state - neutral gray, clearly different */
@@ -68,8 +72,9 @@
   --color-subheader: var(--color-slate-300);
   --color-notice: var(--color-amber-400);
 
-  /* Popover/calendar - semi-transparent with blur */
-  --color-popover: oklch(27.9% 0.037 260 / 0.05);
+  /* Menus, popovers, and dialogs share the search panel's solid fill, which
+     reads over background images too. */
+  --color-popover: oklch(13% 0.025 260);
   --color-popover-calendar: oklch(27.9% 0.037 260 / 0.05);
   --color-task-dropdown: oklch(19% 0.034 260);
   --color-calendar-header: var(--color-slate-200);
@@ -268,6 +273,63 @@
   --sidebar-accent-foreground: hsl(210 40% 98%);
   --sidebar-border: rgba(255, 255, 255, 0.08);
   --sidebar-ring: hsl(217 91% 60%);
+}
+
+/* Project colors tint cards through --project-tint, set per card from
+   projectTintStyle(); inline so the mix resolves on the card, not :root. The
+   tint takes the panels' opacity (--tint-opacity), or it would stay visible at
+   0%. */
+@theme inline {
+  --color-project-tint: color-mix(
+    in oklab,
+    color-mix(
+        in oklab,
+        var(--project-tint),
+        transparent calc(100% - var(--tint-opacity, 1) * 100%)
+      )
+      22%,
+    var(--color-panel)
+  );
+  --color-project-tint-hover: color-mix(
+    in oklab,
+    color-mix(
+        in oklab,
+        var(--project-tint),
+        transparent calc(100% - var(--tint-opacity, 1) * 100%)
+      )
+      30%,
+    var(--color-panel)
+  );
+  /* The card's footer: the same tint over the darker footer panel. */
+  --color-project-tint-footer: color-mix(
+    in oklab,
+    color-mix(
+        in oklab,
+        var(--project-tint),
+        transparent calc(100% - var(--tint-opacity, 1) * 100%)
+      )
+      22%,
+    var(--color-panel-tinted)
+  );
+}
+
+/* Over a background image, panels take the opacity chosen for it
+   (--panel-opacity, see backdropProps()); the colors repeat the theme's. The
+   sidebar's wrapper reads it from the root for a window-wide background. */
+[data-backdrop],
+[data-slot="sidebar-wrapper"]:has([data-backdrop]) {
+  --color-panel: oklch(37.2% 0.045 257 / var(--panel-opacity, 1));
+  --color-panel-tinted: oklch(27.9% 0.041 259 / var(--panel-opacity, 1));
+  --color-panel-hover: oklch(38% 0.045 257 / var(--panel-opacity, 1));
+  --color-done-panel: oklch(27.4% 0.005 286 / var(--panel-opacity, 1));
+  --color-done-panel-tinted: oklch(21% 0.006 286 / var(--panel-opacity, 1));
+  --color-nature-red: oklch(28% 0.06 15 / var(--panel-opacity, 1));
+  --color-nature-green: oklch(28% 0.05 155 / var(--panel-opacity, 1));
+  --color-column-panel: oklch(19% 0.03 260 / var(--panel-opacity, 1));
+  /* Only here: the root's --panel-opacity also reaches opaque panels. */
+  --tint-opacity: var(--panel-opacity, 1);
+  /* Deeper mindmap nodes drop their lighter fill to match the slider. */
+  --color-mindmap-node: var(--color-panel-tinted);
 }
 
 @theme inline {

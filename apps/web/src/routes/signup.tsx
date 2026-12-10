@@ -114,8 +114,7 @@ function SignupPage() {
   const registerMutation = useMutation(
     trpc.register.mutationOptions({
       onSuccess: (result) => {
-        authUtils.setToken(result.token);
-        authUtils.setUserId(result.userId);
+        authUtils.setSession(result);
         identifyWebAnalyticsUser(result.userId);
 
         void navigate({ to: "/spaces" });

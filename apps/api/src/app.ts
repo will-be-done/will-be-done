@@ -1,3 +1,4 @@
+import { dailyBackgroundLoop } from "./dailyBackground/dailyBackground";
 import { Context, Effect, Layer } from "effect";
 import { createBackendAnalytics, type BackendAnalytics } from "./analytics";
 import { createAppRouter } from "./appRouter";
@@ -132,6 +133,7 @@ export class ApiServer extends Context.Service<
               accountEmail: accountEmail?.service,
               analytics,
               calendars,
+              dailyBackgroundEnabled: Boolean(env.WBD_UNSPLASH_ACCESS_KEY),
             }),
             mainDB,
             rateLimit: {
@@ -180,6 +182,16 @@ const CalendarSyncLive = Layer.effectDiscard(
       Effect.provideContext(calendars),
       Effect.forkScoped,
     );
+  }),
+);
+
+// Keeps the photo of the day fresh when Unsplash is configured.
+const DailyBackgroundLive = Layer.effectDiscard(
+  Effect.gen(function* () {
+    yield* ApiServer;
+    const accessKey = (yield* AppEnv).WBD_UNSPLASH_ACCESS_KEY;
+    if (!accessKey) return;
+    yield* dailyBackgroundLoop(accessKey).pipe(Effect.forkScoped);
   }),
 );
 
@@ -278,6 +290,7 @@ export const AppLive = Layer.mergeAll(
   BackupWorkerLive,
   AttachmentCleanupLive,
   CalendarSyncLive,
+  DailyBackgroundLive,
 ).pipe(
   Layer.provideMerge(ApiServer.layer),
   Layer.provideMerge(

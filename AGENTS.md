@@ -67,6 +67,27 @@ sync, auth, and the v1 HTTP API. Sync rules live in `docs/sync.md`.
    place. Schema and storage changes need a migration path for existing local data and existing
    synced clients; never assume a fresh database.
 
+# Spec before code
+
+The first message of a thread that asks to build or change something starts in plan mode: read
+the code, ask, and propose. Edit nothing until the user approves the plan. Skip this only for
+review follow-ups, process work (commit, rebase, release), or when the user says to just do it.
+In Claude Code, call `EnterPlanMode`; other agents follow the same rule without the tool.
+
+Write a proposal and stop for sign-off before coding when a change adds or alters a table,
+field, sync behavior, permission, storage migration, or v1 API, or when the request leaves a
+product decision open. UI polish, bug fixes, and review follow-ups only need the plan above.
+
+- Put it in `docs/proposals/<branch-slug>.md`, at most one screen: the problem, the scope and what
+  is out of scope, decisions with a one-line reason each, open questions, and which surfaces from
+  "Hit every surface" apply.
+- Ask the open questions and wait, using the `grilling` skill: one numbered round at a time, each
+  with your recommended answer. Do not answer them yourself and build.
+- The file is the source of truth for the branch. When a decision changes in chat, edit the file
+  in the same turn. After a context compaction or in a new thread, reread it before continuing.
+- Before the PR merges, move decisions a maintainer still needs into the relevant `docs/` file
+  (see Documentation) and delete the proposal.
+
 # Hit every surface
 
 The most common defect is a change that works on the path you tested and is missing everywhere
@@ -88,6 +109,31 @@ else. Before calling work done, walk this list and say which entries applied:
 
 If you are interacting with HyperDB(@will-be-done/hyperdb), read small guide what is it, and how
 to work with it at @.guides/hyperdb.md
+
+User actions and the selectors views render must run in memory. A memory-only command finishes
+synchronously, with no frame of delay. One that reads storage awaits it, and inside a transaction
+it holds the HybridDB write lock, so every other write waits too. Tables preloaded in
+`apps/web/src/store/configs.ts` read from memory; the rest (mindmaps, the search index, sync
+change records) read from storage. A read of a table that isn't preloaded belongs off the path of
+a tap, for example loaded lazily in a component that is not on screen yet.
+
+HyperDB records this per trace: `sync` (nothing awaited, including lock waits and the commit),
+`inMem` (every select came from memory), and `awaited` (the first thing it waited on). In dev, or
+with the devtool enabled, the web app exposes the devtool's data as JSON on
+`globalThis.__hyperdbTraces` (from Playwright: `page.evaluate`; from a preview: evaluate in the
+page):
+
+```js
+__hyperdbTraces.help(); // the API and field meanings
+__hyperdbTraces.clear(); // then do the step under test
+__hyperdbTraces.traces({ db: "space", name: "createTaskInSection" }); // { sync, inMem, awaited, ... }
+__hyperdbTraces.traces({ db: "space", notInMem: true }); // everything that touched storage or waited
+__hyperdbTraces.trace(id).callTree; // nested selectors and queries, each marked in-mem or persist
+```
+
+DB labels are `space`, `user`, and `*-cache`/`*-migration` for internals. A new user-triggered
+action should trace `sync: true, inMem: true`; `e2e/instant-task-creation.spec.ts` checks this for
+task creation and shows how to assert it.
 
 # Sync Protocol
 

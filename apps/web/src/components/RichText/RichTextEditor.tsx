@@ -229,19 +229,34 @@ export function RichTextEditor({
   const [initialCaretOffset] = useState(caretOffset);
   useLayoutEffect(() => {
     if (!autoFocus || !editor || editor.isDestroyed) return;
-    const { doc: editorDoc } = editor.state;
-    const pos =
-      initialCaretOffset === undefined
-        ? undefined
-        : posAtTextOffset(editorDoc, initialCaretOffset);
-    if (pos === undefined) {
-      focusEnd();
-      return;
-    }
-    editor.view.focus();
-    editor.view.dispatch(
-      editor.state.tr.setSelection(TextSelection.create(editorDoc, pos)),
-    );
+    let cancelled = false;
+    let frame: number | undefined;
+    // EditorContent can attach or reattach the editable DOM after this commit.
+    const focusInitial = (retry: boolean) => {
+      if (cancelled || editor.isDestroyed) return;
+      if (!editor.view.dom.isConnected) {
+        if (retry) frame = requestAnimationFrame(() => focusInitial(false));
+        return;
+      }
+      const { doc: editorDoc } = editor.state;
+      const pos =
+        initialCaretOffset === undefined
+          ? undefined
+          : posAtTextOffset(editorDoc, initialCaretOffset);
+      if (pos === undefined) {
+        focusEnd();
+        return;
+      }
+      editor.view.focus();
+      editor.view.dispatch(
+        editor.state.tr.setSelection(TextSelection.create(editorDoc, pos)),
+      );
+    };
+    queueMicrotask(() => focusInitial(true));
+    return () => {
+      cancelled = true;
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
   }, [autoFocus, editor, focusEnd, initialCaretOffset]);
 
   useImperativeHandle(

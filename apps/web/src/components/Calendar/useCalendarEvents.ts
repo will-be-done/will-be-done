@@ -7,6 +7,7 @@ import {
   datedEntriesByDates,
   getDMY,
   isDailyOrCoarser,
+  projectsOfProjectSections,
   taskTemplateType,
   taskTemplateUpcomingOccurrences,
 } from "@will-be-done/slices/space";
@@ -22,6 +23,15 @@ export function useCalendarEvents(dates: Date[]): Map<string, CalendarEvent[]> {
     selector: datedEntriesByDates,
     args: { dates: dmys },
     placeholderData: (previous) => previous ?? [],
+  });
+  const projectSectionIds = useMemo(
+    () => [...new Set(rows.map(({ task }) => task.projectSectionId))],
+    [rows],
+  );
+  const { data: projectsBySection = {} } = useAsyncSelector({
+    selector: projectsOfProjectSections,
+    args: { projectSectionIds },
+    placeholderData: (previous) => previous ?? {},
   });
   const { data: occurrences = [] } = useAsyncSelector({
     selector: taskTemplateUpcomingOccurrences,
@@ -45,6 +55,7 @@ export function useCalendarEvents(dates: Date[]): Map<string, CalendarEvent[]> {
         date,
         title: richTextMarkdownToPlainText(task.title, "title"),
         nature: task.nature,
+        projectColor: projectsBySection[task.projectSectionId]?.color ?? null,
         time: entry.time ?? null,
         durationMinutes: task.durationMinutes ?? null,
         isDone: task.state === "done",
@@ -63,6 +74,7 @@ export function useCalendarEvents(dates: Date[]): Map<string, CalendarEvent[]> {
         date: occurrence.date,
         title: richTextMarkdownToPlainText(template.title, "title"),
         nature: template.nature,
+        projectColor: null,
         time: occurrence.time,
         durationMinutes: template.durationMinutes ?? null,
         isDone: false,
@@ -75,5 +87,5 @@ export function useCalendarEvents(dates: Date[]): Map<string, CalendarEvent[]> {
       byDate.set(date, sortDayEvents(events));
     }
     return byDate;
-  }, [dmys, rows, occurrences]);
+  }, [dmys, rows, projectsBySection, occurrences]);
 }

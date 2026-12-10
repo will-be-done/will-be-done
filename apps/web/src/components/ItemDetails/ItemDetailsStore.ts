@@ -1,5 +1,6 @@
 import { createJSONStorage, persist } from "zustand/middleware";
 import { create } from "zustand";
+import { useIsMobile } from "@/hooks/use-mobile.ts";
 
 const DEFAULT_WIDTH = 288;
 const MIN_WIDTH = 240;
@@ -59,3 +60,15 @@ export const useItemDetailsEditRequest = create<{
     }),
   clearRequest: () => set({ request: null }),
 }));
+
+// How far the floating details panel reaches over the page from the right.
+// Pages set it as --details-inset so their controls stay clear of the panel.
+export const useItemDetailsInset = () => {
+  const width = useItemDetailsSize((s) => s.width);
+  const isOpen = useItemDetailsOpen((s) => s.isOpen);
+  const isMobile = useIsMobile();
+  return isOpen && !isMobile ? width : 0;
+};
+
+export const detailsInsetStyle = (inset: number) =>
+  ({ "--details-inset": `${inset}px` }) as React.CSSProperties;

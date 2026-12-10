@@ -13,7 +13,10 @@ import { searchRoutes } from "./v1/search";
 
 import type { AttachmentStore } from "../attachments/storage";
 import { attachmentRoutes } from "./v1/attachments";
-import { authenticateBearerToken } from "../services/authentication";
+import {
+  authenticateRequest,
+  getAuthenticatedRequestUser,
+} from "../services/authentication";
 import { spaceDBConfig } from "../db/configs";
 import { getHyperDB } from "../db/db";
 import { getSpaceRole, SpaceReadOnlyError } from "../services/databaseAccess";
@@ -30,7 +33,6 @@ import {
   noopBackendAnalytics,
   type BackendAnalytics,
 } from "../analytics";
-import { getAuthenticatedRequestUser } from "../services/authentication";
 
 interface V1RoutesOptions {
   analytics?: BackendAnalytics;
@@ -83,7 +85,7 @@ export const v1Routes: FastifyPluginAsyncZod<V1RoutesOptions> = async (
     const spaceId = (request.params as { spaceId?: unknown }).spaceId;
     if (typeof spaceId !== "string") return;
 
-    const user = await authenticateBearerToken(request.headers.authorization);
+    const user = await authenticateRequest(request);
     if (!user) return;
 
     // Renaming and deleting a space check their own role rules.

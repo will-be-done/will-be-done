@@ -6,7 +6,7 @@ import {
   getPersistentDriverKind,
   resolvePersistentDriverKind,
 } from "./persistentDriver";
-import { createStoreDbs } from "./storeDbs";
+import { createStoreDbs, readsSettled } from "./storeDbs";
 import { makeStoreRegistry, StoreStorage } from "./storeRegistry";
 import { getClientId, getDbName } from "./syncClock";
 
@@ -16,6 +16,7 @@ const StoreStorageLive = Layer.succeed(StoreStorage, {
   driverKind: (dbName) =>
     Effect.promise(() => resolvePersistentDriverKind(dbName)),
   clientId: getClientId,
+  readsSettled: (db) => Effect.promise(() => readsSettled(db)),
   open: (dbName, syncConfig, prepare) =>
     Effect.tryPromise({
       try: () =>

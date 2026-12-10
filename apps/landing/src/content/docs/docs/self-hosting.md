@@ -65,6 +65,38 @@ For HTTPS access, put a reverse proxy in front of port 3000 and allow WebSocket
 connections for sync. Use the resulting base URL in your browser or
 [desktop app](/docs/install/).
 
+Your server is separate from the cloud app. An account on it is a new account,
+even with the same email and password, and it never syncs with the cloud. To
+sync your devices through your server, sign in to it on each of them: open its
+address in the browser, or set it as the desktop app's **Server URL**. To move
+existing data, export a [space backup](/docs/features/#imports-and-space-backups)
+from the cloud app and import it on your server.
+
+## Google sign-in
+
+The sign-in page offers Google once you give the server a Google OAuth client:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials),
+   configure the OAuth consent screen, then choose **Create credentials →
+   OAuth client ID**.
+2. Choose **Web application**, and add your server's address followed by
+   `/api/auth/google/callback` as an authorized redirect URI, for example
+   `https://todo.example.com/api/auth/google/callback`.
+3. Pass the client ID, the client secret, and your server's address to the
+   container, and recreate it:
+
+   ```sh
+   -e WBD_GOOGLE_CLIENT_ID=<client id> \
+   -e WBD_GOOGLE_CLIENT_SECRET=<client secret> \
+   -e WBD_GOOGLE_PUBLIC_APP_URL=https://todo.example.com
+   ```
+
+   With Docker Compose, add them under `environment:`.
+
+Set all three together. The address must use HTTPS, except on `localhost`, and
+have no path such as `/app`. The desktop app signs in with Google
+through the same server.
+
 ## Calendar connections
 
 The server fetches events from the calendars users connect, so it stores their
@@ -84,6 +116,49 @@ CalDAV server on your own network, such as Radicale or Nextcloud, also set
 `WBD_CALENDAR_ALLOW_PRIVATE_NETWORKS=true`. Only do this when you trust every
 user of the server, since it lets them make the server request internal
 addresses.
+
+## Photo of the day
+
+The timeline, Today, and the calendar can show a new background photo from Unsplash every
+day. The server picks one photo a day for all users, and each device keeps its
+last photo so it still shows offline. The option stays hidden until you give
+the server an Unsplash access key:
+
+1. Sign in at [unsplash.com/developers](https://unsplash.com/developers) and
+   choose **New Application**.
+2. Accept the API guidelines, name the app, and create it.
+3. Copy the **Access Key** from the app's page. The Secret Key isn't needed.
+4. Pass the access key to the container. A restart doesn't pick up a new
+   variable, so recreate the container.
+
+   With the Docker command, add this to the `docker run` command and recreate
+   the container as in [Update the server](#update-the-server), with the same
+   volume:
+
+   ```sh
+   -e WBD_UNSPLASH_ACCESS_KEY=<your access key>
+   ```
+
+   With Docker Compose, add it under `environment:`:
+
+   ```yaml title="docker-compose.yml"
+   services:
+     will-be-done:
+       environment:
+         WBD_UNSPLASH_ACCESS_KEY: <your access key>
+   ```
+
+   Then recreate the service from the directory containing
+   `docker-compose.yml`:
+
+   ```sh
+   docker compose up -d
+   ```
+
+The server fetches the first photo when it starts. Then open the background
+button in the timeline header and choose **Photo of the day**. The server makes
+about one Unsplash request a day, well within the limits of a new (demo)
+Unsplash app, so you don't need to apply for production access.
 
 ## Keep persistent storage
 

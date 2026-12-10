@@ -160,8 +160,7 @@ export function useGoogleFlow(
       }
       active.current = null;
       queryClient.clear();
-      authUtils.setToken(outcome.token);
-      authUtils.setUserId(outcome.userId);
+      authUtils.setSession(outcome);
       identifyWebAnalyticsUser(outcome.userId);
       setBusy(false);
       void navigate({ to: "/spaces" });

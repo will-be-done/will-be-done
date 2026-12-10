@@ -3,6 +3,11 @@ import { DB, execSync, selectSync, syncDispatch } from "@will-be-done/hyperdb";
 import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
 import { spacesTable } from "@will-be-done/slices/user";
 import {
+  createInboxIfNotExists,
+  registeredSpaceSyncableTables,
+} from "@will-be-done/slices/space";
+import { dbIdTrait } from "@will-be-done/slices/traits";
+import {
   calendarSourcesBySpace,
   saveCalendarSource,
 } from "../calendars/sources";
@@ -28,12 +33,19 @@ describe("space service", () => {
     const userDB = new DB(new BptreeInmemDriver());
     const mainDB = new DB(new BptreeInmemDriver());
     execSync(userDB.loadTables([spacesTable]));
+    const spaceDB = new DB(new BptreeInmemDriver(), {
+      traits: [dbIdTrait("space", "00000000-0000-4000-8000-000000000001")],
+    });
     execSync(
       mainDB.loadTables([dbsTable, ...sharingTables, calendarSourcesTable]),
     );
+    execSync(spaceDB.loadTables(registeredSpaceSyncableTables));
+    syncDispatch(spaceDB, createInboxIfNotExists({}));
     spyOn(databases, "getHyperDB").mockImplementation(
-      () =>
-        ({ db: userDB }) as unknown as ReturnType<typeof databases.getHyperDB>,
+      (config) =>
+        ({
+          db: config.dbType === "space" ? spaceDB : userDB,
+        }) as unknown as ReturnType<typeof databases.getHyperDB>,
     );
 
     const created = await createUserSpace({

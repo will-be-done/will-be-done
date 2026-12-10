@@ -240,10 +240,11 @@ export const updateChecklistItemContent = action({
     contentDoc: v.string(),
   },
   handler: function* updateChecklistItemContent({ id, contentDoc }) {
-    yield* updateItem({
-      id,
-      item: { contentDoc },
-    });
+    const item = yield* checklistItemById({ id });
+    if (!item) return;
+    yield* upsert(checklistItemsTable, [
+      syncChecklistItemRichText(item, { ...item, contentDoc }),
+    ]);
   },
 });
 

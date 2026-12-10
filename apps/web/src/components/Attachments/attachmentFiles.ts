@@ -311,16 +311,23 @@ export function useAttachFiles(
   );
 }
 
-export async function attachFilesToItem(
+export const attachFilesToItem = (
   transfers: ReturnType<typeof useAttachmentTransfers>,
   parentType: AttachmentParentType,
   parentId: string,
   files: File[],
+) => addAttachmentFiles(transfers, files, { parentType, parentId });
+
+// Toasts the files it could not add and leaves them out.
+export async function addAttachmentFiles(
+  transfers: ReturnType<typeof useAttachmentTransfers>,
+  files: File[],
+  parent?: { parentType: AttachmentParentType; parentId: string },
 ) {
   if (!transfers) return [];
   const added = await Effect.runPromise(
     Effect.forEach(files, (file) =>
-      transfers.add(file, { parentType, parentId }).pipe(
+      transfers.add(file, parent).pipe(
         Effect.tapCause((cause) =>
           Effect.sync(() => {
             const error = Option.getOrUndefined(Cause.findErrorOption(cause));

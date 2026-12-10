@@ -23,7 +23,7 @@ import { isInputElement } from "../../utils/isInputElement";
 import {
   RichTextEditor,
   type RichTextEditorHandle,
-} from "@/components/RichText/RichTextEditor";
+} from "@/components/RichText/LazyRichTextEditor";
 import { RichTextView } from "@/components/RichText/RichTextView";
 import { viewTextOffset } from "@/components/RichText/caret";
 import { useSavedRichText } from "@/components/RichText/useSavedRichText";
@@ -94,6 +94,7 @@ import {
   useFocusStore,
   parseColumnKey,
   scrollFocusedIntoView,
+  removePreparedTextInput,
 } from "@/store/focusSlice.ts";
 
 import { useCurrentDate } from "../DaysBoard/hooks";
@@ -119,8 +120,11 @@ import {
 import { useClipboardStore } from "@/components/Selection/clipboard";
 import { useAttachFiles } from "@/components/Attachments/attachmentFiles";
 import { ItemCover } from "@/components/Attachments/ItemCover";
+import { projectTintStyle } from "@/components/ProjectView/projectColor.ts";
 import { SelectionDatePicker } from "@/components/Selection/SelectionDatePicker";
 
+// Lights the card's own edge rather than the gap, which is too tight for a
+// line between cards.
 export const DropTaskIndicator = ({
   direction,
 }: {
@@ -130,9 +134,8 @@ export const DropTaskIndicator = ({
     <div
       data-drop-indicator={direction}
       className={clsx(
-        "absolute left-0 right-0 bottom-0 w-full bg-accent h-[2px] rounded-full",
-        direction == "top" && "top-[-9px]",
-        direction == "bottom" && "bottom-[-9px]",
+        "pointer-events-none absolute inset-0 z-10 rounded-lg border-accent",
+        direction == "top" ? "border-t-2" : "border-b-2",
       )}
     ></div>
   );
@@ -1397,6 +1400,7 @@ export const PreloadedTaskComp = ({
   }, []);
 
   const handleTitleFocus = useCallback(() => {
+    removePreparedTextInput();
     setTitleCaretOffset(undefined);
     useFocusStore.getState().editByKey(focusableItemKey);
   }, [focusableItemKey]);
@@ -1487,6 +1491,8 @@ export const PreloadedTaskComp = ({
     />
   );
 
+  const isDone = isTask(item) && item.state === "done";
+  const tintStyle = isDone ? undefined : projectTintStyle(project.color);
   const projectNode = (alwaysShowProject ||
     displayedUnderProjectId !== project.id) && (
     <button
@@ -1514,6 +1520,9 @@ export const PreloadedTaskComp = ({
         className={clsx(
           `group/task relative rounded-lg whitespace-break-spaces [overflow-wrap:anywhere] text-sm ring-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent`,
           "[&[data-suppress-focus-visible=true]]:focus-visible:outline-none",
+          // Strips over half the gap above and below, so a drag between cards
+          // stays on a card instead of passing over the column.
+          "before:absolute before:inset-x-0 before:-top-1 before:h-1 after:absolute after:inset-x-0 after:-bottom-1 after:h-1",
           (isDraggedWithSelection || isCut) && "opacity-40",
           isFocused || isSelected
             ? isTask(item) && item.state === "done"
@@ -1561,14 +1570,17 @@ export const PreloadedTaskComp = ({
 
               isSelected
                 ? "bg-accent/20"
-                : isFocused
-                  ? isTask(item) && item.state === "done"
-                    ? "bg-done-panel"
-                    : "bg-panel-hover"
-                  : isTask(item) && item.state === "done"
-                    ? "bg-done-panel"
-                    : "bg-panel hover:bg-panel-hover",
+                : isDone
+                  ? "bg-done-panel"
+                  : tintStyle
+                    ? isFocused
+                      ? "bg-project-tint-hover"
+                      : "bg-project-tint hover:bg-project-tint-hover"
+                    : isFocused
+                      ? "bg-panel-hover"
+                      : "bg-panel hover:bg-panel-hover",
             )}
+            style={tintStyle}
           >
             <ItemCover
               attachmentId={item.coverAttachmentId}
@@ -1707,7 +1719,6 @@ export const PreloadedTaskComp = ({
               )}
               {isEditing ? (
                 <div
-                  data-task-title-input
                   className={cn(
                     "min-h-5 w-full",
                     isTask(item) && item.state === "done" && "line-through",
@@ -1764,8 +1775,11 @@ export const PreloadedTaskComp = ({
                   : (isTask(item) || isTaskTemplate(item)) &&
                       item.nature === "green"
                     ? "bg-nature-green text-nature-green-content"
-                    : "bg-panel-tinted text-content-tinted",
+                    : tintStyle
+                      ? "bg-project-tint-footer text-content-tinted"
+                      : "bg-panel-tinted text-content-tinted",
             )}
+            style={tintStyle}
           >
             <div className="truncate" title={section.title}>
               {section.title}

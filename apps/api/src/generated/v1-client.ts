@@ -552,6 +552,19 @@ export type ListProjects200ProjectsItem = {
   id: string;
   title: string;
   icon: string;
+  color:
+    | "red"
+    | "orange"
+    | "yellow"
+    | "green"
+    | "teal"
+    | "blue"
+    | "purple"
+    | "pink"
+    | string
+    | null;
+  /** Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board */
+  backgroundAttachmentId: string | null;
   isInbox: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
@@ -701,6 +714,19 @@ export type CreateProjectBody = {
   /** @minLength 1 */
   title: string;
   icon?: string;
+  color?:
+    | "red"
+    | "orange"
+    | "yellow"
+    | "green"
+    | "teal"
+    | "blue"
+    | "purple"
+    | "pink"
+    | string
+    | null;
+  /** An image attachment's ID, or a built-in photo (`preset:<id>`), to show behind the board */
+  backgroundAttachmentId?: string | null;
   /** Position within an ordered collection */
   placement?: CreateProjectBodyPlacement;
 };
@@ -710,6 +736,19 @@ export type CreateProject201Project = {
   id: string;
   title: string;
   icon: string;
+  color:
+    | "red"
+    | "orange"
+    | "yellow"
+    | "green"
+    | "teal"
+    | "blue"
+    | "purple"
+    | "pink"
+    | string
+    | null;
+  /** Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board */
+  backgroundAttachmentId: string | null;
   isInbox: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
@@ -833,6 +872,19 @@ export type GetProject200Project = {
   id: string;
   title: string;
   icon: string;
+  color:
+    | "red"
+    | "orange"
+    | "yellow"
+    | "green"
+    | "teal"
+    | "blue"
+    | "purple"
+    | "pink"
+    | string
+    | null;
+  /** Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board */
+  backgroundAttachmentId: string | null;
   isInbox: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
@@ -955,6 +1007,19 @@ export type UpdateProjectBody = {
   /** @minLength 1 */
   title?: string;
   icon?: string;
+  color?:
+    | "red"
+    | "orange"
+    | "yellow"
+    | "green"
+    | "teal"
+    | "blue"
+    | "purple"
+    | "pink"
+    | string
+    | null;
+  /** An image attachment's ID, a built-in photo (`preset:<id>`), or null to remove the background */
+  backgroundAttachmentId?: string | null;
 };
 
 export type UpdateProject200Project = {
@@ -962,6 +1027,19 @@ export type UpdateProject200Project = {
   id: string;
   title: string;
   icon: string;
+  color:
+    | "red"
+    | "orange"
+    | "yellow"
+    | "green"
+    | "teal"
+    | "blue"
+    | "purple"
+    | "pink"
+    | string
+    | null;
+  /** Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board */
+  backgroundAttachmentId: string | null;
   isInbox: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
@@ -1257,6 +1335,19 @@ export type MoveProject200Project = {
   id: string;
   title: string;
   icon: string;
+  color:
+    | "red"
+    | "orange"
+    | "yellow"
+    | "green"
+    | "teal"
+    | "blue"
+    | "purple"
+    | "pink"
+    | string
+    | null;
+  /** Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board */
+  backgroundAttachmentId: string | null;
   isInbox: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
@@ -8573,6 +8664,8 @@ export type ListMindmaps200MindmapsItem = {
   title: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** Image attachment, or built-in photo (`preset:<id>`), shown behind the map */
+  backgroundAttachmentId: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -8707,6 +8800,8 @@ export type ListMindmaps500 = {
 export type CreateMindmapBody = {
   /** @minLength 1 */
   title: string;
+  /** An image attachment's ID, or a built-in photo (`preset:<id>`), to show behind the map */
+  backgroundAttachmentId?: string | null;
 };
 
 export type CreateMindmap201MindmapType =
@@ -8724,6 +8819,8 @@ export type CreateMindmap201Mindmap = {
   title: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** Image attachment, or built-in photo (`preset:<id>`), shown behind the map */
+  backgroundAttachmentId: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -8870,6 +8967,8 @@ export type GetMindmap200Mindmap = {
   title: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** Image attachment, or built-in photo (`preset:<id>`), shown behind the map */
+  backgroundAttachmentId: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -9074,7 +9173,9 @@ export type GetMindmap500 = {
 
 export type UpdateMindmapBody = {
   /** Empty clears the name, so apps show the central topic's text */
-  title: string;
+  title?: string;
+  /** An image attachment's ID, a built-in photo (`preset:<id>`), or null to remove the background */
+  backgroundAttachmentId?: string | null;
 };
 
 export type UpdateMindmap200MindmapType =
@@ -9092,6 +9193,8 @@ export type UpdateMindmap200Mindmap = {
   title: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** Image attachment, or built-in photo (`preset:<id>`), shown behind the map */
+  backgroundAttachmentId: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -16388,7 +16491,7 @@ export const getUpdateMindmapUrl = (spaceId: string, mindmapId: string) => {
 };
 
 /**
- * @summary Rename a mindmap
+ * @summary Update a mindmap
  */
 export const updateMindmap = async (
   spaceId: string,

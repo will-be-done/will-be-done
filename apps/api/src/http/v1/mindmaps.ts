@@ -1,6 +1,6 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { authenticateBearerToken } from "../../services/authentication";
+import { authenticateRequest } from "../../services/authentication";
 import {
   createMindmap,
   createMindmapNode,
@@ -56,7 +56,7 @@ export const mindmapRoutes: FastifyPluginAsyncZod = async (server) => {
       },
     },
     async (request, reply) => {
-      const user = await authenticateBearerToken(request.headers.authorization);
+      const user = await authenticateRequest(request);
       if (!user) return unauthorized(reply);
 
       try {
@@ -84,14 +84,14 @@ export const mindmapRoutes: FastifyPluginAsyncZod = async (server) => {
       },
     },
     async (request, reply) => {
-      const user = await authenticateBearerToken(request.headers.authorization);
+      const user = await authenticateRequest(request);
       if (!user) return unauthorized(reply);
 
       try {
         const mindmap = await createMindmap({
           spaceId: request.params.spaceId,
           userId: user.id,
-          title: request.body.title,
+          ...request.body,
         });
         return reply.code(201).send({ mindmap });
       } catch (error) {
@@ -112,7 +112,7 @@ export const mindmapRoutes: FastifyPluginAsyncZod = async (server) => {
       },
     },
     async (request, reply) => {
-      const user = await authenticateBearerToken(request.headers.authorization);
+      const user = await authenticateRequest(request);
       if (!user) return unauthorized(reply);
 
       try {
@@ -134,14 +134,14 @@ export const mindmapRoutes: FastifyPluginAsyncZod = async (server) => {
       schema: {
         ...common,
         operationId: "updateMindmap",
-        summary: "Rename a mindmap",
+        summary: "Update a mindmap",
         params: MindmapParamsSchema,
         body: UpdateMindmapBodySchema,
         response: { 200: MindmapResponseSchema, ...errorResponses },
       },
     },
     async (request, reply) => {
-      const user = await authenticateBearerToken(request.headers.authorization);
+      const user = await authenticateRequest(request);
       if (!user) return unauthorized(reply);
 
       try {
@@ -149,7 +149,7 @@ export const mindmapRoutes: FastifyPluginAsyncZod = async (server) => {
           spaceId: request.params.spaceId,
           userId: user.id,
           mindmapId: request.params.mindmapId,
-          title: request.body.title,
+          ...request.body,
         });
         return reply.code(200).send({ mindmap });
       } catch (error) {
@@ -172,7 +172,7 @@ export const mindmapRoutes: FastifyPluginAsyncZod = async (server) => {
       },
     },
     async (request, reply) => {
-      const user = await authenticateBearerToken(request.headers.authorization);
+      const user = await authenticateRequest(request);
       if (!user) return unauthorized(reply);
 
       try {
@@ -201,7 +201,7 @@ export const mindmapRoutes: FastifyPluginAsyncZod = async (server) => {
       },
     },
     async (request, reply) => {
-      const user = await authenticateBearerToken(request.headers.authorization);
+      const user = await authenticateRequest(request);
       if (!user) return unauthorized(reply);
 
       try {
@@ -231,7 +231,7 @@ export const mindmapRoutes: FastifyPluginAsyncZod = async (server) => {
       },
     },
     async (request, reply) => {
-      const user = await authenticateBearerToken(request.headers.authorization);
+      const user = await authenticateRequest(request);
       if (!user) return unauthorized(reply);
 
       try {
@@ -266,7 +266,7 @@ export const mindmapRoutes: FastifyPluginAsyncZod = async (server) => {
       },
     },
     async (request, reply) => {
-      const user = await authenticateBearerToken(request.headers.authorization);
+      const user = await authenticateRequest(request);
       if (!user) return unauthorized(reply);
 
       try {
@@ -296,7 +296,7 @@ export const mindmapRoutes: FastifyPluginAsyncZod = async (server) => {
       },
     },
     async (request, reply) => {
-      const user = await authenticateBearerToken(request.headers.authorization);
+      const user = await authenticateRequest(request);
       if (!user) return unauthorized(reply);
 
       try {

@@ -3,7 +3,6 @@ import {
   openIndexedDBDriver,
   logIdbDriverDebugEvent,
 } from "@will-be-done/hyperdb/drivers/idb";
-import { initAsyncDriver } from "./asyncDriver";
 import { getDevtoolsEnabled } from "@/lib/devtools";
 
 export type PersistentDriverKind = "wa-sqlite" | "indexeddb";
@@ -168,5 +167,7 @@ export async function openPersistentDriver(dbName: string) {
     });
   }
 
+  // Only databases created before the IndexedDB driver use SQLite.
+  const { initAsyncDriver } = await import("./asyncDriver");
   return initAsyncDriver(dbName);
 }

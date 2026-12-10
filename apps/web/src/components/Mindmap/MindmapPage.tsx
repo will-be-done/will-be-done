@@ -8,6 +8,7 @@ import {
 import {
   deleteMindmap,
   inboxProjectId,
+  mindmapBackgroundParentId,
   mindmapDisplayTitle,
   newMindmapRootNode,
   updateMindmap,
@@ -22,6 +23,16 @@ import { ItemDetails } from "@/components/ItemDetails/ItemDetails.tsx";
 import { WithStash } from "@/components/Stash/WithStash.tsx";
 import { promptDialog } from "@/components/ui/prompt-dialog-service";
 import { ProjectsSplit } from "@/components/ProjectView/ProjectsSplit.tsx";
+import {
+  BackgroundButton,
+  pillClass,
+  SurfaceBackground,
+} from "@/components/Background/Background.tsx";
+import { cn } from "@/lib/utils.ts";
+import {
+  useBackground,
+  backdropProps,
+} from "@/components/Background/useBackground.ts";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -85,6 +96,7 @@ export const MindmapPage = ({
   });
 
   const selectedProjectId = projectId === "inbox" ? inboxId : projectId;
+  const background = useBackground(mindmapBackgroundParentId(mindmapId));
 
   // Dropping the focused item from the URL lets the same link focus it again.
   const clearFocusItem = useCallback(() => {
@@ -142,77 +154,102 @@ export const MindmapPage = ({
   );
 
   return (
-    <div className="flex h-full w-full">
+    <div
+      {...backdropProps(background)}
+      className="relative isolate flex h-full w-full"
+    >
+      <SurfaceBackground current={background} />
       <ProjectsSplit
-        topClassName="flex min-h-0 flex-col"
+        topClassName="relative flex min-h-0 flex-col"
         projectLink={ProjectLink}
         selectedProjectId={selectedProjectId}
         timelineDays={nextWeek}
       >
         {/* The name moves to its own line rather than shrinking, so a phone
-            shows it whole. */}
-        <header className="flex min-h-14 shrink-0 flex-wrap items-start gap-x-2 pr-4 pb-2">
-          <div className="[app-region:no-drag]">
+            shows it whole. It floats, its controls on panels, and the map
+            runs on beneath it. */}
+        <header className="flex min-h-14 shrink-0 flex-wrap items-start gap-x-2 pr-4 pb-2 pointer-events-none absolute left-0 right-(--details-inset) top-0 z-10">
+          <div className="pointer-events-auto [app-region:no-drag]">
             <NavBar spaceId={spaceId} />
           </div>
           <div className="mt-2 flex h-8 min-w-fit flex-1 items-center gap-4 pl-1.5">
-            <DropdownMenu>
-              <DropdownMenuTrigger className="flex min-w-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-lg font-semibold text-content outline-none hover:bg-white/5 [app-region:no-drag]">
-                <span className="truncate">
-                  {tree
-                    ? mindmapTitle(mindmapDisplayTitle(tree.mindmap, tree.root))
-                    : "Mindmaps"}
-                </span>
-                <ChevronDown className="size-4 shrink-0 text-content-tinted" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-56">
-                {mindmaps.map(({ mindmap, title }) => (
-                  <DropdownMenuItem key={mindmap.id} asChild>
-                    <Link
-                      to="/spaces/$spaceId/mindmaps/$mindmapId"
-                      params={{ spaceId, mindmapId: mindmap.id }}
-                      search={{ projectId }}
-                      className={
-                        mindmap.id === mindmapId ? "font-medium" : undefined
-                      }
-                    >
-                      <span className="truncate">{mindmapTitle(title)}</span>
-                    </Link>
-                  </DropdownMenuItem>
-                ))}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onSelect={() => void createAndOpen()}
-                  onPointerEnter={preload}
-                  onFocus={preload}
-                >
-                  <Plus />
-                  New mindmap
-                </DropdownMenuItem>
-                {tree && (
+            <div
+              className={cn(
+                "pointer-events-auto flex min-w-0 items-center gap-1",
+                pillClass,
+              )}
+            >
+              <DropdownMenu>
+                <DropdownMenuTrigger className="flex min-w-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-lg font-semibold text-content outline-none hover:bg-white/5 [app-region:no-drag]">
+                  <span className="truncate">
+                    {tree
+                      ? mindmapTitle(
+                          mindmapDisplayTitle(tree.mindmap, tree.root),
+                        )
+                      : "Mindmaps"}
+                  </span>
+                  <ChevronDown className="size-4 shrink-0 text-content-tinted" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="min-w-56">
+                  {mindmaps.map(({ mindmap, title }) => (
+                    <DropdownMenuItem key={mindmap.id} asChild>
+                      <Link
+                        to="/spaces/$spaceId/mindmaps/$mindmapId"
+                        params={{ spaceId, mindmapId: mindmap.id }}
+                        search={{ projectId }}
+                        className={
+                          mindmap.id === mindmapId ? "font-medium" : undefined
+                        }
+                      >
+                        <span className="truncate">{mindmapTitle(title)}</span>
+                      </Link>
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem
-                    variant="destructive"
-                    onSelect={handleDelete}
+                    onSelect={() => void createAndOpen()}
+                    onPointerEnter={preload}
+                    onFocus={preload}
                   >
-                    <Trash2 />
-                    Delete mindmap
+                    <Plus />
+                    New mindmap
                   </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            {tree && (
-              <button
-                type="button"
-                title="Rename mindmap"
-                aria-label="Rename mindmap"
-                onClick={() => void handleRename()}
-                className="-ml-3 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-content-tinted transition-colors hover:bg-white/5 hover:text-content [app-region:no-drag]"
-              >
-                <Pencil className="size-3.5" />
-              </button>
-            )}
+                  {tree && (
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onSelect={handleDelete}
+                    >
+                      <Trash2 />
+                      Delete mindmap
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {tree && (
+                <button
+                  type="button"
+                  title="Rename mindmap"
+                  aria-label="Rename mindmap"
+                  onClick={() => void handleRename()}
+                  className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-content-tinted transition-colors hover:bg-white/5 hover:text-content [app-region:no-drag]"
+                >
+                  <Pencil className="size-3.5" />
+                </button>
+              )}
+            </div>
 
-            <div className="ml-auto flex items-center gap-3 [app-region:no-drag]">
+            <div
+              className={cn(
+                "pointer-events-auto ml-auto flex items-center gap-3 [app-region:no-drag]",
+                pillClass,
+              )}
+            >
+              {tree && (
+                <BackgroundButton
+                  parentId={mindmapBackgroundParentId(mindmapId)}
+                  current={background}
+                />
+              )}
               <TooltipProvider>
                 <SyncIndicator />
               </TooltipProvider>
@@ -220,7 +257,7 @@ export const MindmapPage = ({
           </div>
         </header>
 
-        <WithStash>
+        <WithStash belowViewTabs>
           {tree ? (
             <MindmapCanvas
               key={mindmapId}
@@ -247,7 +284,7 @@ export const MindmapPage = ({
       </ProjectsSplit>
 
       {/* Phones open details full screen instead. */}
-      <div className="hidden h-full sm:block">
+      <div className="absolute inset-y-0 right-0 hidden sm:block">
         <ItemDetails />
       </div>
     </div>

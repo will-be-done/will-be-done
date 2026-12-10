@@ -18,27 +18,33 @@ import { action, selector } from "../builders";
 import {
   normalizeRichTextMarkdown,
   plainTextToRichTextMarkdown,
-  richTextMarkdownToPlainText,
 } from "../common/richText";
 import {
   copyAttachmentsToItemCopies,
   copyItemAttachments,
   coverAttachmentProblem,
+  deleteBackgroundLinks,
   deleteItemAttachmentLinks,
   ensureInlineAttachmentLinks,
   itemAttachmentLinks,
   moveItemAttachments,
+  mindmapBackgroundParentId,
   withAutoCoverAttachment,
 } from "./attachments";
-import { mindmapNodeOrRootById, mindmapRootNode } from "./mindmapTopics";
+import {
+  mindmapDisplayTitle,
+  mindmapNodeOrRootById,
+  mindmapRootNode,
+} from "./mindmapTopics";
 import { convertNoteToTask, convertTaskToNote, noteById } from "./notes";
 import {
   createNoteInSection,
+  createProjectSection,
   createTaskInSection,
   firstProjectSectionChild,
   projectSectionById,
 } from "./projectSections";
-import { inboxProjectId } from "./projects";
+import { createInboxIfNotExists, inboxProjectId } from "./projects";
 import { syncItemRichText } from "./richTextItems";
 import { taskById, tasksByIds } from "./tasks";
 import {
@@ -92,14 +98,6 @@ export const newMindmapRootNode = (
   ...mindmapRootNode(mindmap),
   title: plainTextToRichTextMarkdown(mindmap.title, "title"),
 });
-
-/** A map without a name goes by its center topic. */
-export const mindmapDisplayTitle = (
-  mindmap: Pick<Mindmap, "title">,
-  root: Pick<MindmapNode, "title"> | undefined,
-) =>
-  mindmap.title.trim() ||
-  richTextMarkdownToPlainText(root?.title ?? "", "title");
 
 export type MindmapListItem = { mindmap: Mindmap; title: string };
 
@@ -630,6 +628,7 @@ export const deleteMindmap = action({
     yield* deleteItemAttachmentLinks(mindmapNodeType, [
       ...new Set([id, ...nodeIds]),
     ]);
+    yield* deleteBackgroundLinks([mindmapBackgroundParentId(id)]);
     yield* deleteRows(mindmapsTable, [id]);
   },
 });
@@ -1201,7 +1200,7 @@ export const pasteMindmapOutline = action({
 function* sectionForNewItem(
   projectId: string | undefined,
   projectSectionId?: string,
-): SelectorGenerator<string> {
+): ActionGenerator<string> {
   if (
     projectSectionId &&
     (yield* projectSectionById({ id: projectSectionId }))
@@ -1209,11 +1208,20 @@ function* sectionForNewItem(
     return projectSectionId;
   }
   const inboxId = yield* inboxProjectId({});
-  const section =
-    (yield* firstProjectSectionChild({ projectId: projectId ?? inboxId })) ??
-    (yield* firstProjectSectionChild({ projectId: inboxId }));
-  if (!section) throw new Error("Inbox has no sections");
-  return section.id;
+  if (projectId && projectId !== inboxId) {
+    const section = yield* firstProjectSectionChild({ projectId });
+    if (section) return section.id;
+  }
+
+  const inbox = yield* createInboxIfNotExists({});
+  const section = yield* firstProjectSectionChild({ projectId: inbox.id });
+  if (section) return section.id;
+
+  const created = yield* createProjectSection({
+    sectionDraft: { projectId: inbox.id, title: "Inbox" },
+    position: "append",
+  });
+  return created.id;
 }
 
 // The project new tasks and notes go to; defaults to the inbox.

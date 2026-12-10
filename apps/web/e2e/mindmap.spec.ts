@@ -175,10 +175,13 @@ test("builds and reshapes a map from the keyboard", async ({ page }) => {
 
   // A new topic left empty is discarded.
   await node(page, "A0").click();
+  const nodeCount = await page.locator("[data-mindmap-node]").count();
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Edit topic")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByLabel("Edit topic")).toHaveCount(0);
+  // The editor closes before the discarded topic leaves the map.
+  await expect(page.locator("[data-mindmap-node]")).toHaveCount(nodeCount);
   expect(await outlineOf(page, "A")).toBe("A\n  A1\n  A2\n  A0");
 
   await node(page, "A").click();
@@ -339,10 +342,9 @@ test("the details panel's mindmap link reveals the task's node", async ({
 
   await panelTask(page, "Ship it").click();
   await page.keyboard.press("v");
-  await page
-    .getByTestId("item-details-panel")
-    .getByRole("link", { name: "Plan", exact: true })
-    .click();
+  const details = page.getByTestId("item-details-panel");
+  await details.hover();
+  await details.getByRole("link", { name: "Plan", exact: true }).click();
   await expect(node(page, "Ship it")).toBeFocused();
   // The link's item ID is dropped, so following it again works.
   await expect(page).not.toHaveURL(/itemId=/);

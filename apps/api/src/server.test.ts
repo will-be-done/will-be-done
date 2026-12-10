@@ -27,6 +27,10 @@ describe("API documentation", () => {
         method: "GET",
         url: "/api/openapi.json",
       });
+      const scalarOpenApiResponse = await server.inject({
+        method: "GET",
+        url: "/api/docs/openapi.json",
+      });
       const badRequestResponse = await server.inject({
         method: "POST",
         url: "/api/v1/spaces",
@@ -40,10 +44,15 @@ describe("API documentation", () => {
       expect(docsResponse.body).toContain(
         '"preferredSecurityScheme": "bearerAuth"',
       );
-      expect(docsResponse.body).toContain("/api/openapi.json");
+      expect(docsResponse.body).toContain("./openapi.json");
 
+      expect(scalarOpenApiResponse.statusCode).toBe(200);
       expect(openApiResponse.statusCode).toBe(200);
       const openApiDocument = openApiResponse.json();
+      expect(scalarOpenApiResponse.json()).toMatchObject({
+        openapi: openApiDocument.openapi,
+        paths: openApiDocument.paths,
+      });
       expect(openApiDocument).toMatchObject({
         openapi: "3.1.0",
         info: {

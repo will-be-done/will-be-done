@@ -5,6 +5,7 @@ import {
 import {
   deleteProjects,
   inboxProjectId as getInboxProjectId,
+  projectBackgroundParentId,
   projectByIdOrDefault,
   updateProject,
 } from "@will-be-done/slices/space";
@@ -27,6 +28,14 @@ import { useStashDesktopOffset } from "@/components/Stash/useStashDesktopOffset.
 import { ProjectIcon } from "@/components/ui/emoji";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useUndoToast } from "@/store/undo";
+import { Palette } from "lucide-react";
+import { ProjectAppearance } from "@/components/ProjectView/ProjectAppearance.tsx";
+import { SurfaceBackground } from "@/components/Background/Background.tsx";
+import {
+  useBackground,
+  backdropProps,
+  type Background,
+} from "@/components/Background/useBackground.ts";
 
 const DeleteIcon = () => (
   <svg
@@ -61,7 +70,13 @@ function useIsSmallScreen() {
   return isSmall;
 }
 
-const ProjectDetailContent = ({ projectId }: { projectId: string }) => {
+const ProjectDetailContent = ({
+  projectId,
+  background,
+}: {
+  projectId: string;
+  background: Background | undefined;
+}) => {
   const dispatch = useAsyncDispatch();
   const deleteWithUndo = useUndoToast();
   const scrollRestorationId = useMemo(
@@ -103,54 +118,77 @@ const ProjectDetailContent = ({ projectId }: { projectId: string }) => {
     >
       <div className="pointer-events-none absolute top-0 left-0 right-0 z-0 h-4" />
       {/* Header */}
-      <div className="sm:flex-shrink-0 w-full pt-11 sm:pt-5 mb-6">
+      <div className="sm:flex-shrink-0 w-full pt-11 sm:pt-[calc(1.25rem+var(--tabs-inset,0px))] sm:pr-(--details-inset) mb-6">
         <div className="max-w-lg mx-auto px-4">
           <div className="flex items-start gap-3">
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  className="flex h-[1.25em] items-center text-3xl flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
-                >
-                  <ProjectIcon icon={project.icon} />
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className="z-50 w-fit p-0">
-                <EmojiPicker
-                  className="h-[326px] rounded-lg shadow-md"
-                  onEmojiSelect={({ emoji }) => {
-                    void dispatch(
-                      updateProject({
-                        id: project.id,
-                        project: { icon: emoji },
-                      }),
-                    );
-                  }}
-                >
-                  <EmojiPickerSearch />
-                  <EmojiPickerContent />
-                </EmojiPicker>
-              </PopoverContent>
-            </Popover>
+            <div className="flex min-w-0 items-start gap-3 rounded-xl bg-panel-tinted px-3 py-1.5 shadow-lg">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    className="flex h-[1.25em] items-center text-3xl flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
+                  >
+                    <ProjectIcon icon={project.icon} />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent className="z-50 w-fit p-0">
+                  <EmojiPicker
+                    className="h-[326px] rounded-lg shadow-md"
+                    onEmojiSelect={({ emoji }) => {
+                      void dispatch(
+                        updateProject({
+                          id: project.id,
+                          project: { icon: emoji },
+                        }),
+                      );
+                    }}
+                  >
+                    <EmojiPickerSearch />
+                    <EmojiPickerContent />
+                  </EmojiPicker>
+                </PopoverContent>
+              </Popover>
 
-            <button
-              type="button"
-              onClick={() => void handleTitleClick()}
-              className="flex-1 min-w-0 text-left cursor-pointer"
-            >
-              <h1 className="text-3xl font-bold text-content leading-tight hover:text-primary transition-colors">
-                {project.title}
-              </h1>
-            </button>
-
-            <div className="flex self-center flex-shrink-0">
               <button
-                onClick={handleDeleteClick}
                 type="button"
-                className="cursor-pointer text-content-tinted hover:text-notice transition-colors flex justify-center items-center"
+                onClick={() => void handleTitleClick()}
+                className="flex-1 min-w-0 text-left cursor-pointer"
               >
-                <DeleteIcon />
+                <h1
+                  title={project.title}
+                  className="truncate text-3xl font-bold text-content leading-tight hover:text-primary transition-colors"
+                >
+                  {project.title}
+                </h1>
               </button>
+
+              <div className="flex flex-shrink-0 items-center gap-3 self-center pl-1">
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      title="Customize project"
+                      aria-label="Customize project"
+                      className="cursor-pointer text-content-tinted hover:text-content transition-colors flex justify-center items-center"
+                    >
+                      <Palette className="size-4" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="z-50 w-fit p-3">
+                    <ProjectAppearance
+                      project={project}
+                      background={background}
+                    />
+                  </PopoverContent>
+                </Popover>
+                <button
+                  onClick={handleDeleteClick}
+                  type="button"
+                  className="cursor-pointer text-content-tinted hover:text-notice transition-colors flex justify-center items-center"
+                >
+                  <DeleteIcon />
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -164,7 +202,7 @@ const ProjectDetailContent = ({ projectId }: { projectId: string }) => {
         </div>
       ) : (
         <ScrollArea rootClassName="flex-1 min-h-0" className="flex pb-4">
-          <div className="min-w-max h-full px-4">
+          <div className="min-w-max h-full pl-4 pr-[calc(1rem+var(--details-inset,0px))]">
             <ProjectItemsList project={project} isFocusRegion={false} />
           </div>
         </ScrollArea>
@@ -182,13 +220,16 @@ export const ProjectDetailView = ({ projectId }: { projectId: string }) => {
   const realProjectId = useMemo(() => {
     return projectId === "inbox" ? inboxProjectId : projectId;
   }, [projectId, inboxProjectId]);
+  const background = useBackground(projectBackgroundParentId(realProjectId));
 
   return (
     <div
       data-focus-region-direction="row"
-      className="relative h-full min-w-0 overflow-hidden"
+      {...backdropProps(background)}
+      className="relative isolate h-full min-w-0 overflow-hidden"
     >
-      <Stash />
+      <SurfaceBackground current={background} coverWindow />
+      <Stash belowViewTabs />
       <div
         className="h-full min-w-0"
         style={{
@@ -197,7 +238,10 @@ export const ProjectDetailView = ({ projectId }: { projectId: string }) => {
           transition: "margin-left 200ms ease-out, width 200ms ease-out",
         }}
       >
-        <ProjectDetailContent projectId={realProjectId} />
+        <ProjectDetailContent
+          projectId={realProjectId}
+          background={background}
+        />
       </div>
     </div>
   );

@@ -21,6 +21,7 @@ import { memberProfiles, projectsTable } from "@will-be-done/slices/space";
 import { createAppRouter } from "../appRouter";
 import { spaceDBConfig, userDBConfig } from "../db/configs";
 import * as databases from "../db/db";
+import { TursodHttpError } from "../db/tursod";
 import { createServer } from "../server";
 import { register, tokensTable, usersTable } from "../slices/authSlice";
 import { dbsTable } from "../slices/dbSlice";
@@ -81,7 +82,8 @@ describe("sync v4 routes", () => {
       register({ email: "user@example.com", hashedPassword: "hash" }),
     );
     const config = userDBConfig(auth.userId);
-    const userDB = new DB(new BptreeInmemDriver());
+    const driver = new BptreeInmemDriver();
+    const userDB = new DB(driver);
     execSync(userDB.loadTables(config.persistDBTables));
 
     spyOn(databases, "getHyperDB").mockResolvedValue({
@@ -104,7 +106,7 @@ describe("sync v4 routes", () => {
         url: `/api/sync/v4/user/${auth.userId}/sessions`,
         headers: { authorization: `Bearer ${auth.token}` },
         payload: {
-          syncVersion: 11,
+          syncVersion: 12,
           dbId: auth.userId,
           dbType: "user",
           clientId: "client",
@@ -117,12 +119,23 @@ describe("sync v4 routes", () => {
       });
       expect(oversizedSessionResponse.statusCode).toBe(413);
 
+      const beginTx = spyOn(driver, "beginTx").mockImplementationOnce(() => {
+        // HyperDB's SQLite driver wraps scan failures.
+        throw new Error("Scan failed for index byId", {
+          cause: new TursodHttpError(
+            500,
+            "BUSY_SNAPSHOT",
+            "statement row loading failed",
+            "autocommit",
+          ),
+        });
+      });
       const sessionResponse = await server.inject({
         method: "POST",
         url: `/api/sync/v4/user/${auth.userId}/sessions`,
         headers: { authorization: `Bearer ${auth.token}` },
         payload: {
-          syncVersion: 11,
+          syncVersion: 12,
           dbId: auth.userId,
           dbType: "user",
           clientId: "client",
@@ -133,6 +146,7 @@ describe("sync v4 routes", () => {
         },
       });
       expect(sessionResponse.statusCode).toBe(200);
+      expect(beginTx.mock.calls).toHaveLength(2);
       const session = sessionResponse.json() as {
         uploadId: string;
         serverTimeMs: number;
@@ -352,7 +366,7 @@ describe("sync v4 routes", () => {
       });
     const openSession = async () => {
       const response = await request("POST", "/sessions", {
-        syncVersion: 11,
+        syncVersion: 12,
         dbId: spaceId,
         dbType: "space",
         clientId: "client",

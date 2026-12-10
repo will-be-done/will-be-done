@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { asyncDispatch, type DB } from "@will-be-done/hyperdb";
+import { asyncDispatch, selectAsync, type DB } from "@will-be-done/hyperdb";
+import { currentDailyBackground } from "./dailyBackground/dailyBackground";
 import { TRPCError } from "@trpc/server";
 import {
   enforceRateLimit,
@@ -54,6 +55,8 @@ export interface AppRouterDependencies {
   google?: GoogleService;
   // Absent when calendar connections are turned off.
   calendars?: Context.Context<CalendarServices>;
+  // Set when WBD_UNSPLASH_ACCESS_KEY is configured.
+  dailyBackgroundEnabled?: boolean;
 }
 
 export function createAppRouter({
@@ -63,6 +66,7 @@ export function createAppRouter({
   accountEmail,
   google,
   calendars,
+  dailyBackgroundEnabled = false,
 }: AppRouterDependencies) {
   const checkDatabaseAccess = async (
     dbId: string,
@@ -89,6 +93,17 @@ export function createAppRouter({
       checkDatabaseAccess(spaceId, "space", userId, write),
     ),
     sharing: sharingRouter(mainDB, accountEmail),
+    // Null until a photo was fetched, which needs WBD_UNSPLASH_ACCESS_KEY.
+    dailyBackground: protectedProcedure.query(async () => {
+      if (!dailyBackgroundEnabled) return null;
+      const row = await selectAsync(mainDB, {
+        selector: currentDailyBackground,
+        args: {},
+      });
+      if (!row) return null;
+      const { id: _, fetchedAt: __, ...photo } = row;
+      return photo;
+    }),
     getAuthConfig: publicProcedure.query(() => ({
       emailEnabled: accountEmail?.enabled ?? false,
       googleEnabled: Boolean(google),
