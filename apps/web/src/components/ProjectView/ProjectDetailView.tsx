@@ -7,6 +7,7 @@ import {
   deleteProjects,
   inboxProjectId as getInboxProjectId,
   projectBackgroundParentId,
+  projectAncestors,
   projectByIdOrDefault,
   updateProject,
 } from "@will-be-done/slices/space";
@@ -88,6 +89,10 @@ const ProjectDetailContent = ({
     selector: projectByIdOrDefault,
     args: { id: projectId },
   });
+  const { data: ancestors = [] } = useAsyncSelector({
+    selector: projectAncestors,
+    args: { id: projectId },
+  });
 
   const handleDeleteClick = () => {
     if (!project) return;
@@ -128,7 +133,7 @@ const ProjectDetailContent = ({
                 <PopoverTrigger asChild>
                   <button
                     type="button"
-                    className="flex h-[1.25em] items-center text-3xl flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
+                    className="flex h-[1.25em] items-center self-center text-3xl flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
                   >
                     <ProjectIcon icon={project.icon} />
                   </button>
@@ -156,6 +161,11 @@ const ProjectDetailContent = ({
                 onClick={() => void handleTitleClick()}
                 className="flex-1 min-w-0 text-left cursor-pointer"
               >
+                {ancestors.length > 0 && (
+                  <div className="truncate text-xs text-content-tinted">
+                    {ancestors.map((row) => row.title).join(" / ")}
+                  </div>
+                )}
                 <h1
                   title={project.title}
                   className="truncate text-3xl font-bold text-content leading-tight hover:text-primary transition-colors"

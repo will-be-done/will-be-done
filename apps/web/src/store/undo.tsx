@@ -22,6 +22,7 @@ import {
   mindmapType,
   noteType,
   projectSectionType,
+  projectFolderType,
   projectType,
   registeredSpaceSyncableTables,
   stashEntryType,
@@ -121,6 +122,10 @@ const deletedLevels: {
   labels: Record<string, [one: string, many: string]>;
   verb: string;
 }[] = [
+  {
+    labels: { [projectFolderType]: ["Folder", "folders"] },
+    verb: "deleted",
+  },
   { labels: { [projectType]: ["Project", "projects"] }, verb: "deleted" },
   { labels: { [projectSectionType]: ["Column", "columns"] }, verb: "deleted" },
   { labels: { [mindmapType]: ["Mindmap", "mindmaps"] }, verb: "deleted" },

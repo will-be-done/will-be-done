@@ -569,7 +569,7 @@ export const ProjectView = ({
 
     if (title) {
       const project = await dispatch(
-        createProject({ project: { title }, position: "append" }),
+        createProject({ project: { title }, position: "prepend" }),
       );
       openProject(project.id);
       captureWebAnalytics({

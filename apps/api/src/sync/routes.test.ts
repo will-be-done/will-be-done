@@ -106,7 +106,7 @@ describe("sync v4 routes", () => {
         url: `/api/sync/v4/user/${auth.userId}/sessions`,
         headers: { authorization: `Bearer ${auth.token}` },
         payload: {
-          syncVersion: 12,
+          syncVersion: 13,
           dbId: auth.userId,
           dbType: "user",
           clientId: "client",
@@ -135,7 +135,7 @@ describe("sync v4 routes", () => {
         url: `/api/sync/v4/user/${auth.userId}/sessions`,
         headers: { authorization: `Bearer ${auth.token}` },
         payload: {
-          syncVersion: 12,
+          syncVersion: 13,
           dbId: auth.userId,
           dbType: "user",
           clientId: "client",
@@ -366,7 +366,7 @@ describe("sync v4 routes", () => {
       });
     const openSession = async () => {
       const response = await request("POST", "/sessions", {
-        syncVersion: 12,
+        syncVersion: 13,
         dbId: spaceId,
         dbType: "space",
         clientId: "client",

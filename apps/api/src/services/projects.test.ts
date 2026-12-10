@@ -11,6 +11,7 @@ import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
 import {
   projectType,
   itemAttachmentsTable,
+  projectFoldersTable,
   projectsTable,
   type Project,
 } from "@will-be-done/slices/space";
@@ -87,7 +88,13 @@ describe("listSpaceProjects", () => {
     );
     execSync(userDB.loadTables([spacesTable]));
     syncDispatch(userDB, seedSpaceMembership({}));
-    execSync(spaceDB.loadTables([projectsTable, itemAttachmentsTable]));
+    execSync(
+      spaceDB.loadTables([
+        projectsTable,
+        projectFoldersTable,
+        itemAttachmentsTable,
+      ]),
+    );
     syncDispatch(spaceDB, seedProjects({}));
 
     spyOn(databases, "getMainHyperDB").mockImplementation(async () => mainDB);
@@ -112,6 +119,7 @@ describe("listSpaceProjects", () => {
         backgroundAttachmentId: null,
         isInbox: true,
         createdBy: null,
+        parentId: null,
         createdAt: 100,
       },
       {
@@ -122,6 +130,7 @@ describe("listSpaceProjects", () => {
         backgroundAttachmentId: null,
         isInbox: false,
         createdBy: null,
+        parentId: null,
         createdAt: 200,
       },
     ]);
@@ -138,7 +147,13 @@ describe("listSpaceProjects", () => {
     execSync(mainDB.loadTables([dbsTable, ...sharingTables]));
     execSync(userDB.loadTables([spacesTable]));
     syncDispatch(userDB, seedSpaceMembership({}));
-    execSync(spaceDB.loadTables([projectsTable, itemAttachmentsTable]));
+    execSync(
+      spaceDB.loadTables([
+        projectsTable,
+        projectFoldersTable,
+        itemAttachmentsTable,
+      ]),
+    );
     syncDispatch(spaceDB, seedProjects({}));
 
     spyOn(databases, "getMainHyperDB").mockImplementation(async () => mainDB);
@@ -167,7 +182,13 @@ describe("listSpaceProjects", () => {
     const spaceDB = new DB(new BptreeInmemDriver());
     execSync(mainDB.loadTables([dbsTable, ...sharingTables]));
     execSync(userDB.loadTables([spacesTable]));
-    execSync(spaceDB.loadTables([projectsTable, itemAttachmentsTable]));
+    execSync(
+      spaceDB.loadTables([
+        projectsTable,
+        projectFoldersTable,
+        itemAttachmentsTable,
+      ]),
+    );
 
     spyOn(databases, "getMainHyperDB").mockImplementation(async () => mainDB);
     spyOn(databases, "getHyperDB").mockImplementation(async (config) =>

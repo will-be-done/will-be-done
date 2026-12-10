@@ -20,6 +20,7 @@ import {
   dailyEntriesByDailyListId,
   projectSectionsTable,
   projectsTable,
+  projectFoldersTable,
   projectSectionType,
   projectType,
   inboxProjectSectionId,
@@ -293,6 +294,7 @@ function setUpDatabases() {
   execSync(
     spaceDB.loadTables([
       projectsTable,
+      projectFoldersTable,
       projectSectionsTable,
       tasksTable,
       taskTemplatesTable,

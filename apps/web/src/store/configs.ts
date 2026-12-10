@@ -16,6 +16,7 @@ import {
   projectSectionsTable,
   projectSectionTaskStatsTable,
   projectsTable,
+  projectFoldersTable,
   notesTable,
   purgeExpiredTrash,
   registeredSpaceSyncableTableNameMap,
@@ -84,7 +85,12 @@ const installSpaceHooks = (dbId: string) =>
       (error) => toast.error(error.message, { id: "read-only-space" }),
     );
     // Resident before the first write, so queueing never reads storage.
-    yield* database.preload([{ table: searchQueueTable, scanIndex: "byIds" }]);
+    // Folders are few, so the sidebar tree never waits on storage for them. The
+    // deferred preload still reloads them with the other domain tables.
+    yield* database.preload([
+      { table: searchQueueTable, scanIndex: "byIds" },
+      { table: projectFoldersTable, scanIndex: "byIds" },
+    ]);
     yield* startSearchIndexer;
   });
 
@@ -114,6 +120,7 @@ const spacePreloadedTables = [
   { table: dailyListsTable, scanIndex: "byIds", pageSize },
   { table: dailyEntriesTable, scanIndex: "byIds", pageSize },
   { table: projectsTable, scanIndex: "byIds", pageSize },
+  { table: projectFoldersTable, scanIndex: "byIds", pageSize },
   { table: projectSectionsTable, scanIndex: "byIds", pageSize },
   { table: stashEntriesTable, scanIndex: "byIds", pageSize },
   { table: projectSectionTaskStatsTable, scanIndex: "byIds", pageSize },

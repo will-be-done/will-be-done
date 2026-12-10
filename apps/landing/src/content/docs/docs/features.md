@@ -30,6 +30,14 @@ opacity slider makes the cards and panels over it more or less see-through. A ne
 space starts with a photo behind the timeline; change or remove it from the
 same menu.
 
+Group projects in the sidebar with folders (the **+** next to **Projects**),
+and nest projects under other projects. Drag a project or folder onto the middle of
+another to put it inside, or onto its top or bottom edge to place it next to
+it. The **…** menu on a row also moves it, and adds a project or folder inside.
+Click a folder or the arrow next to a project to collapse it; a collapsed row
+shows the task counts of everything inside. Deleting a folder or project keeps
+what was nested in it and moves it up a level.
+
 Spaces separate your projects and schedules. For example, work and personal
 tasks can live in different spaces.
 

@@ -8,10 +8,16 @@ import {
   isTask,
   isTaskTemplate,
   type Item,
+  projectBackgroundParentId,
   projectOfProjectSectionOrDefault,
   projectSectionById,
   projectSectionItemById,
 } from "@will-be-done/slices/space";
+import { SurfaceBackground } from "@/components/Background/Background.tsx";
+import {
+  backdropProps,
+  useBackground,
+} from "@/components/Background/useBackground.ts";
 import { ItemDetailsBody } from "@/components/ItemDetails/ItemDetails.tsx";
 import { useItemDetailsEditing } from "@/components/ItemDetails/useItemDetailsEditing.ts";
 import { DetailsVariantProvider } from "@/components/ItemDetails/detailsVariant.ts";
@@ -125,13 +131,18 @@ export function ItemView({
     >
       <header
         className={cn(
-          "flex h-12 shrink-0 items-center gap-2 border-b border-task-panel-divider pr-3",
+          "flex h-12 shrink-0 items-center gap-2 border-b border-task-panel-divider pr-3 in-data-backdrop:border-transparent",
           // Below the floating view tabs, which reach past an open sidebar.
           isPopup ? "pl-3" : "pl-12 sm:mt-10 sm:pl-3 desktop-macos:mt-10",
         )}
       >
         {item && <Breadcrumb item={item} />}
-        <div className="ml-auto flex shrink-0 items-center gap-0.5">
+        <div
+          className={cn(
+            "ml-auto flex shrink-0 items-center gap-0.5",
+            backdropPill,
+          )}
+        >
           {isPopup && pageLocation && (
             <Link
               {...pageLocation}
@@ -212,6 +223,9 @@ function ItemPage({ itemId }: { itemId: string }) {
     args: { projectSectionId: item?.projectSectionId ?? "" },
     enabled: !!item,
   });
+  const background = useBackground(
+    projectBackgroundParentId(project?.id ?? ""),
+  );
 
   const close = () => {
     if (router.history.canGoBack()) {
@@ -224,11 +238,17 @@ function ItemPage({ itemId }: { itemId: string }) {
   };
 
   return (
-    <ItemView
-      itemId={itemId}
-      onClose={close}
-      onItemIdChange={(next) => openItemPage(next, { replace: true })}
-    />
+    <div
+      {...backdropProps(background)}
+      className="relative isolate h-full min-w-0 overflow-hidden"
+    >
+      <SurfaceBackground current={background} coverWindow />
+      <ItemView
+        itemId={itemId}
+        onClose={close}
+        onItemIdChange={(next) => openItemPage(next, { replace: true })}
+      />
+    </div>
   );
 }
 
@@ -249,7 +269,10 @@ function Breadcrumb({ item }: { item: Item }) {
   return (
     <nav
       aria-label="Breadcrumb"
-      className="flex min-w-0 items-center gap-1 text-[13px]"
+      className={cn(
+        "flex min-w-0 items-center gap-1 text-[13px]",
+        backdropPill,
+      )}
     >
       {project && (
         <button
@@ -278,6 +301,10 @@ function Breadcrumb({ item }: { item: Item }) {
     </nav>
   );
 }
+
+// Over a background the header floats as pills, as on the project page.
+const backdropPill =
+  "in-data-backdrop:rounded-lg in-data-backdrop:bg-panel-tinted in-data-backdrop:p-0.5 in-data-backdrop:ring-1 in-data-backdrop:ring-ring";
 
 const headerButtonClass =
   "flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-content-tinted transition-colors hover:bg-task-panel-hover hover:text-content";

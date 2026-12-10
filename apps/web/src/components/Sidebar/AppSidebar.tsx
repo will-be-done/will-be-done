@@ -4,13 +4,13 @@ import {
   type ElementDropTargetEventBasePayload,
 } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { useAsyncSelector, useDB } from "@will-be-done/hyperdb/react";
-import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
-import {
-  createProject,
-  projectsWithTaskStats,
-} from "@will-be-done/slices/space";
+import { projectsWithTaskStats } from "@will-be-done/slices/space";
 import { restoreSpaceBackup } from "@/store/undo";
-import { SidebarProjectItem } from "./SidebarProjectItem.tsx";
+import { SidebarProjectTree } from "./SidebarProjectTree.tsx";
+import {
+  useCreateFolderInTree,
+  useCreateProjectInTree,
+} from "./useCreateInProjectTree.ts";
 import { SpaceBlock } from "./SpaceBlock.tsx";
 import {
   Sidebar,
@@ -23,7 +23,6 @@ import { Route } from "@/routes/spaces.$spaceId.tsx";
 import { format, startOfDay } from "date-fns";
 import { useCurrentDate } from "@/components/DaysBoard/hooks.tsx";
 import { cn } from "@/lib/utils.ts";
-import { promptDialog } from "@/components/ui/prompt-dialog-service";
 import {
   Dialog,
   DialogContent,
@@ -37,13 +36,26 @@ import { generateDemoBackup, markDemoGenerated } from "@/lib/demoData.ts";
 import { isDemoMode } from "@/lib/demoMode";
 import { asyncDispatch } from "@will-be-done/hyperdb";
 import { captureWebAnalytics } from "@/lib/analytics";
-import { useOpenProject } from "@/hooks/useOpenProject.ts";
 import {
   canDropModelData,
   isActiveDropTarget,
   type DndModelData,
 } from "@/lib/dnd/models";
-import { CalendarDays, Eye, GanttChart, Network, Search } from "lucide-react";
+import {
+  CalendarDays,
+  Eye,
+  GanttChart,
+  Network,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useCanEditSpace } from "@/components/spaceRoleContext";
 import { openSearch } from "@/components/Search/searchStore.ts";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -255,10 +267,13 @@ const TrashNavItem = () => {
       params={{ spaceId }}
       onClick={closeMobile}
       className={cn(
-        "text-[12px] transition-colors",
-        isActive ? "text-accent" : "text-content-tinted/60 hover:text-accent",
+        "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12px] font-medium transition-colors",
+        isActive
+          ? "bg-accent/10 text-accent"
+          : "text-content-tinted/70 hover:bg-surface hover:text-content",
       )}
     >
+      <Trash2 className="size-3.5 shrink-0" />
       Trash
     </Link>
   );
@@ -327,9 +342,8 @@ const ViewNavItems = () => {
 export const AppSidebar = () => {
   const canEdit = useCanEditSpace();
   const { guest } = Route.useLoaderData();
-  const dispatch = useAsyncDispatch();
-  const openProject = useOpenProject();
-  const closeMobile = useCloseMobileOnNav();
+  const createProjectInTree = useCreateProjectInTree();
+  const createFolderInTree = useCreateFolderInTree();
   const today = useCurrentDate();
   const currentDate = startOfDay(today).getTime();
   const { data: projects = [] } = useAsyncSelector({
@@ -339,13 +353,8 @@ export const AppSidebar = () => {
   const inbox = projects.find(({ project }) => project.isInbox);
 
   const handleAddProjectClick = async () => {
-    const title = await promptDialog("Enter project title");
-    if (title) {
-      const project = await dispatch(
-        createProject({ project: { title }, position: "append" }),
-      );
-      openProject(project.id);
-      closeMobile?.();
+    const project = await createProjectInTree();
+    if (project) {
       captureWebAnalytics({
         name: "project_created",
         properties: { creation_method: "web" },
@@ -379,9 +388,46 @@ export const AppSidebar = () => {
         {/* Divider + Projects label */}
         <div className="px-1 pt-3 pb-2">
           <div className="h-px bg-ring/40" />
-          <span className="block text-[10px] uppercase tracking-widest text-subheader font-semibold mt-3 px-2">
-            Projects
-          </span>
+          <div className="mt-3 flex items-center justify-between px-2">
+            <span className="text-[10px] uppercase tracking-widest text-subheader font-semibold">
+              Projects
+            </span>
+            {canEdit ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="New project or folder"
+                    className="-my-1 flex size-5 cursor-pointer items-center justify-center rounded text-content-tinted/60 transition-colors hover:bg-surface hover:text-accent data-[state=open]:text-accent"
+                  >
+                    <Plus className="size-3.5" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onSelect={() => void handleAddProjectClick()}
+                  >
+                    New project
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void createFolderInTree()}>
+                    New folder
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <span
+                className="flex items-center gap-1.5 text-[12px] text-content-tinted/60"
+                title={
+                  guest
+                    ? "You're viewing a shared link. Changes need an invite."
+                    : "You were invited to view this space. Ask an admin for edit access."
+                }
+              >
+                <Eye className="h-3.5 w-3.5" aria-hidden />
+                View only
+              </span>
+            )}
+          </div>
         </div>
       </SidebarHeader>
 
@@ -390,40 +436,10 @@ export const AppSidebar = () => {
         rootClassName="flex-1 min-h-0 mr-2"
         className="flex flex-col gap-1 pl-2 pt-1 pb-3"
       >
-        {projects
-          .filter(({ project }) => !project.isInbox)
-          .map(({ project, notDoneCount, overdueCount }) => (
-            <SidebarProjectItem
-              key={project.id}
-              project={project}
-              notDoneCount={notDoneCount}
-              overdueCount={overdueCount}
-            />
-          ))}
+        <SidebarProjectTree stats={projects} />
       </ScrollArea>
 
-      <div className="flex items-center justify-between px-4 pb-3 pt-2 border-t border-ring/40">
-        {canEdit ? (
-          <button
-            type="button"
-            onClick={() => void handleAddProjectClick()}
-            className="cursor-pointer text-[12px] text-content-tinted/60 hover:text-accent transition-colors"
-          >
-            + Add Project
-          </button>
-        ) : (
-          <span
-            className="flex items-center gap-1.5 text-[12px] text-content-tinted/60"
-            title={
-              guest
-                ? "You're viewing a shared link. Changes need an invite."
-                : "You were invited to view this space. Ask an admin for edit access."
-            }
-          >
-            <Eye className="h-3.5 w-3.5" aria-hidden />
-            View only
-          </span>
-        )}
+      <div className="px-2 pb-2 pt-1.5 border-t border-ring/40">
         <TrashNavItem />
       </div>
 
