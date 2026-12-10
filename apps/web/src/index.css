@@ -332,6 +332,46 @@
   --color-mindmap-node: var(--color-panel-tinted);
 }
 
+/* See-through panels blur the image behind them (--panel-backdrop is "none"
+   while they are opaque). Only the outermost panel blurs: a nested one already
+   shows its parent's blur, and a blur per card would cost frames in long
+   lists. The floating sidebar's inner box takes its fill from AppSidebar.
+   Off on Safari, like the app's other backdrop blurs. */
+:root:not(.is-safari)
+  :is([data-backdrop], [data-slot="sidebar-wrapper"]:has([data-backdrop]))
+  :is(
+    .bg-column-panel,
+    .bg-panel,
+    .bg-panel-tinted,
+    .bg-mindmap-node,
+    .bg-done-panel,
+    .bg-done-panel-tinted,
+    .bg-nature-red,
+    .bg-nature-green,
+    .bg-project-tint,
+    .in-data-backdrop\:bg-column-panel,
+    .in-data-backdrop\:bg-panel-tinted,
+    [data-slot="sidebar-inner"]
+  ):not(
+    :is(
+        .bg-column-panel,
+        .bg-panel,
+        .bg-panel-tinted,
+        .bg-mindmap-node,
+        .bg-done-panel,
+        .bg-done-panel-tinted,
+        .bg-nature-red,
+        .bg-nature-green,
+        .bg-project-tint,
+        .in-data-backdrop\:bg-column-panel,
+        .in-data-backdrop\:bg-panel-tinted,
+        [data-slot="sidebar-inner"]
+      )
+      *
+  ) {
+  backdrop-filter: var(--panel-backdrop, none);
+}
+
 @theme inline {
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);

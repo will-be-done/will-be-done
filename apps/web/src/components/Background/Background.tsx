@@ -33,6 +33,7 @@ import {
 } from "./presetBackgrounds.ts";
 import {
   defaultPanelOpacity,
+  panelBackdropFilter,
   usePanelOpacityDrafts,
   type Background,
 } from "./useBackground.ts";
@@ -367,8 +368,13 @@ export const SurfaceBackground = ({
     if (windowPanelOpacity === undefined) return;
     const rootStyle = document.documentElement.style;
     rootStyle.setProperty("--panel-opacity", String(windowPanelOpacity));
+    rootStyle.setProperty(
+      "--panel-backdrop",
+      panelBackdropFilter(windowPanelOpacity),
+    );
     return () => {
       rootStyle.removeProperty("--panel-opacity");
+      rootStyle.removeProperty("--panel-backdrop");
     };
   }, [windowPanelOpacity]);
   if (!url) return null;
