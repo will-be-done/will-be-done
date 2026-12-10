@@ -12,9 +12,11 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as SpacesRouteImport } from './routes/spaces'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as SharedRouteImport } from './routes/shared'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as PopupRouteImport } from './routes/popup'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as InviteRouteImport } from './routes/invite'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as ChangeEmailRouteImport } from './routes/change-email'
 import { Route as AccountRouteImport } from './routes/account'
@@ -34,6 +36,7 @@ import { Route as SpacesSpaceIdTimelineDateRouteImport } from './routes/spaces.$
 import { Route as SpacesSpaceIdTemplatesTemplateIdRouteImport } from './routes/spaces.$spaceId.templates.$templateId'
 import { Route as SpacesSpaceIdTasksTaskIdRouteImport } from './routes/spaces.$spaceId.tasks.$taskId'
 import { Route as SpacesSpaceIdSettingsTokensRouteImport } from './routes/spaces.$spaceId.settings.tokens'
+import { Route as SpacesSpaceIdSettingsMembersRouteImport } from './routes/spaces.$spaceId.settings.members'
 import { Route as SpacesSpaceIdSettingsImportRouteImport } from './routes/spaces.$spaceId.settings.import'
 import { Route as SpacesSpaceIdSettingsGeneralRouteImport } from './routes/spaces.$spaceId.settings.general'
 import { Route as SpacesSpaceIdSettingsFilesRouteImport } from './routes/spaces.$spaceId.settings.files'
@@ -63,6 +66,11 @@ const SignupRoute = SignupRouteImport.update({
   path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SharedRoute = SharedRouteImport.update({
+  id: '/shared',
+  path: '/shared',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -76,6 +84,11 @@ const PopupRoute = PopupRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InviteRoute = InviteRouteImport.update({
+  id: '/invite',
+  path: '/invite',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -182,6 +195,12 @@ const SpacesSpaceIdSettingsTokensRoute =
     path: '/tokens',
     getParentRoute: () => SpacesSpaceIdSettingsRoute,
   } as any)
+const SpacesSpaceIdSettingsMembersRoute =
+  SpacesSpaceIdSettingsMembersRouteImport.update({
+    id: '/members',
+    path: '/members',
+    getParentRoute: () => SpacesSpaceIdSettingsRoute,
+  } as any)
 const SpacesSpaceIdSettingsImportRoute =
   SpacesSpaceIdSettingsImportRouteImport.update({
     id: '/import',
@@ -266,9 +285,11 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/change-email': typeof ChangeEmailRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/popup': typeof PopupRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/shared': typeof SharedRoute
   '/signup': typeof SignupRoute
   '/spaces': typeof SpacesRouteWithChildren
   '/verify-email': typeof VerifyEmailRoute
@@ -287,6 +308,7 @@ export interface FileRoutesByFullPath {
   '/spaces/$spaceId/settings/files': typeof SpacesSpaceIdSettingsFilesRoute
   '/spaces/$spaceId/settings/general': typeof SpacesSpaceIdSettingsGeneralRoute
   '/spaces/$spaceId/settings/import': typeof SpacesSpaceIdSettingsImportRoute
+  '/spaces/$spaceId/settings/members': typeof SpacesSpaceIdSettingsMembersRoute
   '/spaces/$spaceId/settings/tokens': typeof SpacesSpaceIdSettingsTokensRoute
   '/spaces/$spaceId/tasks/$taskId': typeof SpacesSpaceIdTasksTaskIdRoute
   '/spaces/$spaceId/templates/$templateId': typeof SpacesSpaceIdTemplatesTemplateIdRoute
@@ -305,9 +327,11 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/change-email': typeof ChangeEmailRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/popup': typeof PopupRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/shared': typeof SharedRoute
   '/signup': typeof SignupRoute
   '/verify-email': typeof VerifyEmailRoute
   '/spaces': typeof SpacesIndexRoute
@@ -323,6 +347,7 @@ export interface FileRoutesByTo {
   '/spaces/$spaceId/settings/files': typeof SpacesSpaceIdSettingsFilesRoute
   '/spaces/$spaceId/settings/general': typeof SpacesSpaceIdSettingsGeneralRoute
   '/spaces/$spaceId/settings/import': typeof SpacesSpaceIdSettingsImportRoute
+  '/spaces/$spaceId/settings/members': typeof SpacesSpaceIdSettingsMembersRoute
   '/spaces/$spaceId/settings/tokens': typeof SpacesSpaceIdSettingsTokensRoute
   '/spaces/$spaceId/tasks/$taskId': typeof SpacesSpaceIdTasksTaskIdRoute
   '/spaces/$spaceId/templates/$templateId': typeof SpacesSpaceIdTemplatesTemplateIdRoute
@@ -342,9 +367,11 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/change-email': typeof ChangeEmailRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/popup': typeof PopupRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/shared': typeof SharedRoute
   '/signup': typeof SignupRoute
   '/spaces': typeof SpacesRouteWithChildren
   '/verify-email': typeof VerifyEmailRoute
@@ -364,6 +391,7 @@ export interface FileRoutesById {
   '/spaces/$spaceId/settings/files': typeof SpacesSpaceIdSettingsFilesRoute
   '/spaces/$spaceId/settings/general': typeof SpacesSpaceIdSettingsGeneralRoute
   '/spaces/$spaceId/settings/import': typeof SpacesSpaceIdSettingsImportRoute
+  '/spaces/$spaceId/settings/members': typeof SpacesSpaceIdSettingsMembersRoute
   '/spaces/$spaceId/settings/tokens': typeof SpacesSpaceIdSettingsTokensRoute
   '/spaces/$spaceId/tasks/$taskId': typeof SpacesSpaceIdTasksTaskIdRoute
   '/spaces/$spaceId/templates/$templateId': typeof SpacesSpaceIdTemplatesTemplateIdRoute
@@ -384,9 +412,11 @@ export interface FileRouteTypes {
     | '/account'
     | '/change-email'
     | '/forgot-password'
+    | '/invite'
     | '/login'
     | '/popup'
     | '/reset-password'
+    | '/shared'
     | '/signup'
     | '/spaces'
     | '/verify-email'
@@ -405,6 +435,7 @@ export interface FileRouteTypes {
     | '/spaces/$spaceId/settings/files'
     | '/spaces/$spaceId/settings/general'
     | '/spaces/$spaceId/settings/import'
+    | '/spaces/$spaceId/settings/members'
     | '/spaces/$spaceId/settings/tokens'
     | '/spaces/$spaceId/tasks/$taskId'
     | '/spaces/$spaceId/templates/$templateId'
@@ -423,9 +454,11 @@ export interface FileRouteTypes {
     | '/account'
     | '/change-email'
     | '/forgot-password'
+    | '/invite'
     | '/login'
     | '/popup'
     | '/reset-password'
+    | '/shared'
     | '/signup'
     | '/verify-email'
     | '/spaces'
@@ -441,6 +474,7 @@ export interface FileRouteTypes {
     | '/spaces/$spaceId/settings/files'
     | '/spaces/$spaceId/settings/general'
     | '/spaces/$spaceId/settings/import'
+    | '/spaces/$spaceId/settings/members'
     | '/spaces/$spaceId/settings/tokens'
     | '/spaces/$spaceId/tasks/$taskId'
     | '/spaces/$spaceId/templates/$templateId'
@@ -459,9 +493,11 @@ export interface FileRouteTypes {
     | '/account'
     | '/change-email'
     | '/forgot-password'
+    | '/invite'
     | '/login'
     | '/popup'
     | '/reset-password'
+    | '/shared'
     | '/signup'
     | '/spaces'
     | '/verify-email'
@@ -481,6 +517,7 @@ export interface FileRouteTypes {
     | '/spaces/$spaceId/settings/files'
     | '/spaces/$spaceId/settings/general'
     | '/spaces/$spaceId/settings/import'
+    | '/spaces/$spaceId/settings/members'
     | '/spaces/$spaceId/settings/tokens'
     | '/spaces/$spaceId/tasks/$taskId'
     | '/spaces/$spaceId/templates/$templateId'
@@ -500,9 +537,11 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   ChangeEmailRoute: typeof ChangeEmailRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  InviteRoute: typeof InviteRoute
   LoginRoute: typeof LoginRoute
   PopupRoute: typeof PopupRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SharedRoute: typeof SharedRoute
   SignupRoute: typeof SignupRoute
   SpacesRoute: typeof SpacesRouteWithChildren
   VerifyEmailRoute: typeof VerifyEmailRoute
@@ -531,6 +570,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/shared': {
+      id: '/shared'
+      path: '/shared'
+      fullPath: '/shared'
+      preLoaderRoute: typeof SharedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -550,6 +596,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invite': {
+      id: '/invite'
+      path: '/invite'
+      fullPath: '/invite'
+      preLoaderRoute: typeof InviteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -685,6 +738,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SpacesSpaceIdSettingsTokensRouteImport
       parentRoute: typeof SpacesSpaceIdSettingsRoute
     }
+    '/spaces/$spaceId/settings/members': {
+      id: '/spaces/$spaceId/settings/members'
+      path: '/members'
+      fullPath: '/spaces/$spaceId/settings/members'
+      preLoaderRoute: typeof SpacesSpaceIdSettingsMembersRouteImport
+      parentRoute: typeof SpacesSpaceIdSettingsRoute
+    }
     '/spaces/$spaceId/settings/import': {
       id: '/spaces/$spaceId/settings/import'
       path: '/import'
@@ -806,6 +866,7 @@ interface SpacesSpaceIdSettingsRouteChildren {
   SpacesSpaceIdSettingsFilesRoute: typeof SpacesSpaceIdSettingsFilesRoute
   SpacesSpaceIdSettingsGeneralRoute: typeof SpacesSpaceIdSettingsGeneralRoute
   SpacesSpaceIdSettingsImportRoute: typeof SpacesSpaceIdSettingsImportRoute
+  SpacesSpaceIdSettingsMembersRoute: typeof SpacesSpaceIdSettingsMembersRoute
   SpacesSpaceIdSettingsTokensRoute: typeof SpacesSpaceIdSettingsTokensRoute
   SpacesSpaceIdSettingsIndexRoute: typeof SpacesSpaceIdSettingsIndexRoute
 }
@@ -817,6 +878,7 @@ const SpacesSpaceIdSettingsRouteChildren: SpacesSpaceIdSettingsRouteChildren = {
   SpacesSpaceIdSettingsFilesRoute: SpacesSpaceIdSettingsFilesRoute,
   SpacesSpaceIdSettingsGeneralRoute: SpacesSpaceIdSettingsGeneralRoute,
   SpacesSpaceIdSettingsImportRoute: SpacesSpaceIdSettingsImportRoute,
+  SpacesSpaceIdSettingsMembersRoute: SpacesSpaceIdSettingsMembersRoute,
   SpacesSpaceIdSettingsTokensRoute: SpacesSpaceIdSettingsTokensRoute,
   SpacesSpaceIdSettingsIndexRoute: SpacesSpaceIdSettingsIndexRoute,
 }
@@ -884,9 +946,11 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   ChangeEmailRoute: ChangeEmailRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  InviteRoute: InviteRoute,
   LoginRoute: LoginRoute,
   PopupRoute: PopupRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SharedRoute: SharedRoute,
   SignupRoute: SignupRoute,
   SpacesRoute: SpacesRouteWithChildren,
   VerifyEmailRoute: VerifyEmailRoute,

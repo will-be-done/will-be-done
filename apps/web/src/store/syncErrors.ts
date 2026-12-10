@@ -34,10 +34,14 @@ const retryMessage = "Sync could not finish. It will retry automatically.";
 
 const syncErrorMessage = Match.type<SyncError>().pipe(
   Match.tagsExhaustive({
-    SyncHttpError: ({ status }) =>
-      status === 401 || status === 403
-        ? "Sign in again to resume syncing."
-        : `The server could not complete sync (${status}).`,
+    SyncHttpError: ({ status, body }) =>
+      responseCode(body) === "SPACE_READ_ONLY"
+        ? "You can only view this space, so changes made here can't be saved."
+        : status === 403
+          ? "You no longer have access to this space."
+          : status === 401
+            ? "Sign in again to resume syncing."
+            : `The server could not complete sync (${status}).`,
     SyncNetworkError: () =>
       "Could not reach the server. Sync will retry automatically.",
     SyncTimeoutError: () => retryMessage,

@@ -13,6 +13,7 @@ import {
   CreateSpaceBodySchema,
   CreateSpaceResponseSchema,
   DeleteSpaceParamsSchema,
+  DeleteSpaceQuerySchema,
   ErrorResponseSchema,
   ListSpacesResponseSchema,
   SpaceParamsSchema,
@@ -148,14 +149,18 @@ export const spaceRoutes: FastifyPluginAsyncZod = async (server) => {
     {
       schema: {
         operationId: "deleteSpace",
-        summary: "Delete a space",
+        summary: "Delete or leave a space",
+        description:
+          "The owner deletes the space for every member; anyone else leaves it with `action=leave`. A mismatched `action` fails with 403, so a role change can't turn a leave into a delete.",
         tags: ["Spaces"],
         security: [{ bearerAuth: [] }],
         params: DeleteSpaceParamsSchema,
+        querystring: DeleteSpaceQuerySchema,
         response: {
           204: z.null(),
           400: ErrorResponseSchema,
           401: ErrorResponseSchema,
+          403: ErrorResponseSchema,
           404: ErrorResponseSchema,
           500: ErrorResponseSchema,
         },
@@ -175,6 +180,7 @@ export const spaceRoutes: FastifyPluginAsyncZod = async (server) => {
         const deleted = await deleteUserSpace({
           userId: user.id,
           spaceId: request.params.spaceId,
+          action: request.query.action,
         });
         if (!deleted) {
           return reply.code(404).send({
@@ -184,11 +190,7 @@ export const spaceRoutes: FastifyPluginAsyncZod = async (server) => {
         }
         return reply.code(204).send(null);
       } catch (error) {
-        request.log.error(error, "Failed to delete space");
-        return reply.code(500).send({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to delete space",
-        });
+        return sendError(request, reply, error, "Failed to delete space");
       }
     },
   );
@@ -199,6 +201,8 @@ export const spaceRoutes: FastifyPluginAsyncZod = async (server) => {
       schema: {
         operationId: "updateSpace",
         summary: "Update a space",
+        description:
+          "Renames the space for every member. Only owners and admins can rename it.",
         tags: ["Spaces"],
         security: [{ bearerAuth: [] }],
         params: SpaceParamsSchema,
@@ -207,6 +211,7 @@ export const spaceRoutes: FastifyPluginAsyncZod = async (server) => {
           200: SpaceResponseSchema,
           400: ErrorResponseSchema,
           401: ErrorResponseSchema,
+          403: ErrorResponseSchema,
           404: ErrorResponseSchema,
           500: ErrorResponseSchema,
         },
@@ -237,11 +242,7 @@ export const spaceRoutes: FastifyPluginAsyncZod = async (server) => {
         }
         return reply.code(200).send({ space });
       } catch (error) {
-        request.log.error(error, "Failed to update space");
-        return reply.code(500).send({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to update space",
-        });
+        return sendError(request, reply, error, "Failed to update space");
       }
     },
   );

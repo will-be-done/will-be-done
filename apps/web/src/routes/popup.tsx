@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getPopupSpaceId, initPopupStore } from "@/store/popupStore";
+import { ReadOnlySpaceError } from "@/store/spaceAccess";
 
 export const Route = createFileRoute("/popup")({
   component: PopupComponent,
@@ -42,7 +43,11 @@ function PopupComponent() {
         initializedSpaceIdRef.current = null;
         storeRef.current = null;
         setStatus("error");
-        setErrorMsg("Failed to initialize. Try again.");
+        setErrorMsg(
+          err instanceof ReadOnlySpaceError
+            ? err.message
+            : "Failed to initialize. Try again.",
+        );
       });
   }, [spaceId]);
 

@@ -1,3 +1,4 @@
+import { onDemandWriteTarget } from "@/store/spaceAccess";
 import { createFileRoute } from "@tanstack/react-router";
 import { parse, startOfDay } from "date-fns";
 import { DateView } from "@/components/DateView/DateView.tsx";
@@ -27,7 +28,10 @@ export const Route = createFileRoute(
       promises.push(promise);
     };
 
-    await asyncDispatch(db, createManyDailyListsIfNotPresent({ dates }));
+    await asyncDispatch(
+      onDemandWriteTarget(db, params.spaceId),
+      createManyDailyListsIfNotPresent({ dates }),
+    );
 
     const dailyLists = await preloadSelectorAsync(db, {
       selector: dailyListsByDates,

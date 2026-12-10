@@ -38,6 +38,7 @@ export interface PublicProject {
   color: ProjectColor | null;
   backgroundAttachmentId: string | null;
   isInbox: boolean;
+  createdBy: string | null;
   parentId: string | null;
   createdAt: number;
 }
@@ -131,16 +132,19 @@ async function toPublicProjects(
     projects.map((project) => project.id),
     projectBackgroundParentId,
   );
-  return projects.map(({ id, title, icon, color, isInbox, createdAt }) => ({
-    id,
-    title,
-    icon,
-    color: isProjectColor(color) ? color : null,
-    backgroundAttachmentId: backgroundOf(id),
-    isInbox,
-    parentId: parentOf.get(id) ?? null,
-    createdAt,
-  }));
+  return projects.map(
+    ({ id, title, icon, color, isInbox, createdBy, createdAt }) => ({
+      id,
+      title,
+      icon,
+      color: isProjectColor(color) ? color : null,
+      backgroundAttachmentId: backgroundOf(id),
+      isInbox,
+      parentId: parentOf.get(id) ?? null,
+      createdBy: createdBy ?? null,
+      createdAt,
+    }),
+  );
 }
 
 async function toPublicProject(db: SpaceDatabase, project: Project) {

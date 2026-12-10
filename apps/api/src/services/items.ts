@@ -21,6 +21,7 @@ export interface PublicTaskTemplate {
   repeatRuleDtStart: number;
   time: string | null;
   durationMinutes: number | null;
+  createdBy: string | null;
   createdAt: number;
   lastGeneratedAt: number;
 }
@@ -31,6 +32,7 @@ export interface PublicNote {
   title: string;
   content?: string;
   projectSectionId: string;
+  createdBy: string | null;
   createdAt: number;
 }
 
@@ -43,6 +45,7 @@ export function toPublicNote(note: Note): PublicNote {
     title: note.title,
     ...(note.content === undefined ? {} : { content: note.content }),
     projectSectionId: note.projectSectionId,
+    createdBy: note.createdBy ?? null,
     createdAt: note.createdAt,
   };
 }
@@ -61,6 +64,7 @@ export function toPublicTaskTemplate(
     repeatRuleDtStart: template.repeatRuleDtStart,
     time: template.time ?? null,
     durationMinutes: template.durationMinutes ?? null,
+    createdBy: template.createdBy ?? null,
     createdAt: template.createdAt,
     lastGeneratedAt: template.lastGeneratedAt,
   };

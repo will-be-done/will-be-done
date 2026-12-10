@@ -23,6 +23,7 @@ import {
   type SyncSessionResponse,
 } from "@will-be-done/slices/common";
 import {
+  authorizeRequest,
   AuthSession,
   PageEvents,
   ServerChanges,
@@ -57,7 +58,7 @@ import {
   type SyncError,
 } from "./syncErrors";
 import { Database } from "./database";
-import type { SyncConfig } from "./syncTypes";
+import { shareTokenOf, type SyncConfig } from "./syncTypes";
 import { initialSyncStatus, type SyncStatus } from "./syncStatus";
 import { markSyncUpdateRequired, syncChannelName } from "./syncCompatibility";
 
@@ -376,7 +377,11 @@ export class Syncer {
       );
       const serverChanges = yield* ServerChanges;
       const watchServerChanges = serverChanges
-        .watch({ dbId: this.syncConfig.dbId, dbType: this.syncConfig.dbType })
+        .watch({
+          dbId: this.syncConfig.dbId,
+          dbType: this.syncConfig.dbType,
+          shareToken: shareTokenOf(this.syncConfig),
+        })
         .pipe(
           // A failed subscription is over, e.g. for a space the server did not
           // have yet; the next completed session subscribes again.
@@ -469,12 +474,12 @@ export class Syncer {
     request: HttpClientRequest.HttpClientRequest,
     timeoutMs = SYNC_REQUEST_TIMEOUT_MS,
   ) {
+    const shareToken = shareTokenOf(this.syncConfig);
     return Effect.gen(function* () {
       const client = yield* HttpClient.HttpClient;
-      const token = yield* (yield* AuthSession).token;
       const startedAt = yield* Clock.currentTimeMillis;
       const response = yield* client.execute(
-        token ? HttpClientRequest.bearerToken(request, token) : request,
+        yield* authorizeRequest(request, shareToken),
       );
       yield* Effect.logDebug(
         `${name} ${request.method} ${request.url} -> ${response.status} in ${(yield* Clock.currentTimeMillis) - startedAt}ms`,

@@ -41,6 +41,8 @@ import {
 import { googleRouter } from "./google/router";
 import type { Context } from "effect";
 import { calendarsRouter } from "./calendars/router";
+import { sharingRouter } from "./sharing/router";
+import { authenticateGuest } from "./sharing/guests";
 import type { CalendarServices } from "./calendars/scheduler";
 import type { GoogleService } from "./google/service";
 
@@ -71,9 +73,13 @@ export function createAppRouter({
     dbId: string,
     dbType: "user" | "space",
     userId: string,
+    write = false,
   ) => {
     try {
-      await ensureDatabaseAccessOrCreate({ dbId, dbType, userId }, mainDB);
+      await ensureDatabaseAccessOrCreate(
+        { dbId, dbType, userId, write },
+        mainDB,
+      );
     } catch (error) {
       if (error instanceof DatabaseAccessDeniedError) {
         throw new TRPCError({ code: "FORBIDDEN", message: error.message });
@@ -84,9 +90,10 @@ export function createAppRouter({
 
   return router({
     google: googleRouter(mainDB, google, analytics),
-    calendars: calendarsRouter(mainDB, calendars, (spaceId, userId) =>
-      checkDatabaseAccess(spaceId, "space", userId),
+    calendars: calendarsRouter(mainDB, calendars, (spaceId, userId, write) =>
+      checkDatabaseAccess(spaceId, "space", userId, write),
     ),
+    sharing: sharingRouter(mainDB, accountEmail),
     // Null until a photo was fetched, which needs WBD_UNSPLASH_ACCESS_KEY.
     dailyBackground: protectedProcedure.query(async () => {
       if (!dailyBackgroundEnabled) return null;
@@ -165,27 +172,38 @@ export function createAppRouter({
       .mutation(({ input }) =>
         requireAccountEmail(accountEmail).reset(input.token, input.password),
       ),
-    onChangesAvailable: protectedProcedure
+    onChangesAvailable: publicProcedure
       .input(
         z.object({
           dbId: z.string(),
           dbType: z.union([z.literal("user"), z.literal("space")]),
           syncVersion: z.number().int().optional(),
+          // A guest of a public link.
+          shareToken: z.string().min(1).max(128).optional(),
         }),
       )
       // Checks run before the generator is returned: the client syncs when a
       // subscription starts, and one that fails after starting would loop.
       .subscription(async (opts) => {
         assertSupportedSyncVersion(opts.input.syncVersion);
-        if (!opts.ctx.user) {
-          throw new TRPCError({ code: "UNAUTHORIZED" });
+        const { shareToken, dbId, dbType } = opts.input;
+        const currentUser = async () =>
+          opts.ctx.revalidateUser
+            ? await opts.ctx.revalidateUser()
+            : opts.ctx.user;
+        const authorized = async () =>
+          shareToken
+            ? dbType === "space" &&
+              (await authenticateGuest(shareToken, mainDB))?.spaceId === dbId
+            : Boolean(await currentUser());
+        if (shareToken) {
+          if (!(await authorized()))
+            throw new TRPCError({ code: "UNAUTHORIZED" });
+        } else {
+          const user = await currentUser();
+          if (!user) throw new TRPCError({ code: "UNAUTHORIZED" });
+          await checkDatabaseAccess(dbId, dbType, user.id);
         }
-
-        await checkDatabaseAccess(
-          opts.input.dbId,
-          opts.input.dbType,
-          opts.ctx.user.id,
-        );
 
         return (async function* () {
           const state = new State<NotificationData[]>([]);
@@ -211,10 +229,7 @@ export function createAppRouter({
               state.set([]);
 
               for (const notification of notifications) {
-                if (
-                  opts.ctx.revalidateUser &&
-                  !(await opts.ctx.revalidateUser())
-                ) {
+                if (!(await authorized())) {
                   throw new TRPCError({ code: "UNAUTHORIZED" });
                 }
                 yield notification;

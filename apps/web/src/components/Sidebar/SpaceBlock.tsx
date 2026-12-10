@@ -7,6 +7,8 @@ import { SyncIndicator } from "./SyncIndicator";
 
 export function SpaceBlock() {
   const { spaceId } = Route.useParams();
+  const { guest } = Route.useLoaderData();
+  const signedIn = authUtils.isAuthenticated();
 
   const spaceName = isDemoMode()
     ? "Demo Space"
@@ -29,22 +31,34 @@ export function SpaceBlock() {
       <SyncIndicator />
 
       {/* Switch space */}
-      <Link
-        to="/spaces"
-        className="flex-shrink-0 text-content-tinted/40 hover:text-accent transition-colors cursor-pointer"
-      >
-        <ArrowLeftRight className="h-3.5 w-3.5" />
-      </Link>
+      {!guest || signedIn ? (
+        <Link
+          to="/spaces"
+          aria-label="Your spaces"
+          className="flex-shrink-0 text-content-tinted/40 hover:text-accent transition-colors cursor-pointer"
+        >
+          <ArrowLeftRight className="h-3.5 w-3.5" />
+        </Link>
+      ) : (
+        <Link
+          to="/login"
+          className="flex-shrink-0 cursor-pointer text-[12px] text-content-tinted/60 hover:text-accent transition-colors"
+        >
+          Sign in
+        </Link>
+      )}
 
       {/* Settings */}
-      <Link
-        to="/spaces/$spaceId/settings/general"
-        params={{ spaceId }}
-        aria-label="Space settings"
-        className="flex-shrink-0 cursor-pointer text-content-tinted/40 hover:text-accent transition-colors"
-      >
-        <Settings className="h-3.5 w-3.5" />
-      </Link>
+      {!guest && (
+        <Link
+          to="/spaces/$spaceId/settings/general"
+          params={{ spaceId }}
+          aria-label="Space settings"
+          className="flex-shrink-0 cursor-pointer text-content-tinted/40 hover:text-accent transition-colors"
+        >
+          <Settings className="h-3.5 w-3.5" />
+        </Link>
+      )}
     </div>
   );
 }

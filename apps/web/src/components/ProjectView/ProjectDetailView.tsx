@@ -1,3 +1,4 @@
+import { useCanEditSpace } from "@/components/spaceRoleContext";
 import {
   useAsyncDispatch,
   useAsyncSelector,
@@ -111,6 +112,7 @@ const ProjectDetailContent = ({
   };
 
   const isSmallScreen = useIsSmallScreen();
+  const canEdit = useCanEditSpace();
 
   if (!project) return null;
 
@@ -172,33 +174,35 @@ const ProjectDetailContent = ({
                 </h1>
               </button>
 
-              <div className="flex flex-shrink-0 items-center gap-3 self-center pl-1">
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button
-                      type="button"
-                      title="Customize project"
-                      aria-label="Customize project"
-                      className="cursor-pointer text-content-tinted hover:text-content transition-colors flex justify-center items-center"
-                    >
-                      <Palette className="size-4" />
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent align="end" className="z-50 w-fit p-3">
-                    <ProjectAppearance
-                      project={project}
-                      background={background}
-                    />
-                  </PopoverContent>
-                </Popover>
-                <button
-                  onClick={handleDeleteClick}
-                  type="button"
-                  className="cursor-pointer text-content-tinted hover:text-notice transition-colors flex justify-center items-center"
-                >
-                  <DeleteIcon />
-                </button>
-              </div>
+              {canEdit && (
+                <div className="flex flex-shrink-0 items-center gap-3 self-center pl-1">
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <button
+                        type="button"
+                        title="Customize project"
+                        aria-label="Customize project"
+                        className="cursor-pointer text-content-tinted hover:text-content transition-colors flex justify-center items-center"
+                      >
+                        <Palette className="size-4" />
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent align="end" className="z-50 w-fit p-3">
+                      <ProjectAppearance
+                        project={project}
+                        background={background}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  <button
+                    onClick={handleDeleteClick}
+                    type="button"
+                    className="cursor-pointer text-content-tinted hover:text-notice transition-colors flex justify-center items-center"
+                  >
+                    <DeleteIcon />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>

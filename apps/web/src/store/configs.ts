@@ -37,7 +37,7 @@ import {
   registeredUserSyncableTables,
   spacesTable,
 } from "@will-be-done/slices/user";
-import type { SyncConfig } from "./syncTypes";
+import type { SpaceAccess, SyncConfig } from "./syncTypes";
 import { requestDefaultBackgrounds } from "@/components/Background/defaultBackgrounds";
 import {
   demoGeneration,
@@ -56,31 +56,37 @@ import {
 import { Database } from "./database";
 import { scheduleMaintenance } from "./maintenance";
 import { installUndo } from "./undo";
+import { installReadOnlyGuard, isSpaceReadOnly } from "./spaceAccess";
 import { startSearchIndexer } from "./searchIndexer";
 
 // Background upkeep is not the user's edit, so it stays out of undo history.
-const runSpaceMaintenance = Effect.gen(function* () {
-  const database = yield* Database;
-  const now = yield* Clock.currentTimeMillis;
-  yield* database.dispatchWithoutUndo([
-    generateTasksFromTemplates({ toDate: now }),
-    purgeExpiredTrash({ now }),
-  ]);
-});
+// A viewer's copy is kept up to date by the members who can edit it.
+const runSpaceMaintenance = (dbId: string) =>
+  Effect.gen(function* () {
+    if (isSpaceReadOnly(dbId)) return;
+    const database = yield* Database;
+    const now = yield* Clock.currentTimeMillis;
+    yield* database.dispatchWithoutUndo([
+      generateTasksFromTemplates({ toDate: now }),
+      purgeExpiredTrash({ now }),
+    ]);
+  });
 
-const installSpaceHooks = Effect.gen(function* () {
-  const database = yield* Database;
-  installProjectTaskStatsHooks(database.hyperDB);
-  installSearchQueueHooks(database.hyperDB);
-  // Resident before the first write, so queueing never reads storage.
-  // Folders are few, so the sidebar tree never waits on storage for them. The
-  // deferred preload still reloads them with the other domain tables.
-  yield* database.preload([
-    { table: searchQueueTable, scanIndex: "byIds" },
-    { table: projectFoldersTable, scanIndex: "byIds" },
-  ]);
-  yield* startSearchIndexer;
-});
+const installSpaceHooks = (dbId: string) =>
+  Effect.gen(function* () {
+    const database = yield* Database;
+    installProjectTaskStatsHooks(database.hyperDB);
+    installSearchQueueHooks(database.hyperDB);
+    installReadOnlyGuard(database.hyperDB, dbId, registeredSpaceSyncableTables);
+    // Resident before the first write, so queueing never reads storage.
+    // Folders are few, so the sidebar tree never waits on storage for them. The
+    // deferred preload still reloads them with the other domain tables.
+    yield* database.preload([
+      { table: searchQueueTable, scanIndex: "byIds" },
+      { table: projectFoldersTable, scanIndex: "byIds" },
+    ]);
+    yield* startSearchIndexer;
+  });
 
 export const demoDbId = "e89b6c8f-1d6c-4bf4-9d27-478339773fc9";
 export const spaceDbType = "space";
@@ -120,10 +126,11 @@ const spacePreloadedTables = [
   ...syncTransferPreloads,
 ] as const;
 
-export const spaceDBConfig = (dbId: string) => {
+export const spaceDBConfig = (dbId: string, access?: SpaceAccess) => {
   return {
     dbId,
     dbType: spaceDbType,
+    ...(access ? { access } : {}),
     persistDBTables: [
       ...registeredSpaceSyncableTables,
       projectSectionTaskStatsTable,
@@ -139,19 +146,23 @@ export const spaceDBConfig = (dbId: string) => {
     uncachedTables: searchIndexTables,
     syncableDBTables: registeredSpaceSyncableTables,
     tableNameMap: registeredSpaceSyncableTableNameMap,
-    beforeInit: installSpaceHooks,
+    beforeInit: installSpaceHooks(dbId),
     deferredPreload: spacePreloadedTables,
     changesInStorage: true,
     afterInit: Effect.gen(function* () {
       const database = yield* Database;
-      yield* database.dispatch(createInboxIfNotExists({}));
+      // A viewer receives the inbox its owner created.
+      if (!isSpaceReadOnly(dbId))
+        yield* database.dispatch(createInboxIfNotExists({}));
       yield* database.dispatch(migrateProjectSectionTaskStats({}));
       yield* database.dispatch(migrateScheduledTodoTasks({}));
       yield* database.dispatch(migrateDailyTaskCounts({}));
-      yield* database.dispatch(migratePresetBackgroundFiles({}));
+      // The server migrates a viewer's copy.
+      if (!isSpaceReadOnly(dbId))
+        yield* database.dispatch(migratePresetBackgroundFiles({}));
       installUndo(database.hyperDB);
       // Delayed so the first maintenance run does not slow down loading.
-      yield* scheduleMaintenance(runSpaceMaintenance, "2 seconds");
+      yield* scheduleMaintenance(runSpaceMaintenance(dbId), "2 seconds");
     }),
   } satisfies SyncConfig;
 };
@@ -160,7 +171,7 @@ export const demoSpaceDBConfig = () => {
   return {
     ...spaceDBConfig(demoDbId),
     disableSync: true,
-    beforeInit: installSpaceHooks,
+    beforeInit: installSpaceHooks(demoDbId),
     afterInit: Effect.gen(function* () {
       const database = yield* Database;
       yield* database.dispatch(createInboxIfNotExists({}));
@@ -181,7 +192,7 @@ export const demoSpaceDBConfig = () => {
       yield* database.dispatch(migrateDailyTaskCounts({}));
       yield* database.dispatch(migratePresetBackgroundFiles({}));
       installUndo(database.hyperDB);
-      yield* scheduleMaintenance(runSpaceMaintenance, 0);
+      yield* scheduleMaintenance(runSpaceMaintenance(demoDbId), 0);
     }),
   } satisfies SyncConfig;
 };

@@ -9,7 +9,7 @@ import {
 import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
 import { exposeHyperDBTraces } from "@will-be-done/hyperdb/tracing";
 import { hyperDBStrictOptions } from "@will-be-done/slices";
-import { dbIdTrait } from "@will-be-done/slices/traits";
+import { currentUserTrait, dbIdTrait } from "@will-be-done/slices/traits";
 import { getDevtoolsEnabled } from "@/lib/devtools";
 import { openPersistentDriver } from "./persistentDriver";
 import type { SyncConfig } from "./syncTypes";
@@ -80,6 +80,12 @@ export const createStoreDbs = async (
     process.env.NODE_ENV === "development" || getDevtoolsEnabled()
       ? "default"
       : "disabled";
+  const traits = [
+    dbIdTrait(syncConfig.dbType, syncConfig.dbId),
+    ...(syncConfig.access?.kind === "member"
+      ? [currentUserTrait(syncConfig.access.userId)]
+      : []),
+  ];
   if (tracer !== "disabled" && !tracesExposed) {
     // Agents and e2e tests read traces from globalThis.__hyperdbTraces.
     exposeHyperDBTraces({ record: true, maxTraces: 10_000 });
@@ -90,7 +96,7 @@ export const createStoreDbs = async (
     const persistentDriver = await openPersistentDriver(dbName);
     const createPersistentDB = (dbName: string) =>
       new DB(persistentDriver, {
-        traits: [dbIdTrait(syncConfig.dbType, syncConfig.dbId)],
+        traits,
         tracer,
         ...hyperDBStrictOptions,
         dbName,
@@ -118,7 +124,7 @@ export const createStoreDbs = async (
   });
 
   const cacheDB = new DB(new BptreeInmemDriver(), {
-    traits: [dbIdTrait(syncConfig.dbType, syncConfig.dbId)],
+    traits,
     tracer,
     ...hyperDBStrictOptions,
     dbName: `${syncConfig.dbType}-cache`,

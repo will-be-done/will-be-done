@@ -12,6 +12,17 @@ import { spacesTable, spacesTableType, type Space } from "./tables";
 
 export { spacesTable, spacesTableType, type Space } from "./tables";
 
+export const getSpacesByIds = selector({
+  name: "getSpacesByIds",
+  args: { ids: v.array(v.string()) },
+  handler: function* getSpacesByIds({ ids }) {
+    if (ids.length === 0) return [];
+    return (yield* selectFrom(spacesTable, "byId").where((q) =>
+      ids.map((id) => q.eq("id", id)),
+    )) as Space[];
+  },
+});
+
 export const getSpaceById = selector({
   name: "getSpaceById",
   args: { id: v.string() },
@@ -73,6 +84,39 @@ export const updateSpace = action({
     yield* upsert(spacesTable, [updatedSpace]);
 
     return updatedSpace as Space | null;
+  },
+});
+
+// The server adds a shared space to a member's list, or updates their role
+// and keeps the name already there.
+export const putSharedSpace = action({
+  name: "putSharedSpace",
+  args: {
+    id: v.string(),
+    name: v.string(),
+    role: v.union(
+      v.literal("owner"),
+      v.literal("admin"),
+      v.literal("editor"),
+      v.literal("viewer"),
+    ),
+  },
+  handler: function* ({ id, name, role }) {
+    const existing = yield* getSpaceById({ id });
+    const now = new Date().toISOString();
+    if (existing?.role === role) return existing;
+    const space: Space = existing
+      ? { ...existing, role, updatedAt: now }
+      : {
+          id,
+          type: spacesTableType,
+          name,
+          role,
+          createdAt: now,
+          updatedAt: now,
+        };
+    yield* upsert(spacesTable, [space]);
+    return space;
   },
 });
 

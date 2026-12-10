@@ -8,6 +8,7 @@ import {
   type SelectorGenerator,
 } from "@will-be-done/hyperdb";
 import { action, selector } from "../builders";
+import { createdByField } from "../traits";
 import { generateJitteredKeyBetween } from "fractional-indexing-jittered";
 import { uuidv7 } from "uuidv7";
 import { appById, appCanDrop } from "./app";
@@ -178,6 +179,7 @@ export const createItem = action({
       content: "",
       createdAt: now,
       checkedAt: null,
+      ...(yield* createdByField()),
       ...item,
       parentId: item.parentId,
       parentType: item.parentType,

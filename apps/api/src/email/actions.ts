@@ -25,7 +25,11 @@ import {
   type EmailJob,
   type EmailChallenge,
 } from "./tables";
-import { renderAccountEmail, type EmailKind } from "./templates";
+import {
+  renderAccountEmail,
+  type EmailKind,
+  type EmailPayload,
+} from "./templates";
 import type { EmailTemplateConfig } from "./config";
 
 export const HOUR = 3_600_000;
@@ -52,6 +56,27 @@ function* enqueue(
       ...(token ? { challengeHash: hashEmailToken(token) } : {}),
       createdAt: now,
       deadline: Math.min(now + 23 * HOUR, expiresAt ?? Infinity),
+      nextAttemptAt: now,
+      attempts: 0,
+    },
+  ]);
+}
+
+// Delivers a message to an address that may have no account yet.
+export function* enqueueEmail(
+  kind: string,
+  payload: EmailPayload,
+  now: number,
+  deadline: number,
+) {
+  yield* insert(emailOutboxTable, [
+    {
+      id: randomUUID(),
+      status: "pending",
+      kind,
+      payload: JSON.stringify(payload),
+      createdAt: now,
+      deadline: Math.min(now + 23 * HOUR, deadline),
       nextAttemptAt: now,
       attempts: 0,
     },

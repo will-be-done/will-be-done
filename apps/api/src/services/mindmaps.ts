@@ -45,6 +45,7 @@ export interface PublicMindmap {
   type: "mindmap";
   id: string;
   title: string;
+  createdBy: string | null;
   backgroundAttachmentId: string | null;
   createdAt: number;
 }
@@ -63,6 +64,7 @@ export interface PublicMindmapNode {
   side: MindmapNodeSide;
   position: Point | null;
   collapsed: boolean;
+  createdBy: string | null;
   createdAt: number;
 }
 
@@ -82,6 +84,7 @@ async function toPublicMindmaps(
     id: mindmap.id,
     title: mindmap.title,
     backgroundAttachmentId: backgroundOf(mindmap.id),
+    createdBy: mindmap.createdBy ?? null,
     createdAt: mindmap.createdAt,
   }));
 }
@@ -161,6 +164,7 @@ export const toPublicNode = (
         ? { x: node.x ?? 0, y: node.y ?? 0 }
         : null,
     collapsed: node.collapsed,
+    createdBy: node.createdBy ?? null,
     createdAt: node.createdAt,
   };
 };

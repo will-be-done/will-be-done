@@ -5,6 +5,7 @@ import {
   asyncDispatch,
   DB,
   execAsync,
+  selectAsync,
   SubscribableDB,
   TableDefinition,
 } from "@will-be-done/hyperdb";
@@ -13,6 +14,7 @@ import { getEnvConfig } from "../env";
 import { googleFlowsTable } from "../google/tables";
 import { calendarSourcesTable } from "../calendars/tables";
 import { backfillUserEmails } from "../slices/authSlice";
+import { sharingTables } from "../sharing/tables";
 import { accountEmailTables } from "../email/tables";
 import {
   insertChangeFromInsert,
@@ -28,7 +30,7 @@ import {
 } from "@will-be-done/slices/common";
 import { noop } from "@will-be-done/hyperdb";
 import { usersTable, tokensTable } from "../slices/authSlice";
-import { dbsTable } from "../slices/dbSlice";
+import { dbsTable, getDbById } from "../slices/dbSlice";
 import {
   backupStateTable,
   backupTierStateTable,
@@ -38,6 +40,7 @@ import { hyperDBStrictOptions } from "@will-be-done/slices";
 import { dbIdTrait } from "@will-be-done/slices/traits";
 import fs from "fs";
 import {
+  backfillSpaceCreators,
   createInboxIfNotExists,
   installProjectTaskStatsHooks,
   installSearchIndexHooks,
@@ -175,6 +178,7 @@ export const getMainHyperDB = async () => {
         usersTable,
         tokensTable,
         dbsTable,
+        ...sharingTables,
         backupStateTable,
         backupTierStateTable,
         backupFileTable,
@@ -385,6 +389,12 @@ export const getHyperDB = async (dbConfig: DBConfig) => {
       await asyncDispatch(hyperDB, migrateDailyTaskCounts({}));
       await migrateSearchIndex(hyperDB);
       await asyncDispatch(hyperDB, createInboxIfNotExists({}));
+      // Access checks register a space before opening it, so it has an owner.
+      const registered = await selectAsync(await getMainHyperDB(), {
+        selector: getDbById,
+        args: { id: dbConfig.dbId, type: "space" },
+      });
+      if (registered) await backfillSpaceCreators(hyperDB, registered.userId);
       await asyncDispatch(hyperDB, migratePresetBackgroundFiles({}));
     }
 

@@ -25,6 +25,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover.tsx";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useCanEditSpace } from "@/components/spaceRoleContext";
 import { Slider } from "@/components/ui/slider.tsx";
 import {
   presetUrl,
@@ -319,23 +320,27 @@ export const BackgroundButton = ({
 }: {
   parentId: string;
   current: Background | undefined;
-}) => (
-  <Popover>
-    <PopoverTrigger asChild>
-      <button
-        type="button"
-        title="Change background"
-        aria-label="Change background"
-        className="flex size-7 cursor-pointer items-center justify-center rounded-md text-content-tinted transition-colors hover:bg-white/5 hover:text-content"
-      >
-        <ImageIcon className="size-4" />
-      </button>
-    </PopoverTrigger>
-    <PopoverContent align="end" className="z-50 w-[296px] p-3">
-      <BackgroundPicker parentId={parentId} current={current} />
-    </PopoverContent>
-  </Popover>
-);
+}) => {
+  // Backgrounds are synced, so a viewer can't change them.
+  if (!useCanEditSpace()) return null;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          title="Change background"
+          aria-label="Change background"
+          className="flex size-7 cursor-pointer items-center justify-center rounded-md text-content-tinted transition-colors hover:bg-white/5 hover:text-content"
+        >
+          <ImageIcon className="size-4" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="z-50 w-[296px] p-3">
+        <BackgroundPicker parentId={parentId} current={current} />
+      </PopoverContent>
+    </Popover>
+  );
+};
 
 // Covers its positioned parent, or with coverWindow the whole window (under the
 // floating sidebar too), behind the content, as uploaded; elements on it bring

@@ -26,6 +26,8 @@ import {
   uploadAttachmentContent,
 } from "../../services/attachments";
 import { sendError as handleError, unauthorized } from "../errors";
+import { DatabaseAccessDeniedError } from "../../services/databaseAccess";
+import { authenticateGuest, requestShareToken } from "../../sharing/guests";
 import {
   AttachmentParamsSchema,
   AttachmentResponseSchema,
@@ -271,13 +273,20 @@ export const attachmentRoutes: FastifyPluginAsyncZod<{
       },
     },
     async (request, reply) => {
-      const user = await requestUser(request);
-      if (!user) return unauthorized(reply);
+      const shareToken = requestShareToken(request);
+      const guest = shareToken ? await authenticateGuest(shareToken) : null;
+      const user = shareToken ? null : await requestUser(request);
+      const caller = guest
+        ? { userId: guest.id, guest: true }
+        : user && { userId: user.id };
+      if (!caller) return unauthorized(reply);
       try {
+        if (guest && guest.spaceId !== request.params.spaceId)
+          throw new DatabaseAccessDeniedError("space");
         const { attachment, body, size } = await run(
           getAttachmentContent({
             spaceId: request.params.spaceId,
-            userId: user.id,
+            ...caller,
             attachmentId: request.params.attachmentId,
           }),
         );

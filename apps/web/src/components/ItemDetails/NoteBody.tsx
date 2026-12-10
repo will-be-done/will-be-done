@@ -1,6 +1,5 @@
 import { useState, useCallback } from "react";
-import { CalendarDays, StickyNote } from "lucide-react";
-import { format } from "date-fns";
+import { StickyNote } from "lucide-react";
 import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
 import { useAsyncSelector } from "@will-be-done/hyperdb/react";
 import {
@@ -17,7 +16,7 @@ import {
 } from "@/components/Task/useNoteConversion.ts";
 import {
   EditableTitle,
-  DetailRow,
+  CreatedDetailRows,
   ProjectDetailRow,
   SectionDetailRow,
   EditableDescription,
@@ -113,12 +112,10 @@ export function NoteBody({
 
           <ItemMindmapsRow itemId={noteId} />
 
-          <DetailRow
-            icon={<CalendarDays className="h-3 w-3 shrink-0" />}
-            label="Created"
-          >
-            {format(new Date(note.createdAt), "MMM d, yyyy, h:mm a")}
-          </DetailRow>
+          <CreatedDetailRows
+            createdAt={note.createdAt}
+            createdBy={note.createdBy}
+          />
         </>
       }
       description={

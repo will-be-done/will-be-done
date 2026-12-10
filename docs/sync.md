@@ -5,7 +5,7 @@ change to sync behavior, storage, merge rules, clocks, transport, backup, or
 database hooks must preserve the invariants below. If an invariant must change,
 update this document and the recovery/consistency tests in the same change.
 
-The current sync version is 12, carried over the v4 transport routes. Version 5
+The current sync version is 13, carried over the v4 transport routes. Version 5
 added restore clocks; a v4 client would treat a restored entity as still deleted.
 Version 6 added the server-owned external calendar tables, which a v5 client
 cannot apply. Version 7 added the creation clock set (`rivalCreations`), which a
@@ -23,7 +23,11 @@ their attachment links or preserve a topic's cover or description. Version 11
 added the Project color and a background's panel opacity; a v10 client cannot
 preserve them when it writes a Project or an attachment link. Version 12
 added project folders and the Project parent; a v11 client cannot apply the
-folders table or preserve a Project's parent.
+folders table or preserve a Project's parent. Version 13 added the
+`createdBy` and `createdByAgent` fields to Tasks, TaskTemplates, Notes,
+Projects, ProjectSections, ChecklistItems, mindmaps, mindmap nodes, and
+attachments, which a v12 client cannot preserve when it writes those rows, and
+the server-owned `member_profiles` table.
 
 ## Required Server-Backup Recovery Guarantee
 
@@ -498,9 +502,10 @@ must never expose a partially applied logical sync response.
   user-deletable, and replacement imports preserve existing DailyLists while
   upserting the canonical lists contained in the backup. Backup omission must
   never create a DailyList tombstone.
-- Server-owned tables (`external_calendars`, `external_events`) have the
-  server's calendar fetcher as their only writer; clients have no action that
-  writes them. The server still merges uploaded rows for them, because server
+- Server-owned tables have a server writer and no client action that writes
+  them: the calendar fetcher for `external_calendars` and `external_events`,
+  and sync session creation and v1 requests for `member_profiles`, which
+  record the caller's current email. The server still merges uploaded rows for them, because server
   backup recovery resends canonical rows clients received, and the next fetch
   corrects anything stale. Backup load and export skip them, so a restore
   cannot tombstone every event. The fetcher writes only rows whose content
@@ -631,6 +636,13 @@ Handshake, commit, and acknowledgement bodies are limited to 64 KiB. Upload
 chunk HTTP bodies are limited to 4 MiB so the nested JSON representation can
 carry at most 1 MiB of decoded frozen payload. The decoded payload limit remains
 authoritative.
+
+A guest of a public link ([sharing.md](sharing.md#public-links)) syncs a
+space through the same routes with its link token instead of a session. Its
+uploads must be empty, and its download is built from a table map without
+`member_profiles`, `external_calendars`, and `external_events`, so it never
+receives those rows or their tombstones. The guest's revision still advances
+past them, which is safe only because a guest never uploads them back.
 
 No direct "send changes and merge immediately" endpoint may coexist with v4.
 Such an endpoint would bypass staging, manifest validation, recovery cursors,

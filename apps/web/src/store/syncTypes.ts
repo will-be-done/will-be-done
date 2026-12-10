@@ -3,6 +3,13 @@ import type { Database, DatabaseError } from "./database";
 import type { SubscribableDB, TableDefinition } from "@will-be-done/hyperdb";
 import type { ChangesetArrayType } from "@will-be-done/slices/common";
 
+// A member records new rows as theirs. A guest of a public link syncs
+// read-only with the link's token, into a local copy of its own: a member's
+// copy has rows and sync history a guest's must not share.
+export type SpaceAccess =
+  | { kind: "member"; userId: string }
+  | { kind: "guest"; shareToken: string };
+
 export interface SyncConfig {
   dbId: string;
   dbType: "user" | "space";
@@ -11,6 +18,7 @@ export interface SyncConfig {
   uncachedTables?: TableDefinition[];
   syncableDBTables: TableDefinition[];
   tableNameMap: Record<string, TableDefinition>;
+  access?: SpaceAccess;
   // Run in the store's scope: work forked there stops with the store.
   beforeInit?: Effect.Effect<void, DatabaseError, Database | Scope.Scope>;
   afterInit: Effect.Effect<void, DatabaseError, Database | Scope.Scope>;
@@ -21,6 +29,11 @@ export interface SyncConfig {
   changesInStorage?: boolean;
   disableSync?: boolean;
 }
+
+export const shareTokenOf = (syncConfig: Pick<SyncConfig, "access">) =>
+  syncConfig.access?.kind === "guest"
+    ? syncConfig.access.shareToken
+    : undefined;
 
 export type ChangePersistedEvent = {
   changeset: ChangesetArrayType;

@@ -1,5 +1,17 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { ArrowUpRight, Clock, Folder, Hash, Hourglass } from "lucide-react";
+import { format } from "date-fns";
+import {
+  ArrowUpRight,
+  CalendarDays,
+  Clock,
+  Folder,
+  Hash,
+  Hourglass,
+  UserRound,
+} from "lucide-react";
+import { authUtils } from "@/lib/auth";
+import { useAsyncSelector } from "@will-be-done/hyperdb/react";
+import { memberProfiles } from "@will-be-done/slices/space";
 import { cn } from "@/lib/utils";
 import { DurationInput, TimeInput } from "@/components/Task/TaskTimeInputs";
 import { ProjectIcon } from "@/components/ui/emoji";
@@ -218,6 +230,53 @@ export function EditableDescription({
   );
 }
 
+// ─── CreatedDetailRows ────────────────────────────────────────────────────────
+
+// Profiles sync with the space, so this works offline. Guests never receive
+// them, so an empty list hides other members from a public link.
+function useCreatorLabel(createdBy: string | undefined) {
+  const { data: profiles } = useAsyncSelector({
+    selector: memberProfiles,
+    args: {},
+    defaultValue: [],
+  });
+  if (!createdBy) return null;
+  if (createdBy === authUtils.getUserId()) return "You";
+  if (profiles.length === 0) return null;
+  return (
+    profiles.find((profile) => profile.id === createdBy)?.email ??
+    "Unknown member"
+  );
+}
+
+export function CreatedDetailRows({
+  createdAt,
+  createdBy,
+}: {
+  createdAt: number;
+  createdBy: string | undefined;
+}) {
+  const creator = useCreatorLabel(createdBy);
+  return (
+    <>
+      <DetailRow
+        icon={<CalendarDays className="h-3 w-3 shrink-0" />}
+        label="Created"
+      >
+        {format(new Date(createdAt), "MMM d, yyyy, h:mm a")}
+      </DetailRow>
+      {creator && (
+        <DetailRow
+          icon={<UserRound className="h-3 w-3 shrink-0" />}
+          label="Created by"
+        >
+          <span className="block truncate">{creator}</span>
+        </DetailRow>
+      )}
+    </>
+  );
+}
+
 // ─── ProjectDetailRow ─────────────────────────────────────────────────────────
 
 export function ProjectDetailRow({
@@ -246,7 +305,7 @@ export function ProjectDetailRow({
           type="button"
           title="Show in project"
           aria-label="Show in project"
-          className="shrink-0 cursor-pointer rounded p-0.5 text-content-tinted transition-colors hover:bg-task-panel-hover hover:text-content"
+          className="-my-0.5 shrink-0 cursor-pointer rounded p-0.5 text-content-tinted transition-colors hover:bg-task-panel-hover hover:text-content"
           onClick={onShowClick}
         >
           <ArrowUpRight className="h-3.5 w-3.5" />

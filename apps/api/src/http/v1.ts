@@ -18,10 +18,14 @@ import {
   authenticateRequest,
   getAuthenticatedRequestUser,
 } from "../services/authentication";
-import { getSpaceDatabase } from "../services/databaseAccess";
+import { spaceDBConfig } from "../db/configs";
+import { getHyperDB } from "../db/db";
+import { getSpaceRole, SpaceReadOnlyError } from "../services/databaseAccess";
+import { canWrite } from "@will-be-done/slices/user";
 import { sendError } from "./errors";
 import { asyncDispatch } from "@will-be-done/hyperdb";
 import { generateTasksFromTemplates } from "@will-be-done/slices/space";
+import { recordMemberProfileIfChanged } from "../sharing/memberProfiles";
 import { getEnvConfig } from "../env";
 import {
   capturePublicApiProductEvent,
@@ -75,13 +79,32 @@ export const v1Routes: FastifyPluginAsyncZod<V1RoutesOptions> = async (
     throw error;
   });
 
-  server.addHook("preHandler", async (request, reply) => {
+  // Before validation, so a viewer's write is refused whatever its body.
+  server.addHook("preValidation", async (request, reply) => {
     const spaceId = (request.params as { spaceId?: unknown }).spaceId;
     if (typeof spaceId !== "string") return;
 
     const user = await authenticateRequest(request);
     if (!user) return;
 
+    // Renaming and deleting a space check their own role rules.
+    const write =
+      request.method !== "GET" &&
+      request.method !== "HEAD" &&
+      request.routeOptions.url?.endsWith("/spaces/:spaceId") !== true;
+    let db;
+    let role;
+    try {
+      role = await getSpaceRole(spaceId, user.id);
+      if (write && !canWrite(role)) throw new SpaceReadOnlyError();
+      // Generated tasks keep their template's creator, so no user trait.
+      db = (await getHyperDB(spaceDBConfig(spaceId))).db;
+      await recordMemberProfileIfChanged(db, user);
+    } catch (error) {
+      return sendError(request, reply, error, "Failed to prepare space data");
+    }
+    // A viewer can't write the tasks a recurrence check would generate.
+    if (!canWrite(role)) return;
     if (
       request.method === "PATCH" &&
       request.routeOptions.url?.endsWith(
@@ -89,13 +112,6 @@ export const v1Routes: FastifyPluginAsyncZod<V1RoutesOptions> = async (
       )
     ) {
       return;
-    }
-
-    let db;
-    try {
-      db = await getSpaceDatabase(spaceId, user.id);
-    } catch (error) {
-      return sendError(request, reply, error, "Failed to prepare space data");
     }
 
     const now = Date.now();

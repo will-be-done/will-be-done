@@ -10,6 +10,7 @@ import {
 import { generateJitteredKeyBetween } from "fractional-indexing-jittered";
 import { uuidv7 } from "uuidv7";
 import { action, selector } from "../builders";
+import { createdByField, withoutCreator } from "../traits";
 import { appDeleteModel, appDropModelData, appHandleDropMany } from "./app";
 import {
   dailyEntriesByIds,
@@ -249,8 +250,10 @@ function* copiesOf(
   }
 
   const now = Date.now();
+  const createdBy = yield* createdByField();
   return items.map((original) => {
     const fields = {
+      ...createdBy,
       id: uuidv7(),
       orderToken: generateJitteredKeyBetween(
         original.orderToken,
@@ -260,7 +263,7 @@ function* copiesOf(
     };
     const copy: Item = isTask(original)
       ? {
-          ...original,
+          ...withoutCreator(original),
           ...fields,
           state: "todo",
           lastToggledAt: now,
@@ -268,8 +271,8 @@ function* copiesOf(
           templateDate: null,
         }
       : isTaskTemplate(original)
-        ? { ...original, ...fields, lastGeneratedAt: now }
-        : { ...original, ...fields };
+        ? { ...withoutCreator(original), ...fields, lastGeneratedAt: now }
+        : { ...withoutCreator(original), ...fields };
     return { original, copy };
   });
 }
@@ -319,10 +322,19 @@ export function* insertItemCopies(
       ),
     );
     const now = Date.now();
+    const createdBy = yield* createdByField();
     const checklistCopies = checklist.flatMap((checklistItem) => {
       const parentId = copyIds.get(checklistItem.parentId);
       return parentId
-        ? [{ ...checklistItem, id: uuidv7(), parentId, createdAt: now }]
+        ? [
+            {
+              ...withoutCreator(checklistItem),
+              ...createdBy,
+              id: uuidv7(),
+              parentId,
+              createdAt: now,
+            },
+          ]
         : [];
     });
     if (checklistCopies.length > 0) {

@@ -16,6 +16,7 @@ import {
   Paperclip,
   SlidersHorizontal,
   UserRound,
+  Users,
 } from "lucide-react";
 import { GlobalLayout } from "@/components/Layout/GlobalLayout";
 import { authUtils } from "@/lib/auth";
@@ -30,6 +31,11 @@ const SECTIONS = [
     to: "/spaces/$spaceId/settings/general",
     label: "General",
     icon: SlidersHorizontal,
+  },
+  {
+    to: "/spaces/$spaceId/settings/members",
+    label: "Members",
+    icon: Users,
   },
   {
     to: "/spaces/$spaceId/settings/account",
@@ -73,7 +79,8 @@ export function SettingsLayout() {
     (section) =>
       (section.label !== "Account" || showAccount) &&
       // Calendars are fetched by the server, which demo mode does not have.
-      (section.label !== "Calendars" || !isDemoMode()),
+      (section.label !== "Calendars" || !isDemoMode()) &&
+      (section.label !== "Members" || !isDemoMode()),
   );
   const current = SECTIONS.find((section) => section.to === childRouteId);
   const spaceName = isDemoMode()
@@ -154,6 +161,7 @@ export function SettingsLayout() {
                 to={to}
                 params={{ spaceId }}
                 replace
+                preload="intent"
                 className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] sm:gap-2.5 sm:px-3 sm:py-2 sm:text-[14px] text-content-tinted/70 transition-colors hover:bg-white/[0.04] hover:text-content data-[status=active]:bg-white/[0.07] data-[status=active]:text-content"
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />

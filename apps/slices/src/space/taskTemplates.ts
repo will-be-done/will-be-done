@@ -37,7 +37,7 @@ import {
   ensureInlineAttachmentLinks,
   withAutoCoverAttachment,
 } from "./attachments";
-import { genUUIDV5 } from "../traits/";
+import { createdByField, genUUIDV5, keepCreatedBy } from "../traits/";
 import {
   assertValidTaskDuration,
   assertValidTaskTime,
@@ -103,6 +103,7 @@ const templateToTask = selector({
       lastToggledAt: epoch,
       nature: tmpl.nature,
       createdAt: epoch,
+      ...keepCreatedBy(tmpl),
       templateId: tmpl.id,
       templateDate: epoch,
       ...(tmpl.durationMinutes == null
@@ -523,6 +524,7 @@ export const createTaskTemplate = action({
       repeatRuleDtStart: now,
       createdAt: now,
       lastGeneratedAt: now,
+      ...(yield* createdByField()),
       ...template,
     });
 
@@ -620,6 +622,7 @@ export const createTaskTemplateFromTask = action({
       ...(task.content === undefined ? {} : { content: task.content }),
       orderToken: task.orderToken,
       createdAt: task.createdAt,
+      ...keepCreatedBy(task),
       repeatRule: defaultRule,
       repeatRuleDtStart: now,
       lastGeneratedAt: now,

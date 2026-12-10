@@ -43,6 +43,7 @@ import {
 } from "@/lib/dnd/models";
 import {
   CalendarDays,
+  Eye,
   GanttChart,
   Network,
   Plus,
@@ -55,6 +56,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useCanEditSpace } from "@/components/spaceRoleContext";
 import { openSearch } from "@/components/Search/searchStore.ts";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
@@ -338,6 +340,8 @@ const ViewNavItems = () => {
 };
 
 export const AppSidebar = () => {
+  const canEdit = useCanEditSpace();
+  const { guest } = Route.useLoaderData();
   const createProjectInTree = useCreateProjectInTree();
   const createFolderInTree = useCreateFolderInTree();
   const today = useCurrentDate();
@@ -388,25 +392,41 @@ export const AppSidebar = () => {
             <span className="text-[10px] uppercase tracking-widest text-subheader font-semibold">
               Projects
             </span>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="New project or folder"
-                  className="-my-1 flex size-5 cursor-pointer items-center justify-center rounded text-content-tinted/60 transition-colors hover:bg-surface hover:text-accent data-[state=open]:text-accent"
-                >
-                  <Plus className="size-3.5" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => void handleAddProjectClick()}>
-                  New project
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void createFolderInTree()}>
-                  New folder
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {canEdit ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="New project or folder"
+                    className="-my-1 flex size-5 cursor-pointer items-center justify-center rounded text-content-tinted/60 transition-colors hover:bg-surface hover:text-accent data-[state=open]:text-accent"
+                  >
+                    <Plus className="size-3.5" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onSelect={() => void handleAddProjectClick()}
+                  >
+                    New project
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void createFolderInTree()}>
+                    New folder
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <span
+                className="flex items-center gap-1.5 text-[12px] text-content-tinted/60"
+                title={
+                  guest
+                    ? "You're viewing a shared link. Changes need an invite."
+                    : "You were invited to view this space. Ask an admin for edit access."
+                }
+              >
+                <Eye className="h-3.5 w-3.5" aria-hidden />
+                View only
+              </span>
+            )}
           </div>
         </div>
       </SidebarHeader>

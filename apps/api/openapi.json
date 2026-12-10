@@ -25,7 +25,7 @@
         "security": [{ "bearerAuth": [] }],
         "responses": {
           "200": {
-            "description": "Spaces belonging to the authenticated user",
+            "description": "Spaces the authenticated user owns or was invited to",
             "content": {
               "application/json": {
                 "schema": {
@@ -41,6 +41,11 @@
                             "description": "Space identifier"
                           },
                           "name": { "type": "string" },
+                          "role": {
+                            "type": "string",
+                            "enum": ["owner", "admin", "editor", "viewer"],
+                            "description": "Your role in the space. Viewers can read but not change its content."
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time",
@@ -54,14 +59,20 @@
                             "description": "Update time in ISO 8601 format"
                           }
                         },
-                        "required": ["id", "name", "createdAt", "updatedAt"],
+                        "required": [
+                          "id",
+                          "name",
+                          "role",
+                          "createdAt",
+                          "updatedAt"
+                        ],
                         "additionalProperties": false
                       }
                     }
                   },
                   "required": ["spaces"],
                   "additionalProperties": false,
-                  "description": "Spaces belonging to the authenticated user"
+                  "description": "Spaces the authenticated user owns or was invited to"
                 }
               }
             }
@@ -161,6 +172,11 @@
                           "description": "Space identifier"
                         },
                         "name": { "type": "string" },
+                        "role": {
+                          "type": "string",
+                          "enum": ["owner", "admin", "editor", "viewer"],
+                          "description": "Your role in the space. Viewers can read but not change its content."
+                        },
                         "createdAt": {
                           "type": "string",
                           "format": "date-time",
@@ -174,7 +190,13 @@
                           "description": "Update time in ISO 8601 format"
                         }
                       },
-                      "required": ["id", "name", "createdAt", "updatedAt"],
+                      "required": [
+                        "id",
+                        "name",
+                        "role",
+                        "createdAt",
+                        "updatedAt"
+                      ],
                       "additionalProperties": false
                     }
                   },
@@ -299,6 +321,11 @@
                           "description": "Space identifier"
                         },
                         "name": { "type": "string" },
+                        "role": {
+                          "type": "string",
+                          "enum": ["owner", "admin", "editor", "viewer"],
+                          "description": "Your role in the space. Viewers can read but not change its content."
+                        },
                         "createdAt": {
                           "type": "string",
                           "format": "date-time",
@@ -312,7 +339,13 @@
                           "description": "Update time in ISO 8601 format"
                         }
                       },
-                      "required": ["id", "name", "createdAt", "updatedAt"],
+                      "required": [
+                        "id",
+                        "name",
+                        "role",
+                        "createdAt",
+                        "updatedAt"
+                      ],
                       "additionalProperties": false
                     }
                   },
@@ -462,9 +495,21 @@
       },
       "delete": {
         "operationId": "deleteSpace",
-        "summary": "Delete a space",
+        "summary": "Delete or leave a space",
         "tags": ["Spaces"],
+        "description": "The owner deletes the space for every member; anyone else leaves it with `action=leave`. A mismatched `action` fails with 403, so a role change can't turn a leave into a delete.",
         "parameters": [
+          {
+            "schema": {
+              "default": "delete",
+              "type": "string",
+              "enum": ["delete", "leave"]
+            },
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "description": "What the caller means to do. If it doesn't match their role (only the owner deletes, anyone else leaves), the request fails with 403 and changes nothing."
+          },
           {
             "schema": { "type": "string", "minLength": 1 },
             "in": "path",
@@ -504,6 +549,33 @@
             }
           },
           "401": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "BAD_REQUEST",
+                        "UNAUTHORIZED",
+                        "FORBIDDEN",
+                        "NOT_FOUND",
+                        "CONFLICT",
+                        "INTERNAL_SERVER_ERROR"
+                      ]
+                    },
+                    "message": { "type": "string" }
+                  },
+                  "required": ["code", "message"],
+                  "additionalProperties": false,
+                  "description": "Error response"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Error response",
             "content": {
               "application/json": {
@@ -590,6 +662,7 @@
         "operationId": "updateSpace",
         "summary": "Update a space",
         "tags": ["Spaces"],
+        "description": "Renames the space for every member. Only owners and admins can rename it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -628,6 +701,11 @@
                           "description": "Space identifier"
                         },
                         "name": { "type": "string" },
+                        "role": {
+                          "type": "string",
+                          "enum": ["owner", "admin", "editor", "viewer"],
+                          "description": "Your role in the space. Viewers can read but not change its content."
+                        },
                         "createdAt": {
                           "type": "string",
                           "format": "date-time",
@@ -641,7 +719,13 @@
                           "description": "Update time in ISO 8601 format"
                         }
                       },
-                      "required": ["id", "name", "createdAt", "updatedAt"],
+                      "required": [
+                        "id",
+                        "name",
+                        "role",
+                        "createdAt",
+                        "updatedAt"
+                      ],
                       "additionalProperties": false
                     }
                   },
@@ -680,6 +764,33 @@
             }
           },
           "401": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "BAD_REQUEST",
+                        "UNAUTHORIZED",
+                        "FORBIDDEN",
+                        "NOT_FOUND",
+                        "CONFLICT",
+                        "INTERNAL_SERVER_ERROR"
+                      ]
+                    },
+                    "message": { "type": "string" }
+                  },
+                  "required": ["code", "message"],
+                  "additionalProperties": false,
+                  "description": "Error response"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Error response",
             "content": {
               "application/json": {
@@ -830,6 +941,10 @@
                             "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board"
                           },
                           "isInbox": { "type": "boolean" },
+                          "createdBy": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the user who created it; null when unknown"
+                          },
                           "parentId": {
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox"
@@ -848,6 +963,7 @@
                           "color",
                           "backgroundAttachmentId",
                           "isInbox",
+                          "createdBy",
                           "parentId",
                           "createdAt"
                         ],
@@ -1163,6 +1279,10 @@
                           "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board"
                         },
                         "isInbox": { "type": "boolean" },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "parentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox"
@@ -1181,6 +1301,7 @@
                         "color",
                         "backgroundAttachmentId",
                         "isInbox",
+                        "createdBy",
                         "parentId",
                         "createdAt"
                       ],
@@ -1403,6 +1524,10 @@
                           "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board"
                         },
                         "isInbox": { "type": "boolean" },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "parentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox"
@@ -1421,6 +1546,7 @@
                         "color",
                         "backgroundAttachmentId",
                         "isInbox",
+                        "createdBy",
                         "parentId",
                         "createdAt"
                       ],
@@ -1694,6 +1820,10 @@
                           "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board"
                         },
                         "isInbox": { "type": "boolean" },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "parentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox"
@@ -1712,6 +1842,7 @@
                         "color",
                         "backgroundAttachmentId",
                         "isInbox",
+                        "createdBy",
                         "parentId",
                         "createdAt"
                       ],
@@ -2216,6 +2347,10 @@
                           "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board"
                         },
                         "isInbox": { "type": "boolean" },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "parentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox"
@@ -2234,6 +2369,7 @@
                         "color",
                         "backgroundAttachmentId",
                         "isInbox",
+                        "createdBy",
                         "parentId",
                         "createdAt"
                       ],
@@ -3574,6 +3710,10 @@
                             "description": "Parent project identifier"
                           },
                           "title": { "type": "string" },
+                          "createdBy": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the user who created it; null when unknown"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -3581,7 +3721,13 @@
                             "description": "Creation time as Unix milliseconds"
                           }
                         },
-                        "required": ["id", "projectId", "title", "createdAt"],
+                        "required": [
+                          "id",
+                          "projectId",
+                          "title",
+                          "createdBy",
+                          "createdAt"
+                        ],
                         "additionalProperties": false
                       }
                     }
@@ -3832,6 +3978,10 @@
                           "description": "Parent project identifier"
                         },
                         "title": { "type": "string" },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -3839,7 +3989,13 @@
                           "description": "Creation time as Unix milliseconds"
                         }
                       },
-                      "required": ["id", "projectId", "title", "createdAt"],
+                      "required": [
+                        "id",
+                        "projectId",
+                        "title",
+                        "createdBy",
+                        "createdAt"
+                      ],
                       "additionalProperties": false
                     }
                   },
@@ -4057,6 +4213,10 @@
                           "description": "Parent project identifier"
                         },
                         "title": { "type": "string" },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -4064,7 +4224,13 @@
                           "description": "Creation time as Unix milliseconds"
                         }
                       },
-                      "required": ["id", "projectId", "title", "createdAt"],
+                      "required": [
+                        "id",
+                        "projectId",
+                        "title",
+                        "createdBy",
+                        "createdAt"
+                      ],
                       "additionalProperties": false
                     }
                   },
@@ -4265,6 +4431,10 @@
                           "description": "Parent project identifier"
                         },
                         "title": { "type": "string" },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -4272,7 +4442,13 @@
                           "description": "Creation time as Unix milliseconds"
                         }
                       },
-                      "required": ["id", "projectId", "title", "createdAt"],
+                      "required": [
+                        "id",
+                        "projectId",
+                        "title",
+                        "createdBy",
+                        "createdAt"
+                      ],
                       "additionalProperties": false
                     }
                   },
@@ -4739,6 +4915,10 @@
                           "description": "Parent project identifier"
                         },
                         "title": { "type": "string" },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -4746,7 +4926,13 @@
                           "description": "Creation time as Unix milliseconds"
                         }
                       },
-                      "required": ["id", "projectId", "title", "createdAt"],
+                      "required": [
+                        "id",
+                        "projectId",
+                        "title",
+                        "createdBy",
+                        "createdAt"
+                      ],
                       "additionalProperties": false
                     }
                   },
@@ -4987,6 +5173,10 @@
                             "type": "string",
                             "enum": ["red", "green", "unknown"]
                           },
+                          "createdBy": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the user who created it; null when unknown"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -5044,6 +5234,7 @@
                           "state",
                           "projectSectionId",
                           "nature",
+                          "createdBy",
                           "createdAt",
                           "lastToggledAt",
                           "scheduledDate",
@@ -5296,6 +5487,10 @@
                             "type": "string",
                             "enum": ["red", "green", "unknown"]
                           },
+                          "createdBy": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the user who created it; null when unknown"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -5353,6 +5548,7 @@
                           "state",
                           "projectSectionId",
                           "nature",
+                          "createdBy",
                           "createdAt",
                           "lastToggledAt",
                           "scheduledDate",
@@ -5579,6 +5775,13 @@
                                 "type": "string",
                                 "enum": ["red", "green", "unknown"]
                               },
+                              "createdBy": {
+                                "anyOf": [
+                                  { "type": "string" },
+                                  { "type": "null" }
+                                ],
+                                "description": "ID of the user who created it; null when unknown"
+                              },
                               "createdAt": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -5639,6 +5842,7 @@
                               "state",
                               "projectSectionId",
                               "nature",
+                              "createdBy",
                               "createdAt",
                               "lastToggledAt",
                               "scheduledDate",
@@ -5697,6 +5901,13 @@
                                   { "type": "null" }
                                 ]
                               },
+                              "createdBy": {
+                                "anyOf": [
+                                  { "type": "string" },
+                                  { "type": "null" }
+                                ],
+                                "description": "ID of the user who created it; null when unknown"
+                              },
                               "createdAt": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -5718,6 +5929,7 @@
                               "repeatRuleDtStart",
                               "time",
                               "durationMinutes",
+                              "createdBy",
                               "createdAt",
                               "lastGeneratedAt"
                             ],
@@ -5737,6 +5949,13 @@
                                 "type": "string",
                                 "description": "Parent project section identifier"
                               },
+                              "createdBy": {
+                                "anyOf": [
+                                  { "type": "string" },
+                                  { "type": "null" }
+                                ],
+                                "description": "ID of the user who created it; null when unknown"
+                              },
                               "createdAt": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -5748,6 +5967,7 @@
                               "id",
                               "title",
                               "projectSectionId",
+                              "createdBy",
                               "createdAt"
                             ],
                             "additionalProperties": false
@@ -6022,6 +6242,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -6079,6 +6303,7 @@
                         "state",
                         "projectSectionId",
                         "nature",
+                        "createdBy",
                         "createdAt",
                         "lastToggledAt",
                         "scheduledDate",
@@ -6310,6 +6535,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -6367,6 +6596,7 @@
                         "state",
                         "projectSectionId",
                         "nature",
+                        "createdBy",
                         "createdAt",
                         "lastToggledAt",
                         "scheduledDate",
@@ -6618,6 +6848,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -6675,6 +6909,7 @@
                         "state",
                         "projectSectionId",
                         "nature",
+                        "createdBy",
                         "createdAt",
                         "lastToggledAt",
                         "scheduledDate",
@@ -7306,6 +7541,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -7363,6 +7602,7 @@
                         "state",
                         "projectSectionId",
                         "nature",
+                        "createdBy",
                         "createdAt",
                         "lastToggledAt",
                         "scheduledDate",
@@ -7660,6 +7900,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -7717,6 +7961,7 @@
                         "state",
                         "projectSectionId",
                         "nature",
+                        "createdBy",
                         "createdAt",
                         "lastToggledAt",
                         "scheduledDate",
@@ -8004,6 +8249,13 @@
                                   "type": "string",
                                   "enum": ["red", "green", "unknown"]
                                 },
+                                "createdBy": {
+                                  "anyOf": [
+                                    { "type": "string" },
+                                    { "type": "null" }
+                                  ],
+                                  "description": "ID of the user who created it; null when unknown"
+                                },
                                 "createdAt": {
                                   "type": "integer",
                                   "minimum": 0,
@@ -8064,6 +8316,7 @@
                                 "state",
                                 "projectSectionId",
                                 "nature",
+                                "createdBy",
                                 "createdAt",
                                 "lastToggledAt",
                                 "scheduledDate",
@@ -8297,6 +8550,10 @@
                             "type": "string",
                             "enum": ["red", "green", "unknown"]
                           },
+                          "createdBy": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the user who created it; null when unknown"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -8354,6 +8611,7 @@
                           "state",
                           "projectSectionId",
                           "nature",
+                          "createdBy",
                           "createdAt",
                           "lastToggledAt",
                           "scheduledDate",
@@ -8687,6 +8945,10 @@
                             { "type": "null" }
                           ]
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -8708,6 +8970,7 @@
                         "repeatRuleDtStart",
                         "time",
                         "durationMinutes",
+                        "createdBy",
                         "createdAt",
                         "lastGeneratedAt"
                       ],
@@ -8961,6 +9224,10 @@
                             { "type": "null" }
                           ]
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -8982,6 +9249,7 @@
                         "repeatRuleDtStart",
                         "time",
                         "durationMinutes",
+                        "createdBy",
                         "createdAt",
                         "lastGeneratedAt"
                       ],
@@ -9260,6 +9528,10 @@
                             { "type": "null" }
                           ]
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -9281,6 +9553,7 @@
                         "repeatRuleDtStart",
                         "time",
                         "durationMinutes",
+                        "createdBy",
                         "createdAt",
                         "lastGeneratedAt"
                       ],
@@ -9729,6 +10002,10 @@
                             { "type": "null" }
                           ]
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -9750,6 +10027,7 @@
                         "repeatRuleDtStart",
                         "time",
                         "durationMinutes",
+                        "createdBy",
                         "createdAt",
                         "lastGeneratedAt"
                       ],
@@ -10057,6 +10335,10 @@
                             { "type": "null" }
                           ]
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -10078,6 +10360,7 @@
                         "repeatRuleDtStart",
                         "time",
                         "durationMinutes",
+                        "createdBy",
                         "createdAt",
                         "lastGeneratedAt"
                       ],
@@ -10277,6 +10560,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -10334,6 +10621,7 @@
                         "state",
                         "projectSectionId",
                         "nature",
+                        "createdBy",
                         "createdAt",
                         "lastToggledAt",
                         "scheduledDate",
@@ -10533,6 +10821,10 @@
                           "type": "string",
                           "description": "Parent project section identifier"
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -10544,6 +10836,7 @@
                         "id",
                         "title",
                         "projectSectionId",
+                        "createdBy",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -10750,6 +11043,10 @@
                           "type": "string",
                           "description": "Parent project section identifier"
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -10761,6 +11058,7 @@
                         "id",
                         "title",
                         "projectSectionId",
+                        "createdBy",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -11176,6 +11474,10 @@
                           "type": "string",
                           "description": "Parent project section identifier"
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -11187,6 +11489,7 @@
                         "id",
                         "title",
                         "projectSectionId",
+                        "createdBy",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -11407,6 +11710,10 @@
                           "type": "string",
                           "description": "Parent project section identifier"
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -11418,6 +11725,7 @@
                         "id",
                         "title",
                         "projectSectionId",
+                        "createdBy",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -11616,6 +11924,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -11673,6 +11985,7 @@
                         "state",
                         "projectSectionId",
                         "nature",
+                        "createdBy",
                         "createdAt",
                         "lastToggledAt",
                         "scheduledDate",
@@ -11884,6 +12197,10 @@
                             "enum": ["todo", "done"]
                           },
                           "content": { "type": "string" },
+                          "createdBy": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the user who created it; null when unknown"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -11907,6 +12224,7 @@
                           "parentType",
                           "state",
                           "content",
+                          "createdBy",
                           "createdAt",
                           "checkedAt"
                         ],
@@ -12167,6 +12485,10 @@
                         },
                         "state": { "type": "string", "enum": ["todo", "done"] },
                         "content": { "type": "string" },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -12190,6 +12512,7 @@
                         "parentType",
                         "state",
                         "content",
+                        "createdBy",
                         "createdAt",
                         "checkedAt"
                       ],
@@ -12423,6 +12746,10 @@
                             "enum": ["todo", "done"]
                           },
                           "content": { "type": "string" },
+                          "createdBy": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the user who created it; null when unknown"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -12446,6 +12773,7 @@
                           "parentType",
                           "state",
                           "content",
+                          "createdBy",
                           "createdAt",
                           "checkedAt"
                         ],
@@ -12706,6 +13034,10 @@
                         },
                         "state": { "type": "string", "enum": ["todo", "done"] },
                         "content": { "type": "string" },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -12729,6 +13061,7 @@
                         "parentType",
                         "state",
                         "content",
+                        "createdBy",
                         "createdAt",
                         "checkedAt"
                       ],
@@ -12954,6 +13287,10 @@
                         },
                         "state": { "type": "string", "enum": ["todo", "done"] },
                         "content": { "type": "string" },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -12977,6 +13314,7 @@
                         "parentType",
                         "state",
                         "content",
+                        "createdBy",
                         "createdAt",
                         "checkedAt"
                       ],
@@ -13188,6 +13526,10 @@
                         },
                         "state": { "type": "string", "enum": ["todo", "done"] },
                         "content": { "type": "string" },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -13211,6 +13553,7 @@
                         "parentType",
                         "state",
                         "content",
+                        "createdBy",
                         "createdAt",
                         "checkedAt"
                       ],
@@ -13635,6 +13978,10 @@
                         },
                         "state": { "type": "string", "enum": ["todo", "done"] },
                         "content": { "type": "string" },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -13658,6 +14005,7 @@
                         "parentType",
                         "state",
                         "content",
+                        "createdBy",
                         "createdAt",
                         "checkedAt"
                       ],
@@ -13893,6 +14241,10 @@
                             "type": "string",
                             "enum": ["red", "green", "unknown"]
                           },
+                          "createdBy": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the user who created it; null when unknown"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -13950,6 +14302,7 @@
                           "state",
                           "projectSectionId",
                           "nature",
+                          "createdBy",
                           "createdAt",
                           "lastToggledAt",
                           "scheduledDate",
@@ -14220,6 +14573,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -14277,6 +14634,7 @@
                         "state",
                         "projectSectionId",
                         "nature",
+                        "createdBy",
                         "createdAt",
                         "lastToggledAt",
                         "scheduledDate",
@@ -14569,6 +14927,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -14626,6 +14988,7 @@
                         "state",
                         "projectSectionId",
                         "nature",
+                        "createdBy",
                         "createdAt",
                         "lastToggledAt",
                         "scheduledDate",
@@ -15006,6 +15369,10 @@
                             "type": "string",
                             "description": "Name, plain text. Apps show the central topic's text while it is empty"
                           },
+                          "createdBy": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the user who created it; null when unknown"
+                          },
                           "backgroundAttachmentId": {
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the map"
@@ -15020,6 +15387,7 @@
                           "type",
                           "id",
                           "title",
+                          "createdBy",
                           "backgroundAttachmentId",
                           "createdAt"
                         ],
@@ -15253,6 +15621,10 @@
                           "type": "string",
                           "description": "Name, plain text. Apps show the central topic's text while it is empty"
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "backgroundAttachmentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the map"
@@ -15267,6 +15639,7 @@
                         "type",
                         "id",
                         "title",
+                        "createdBy",
                         "backgroundAttachmentId",
                         "createdAt"
                       ],
@@ -15486,6 +15859,10 @@
                           "type": "string",
                           "description": "Name, plain text. Apps show the central topic's text while it is empty"
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "backgroundAttachmentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the map"
@@ -15500,6 +15877,7 @@
                         "type",
                         "id",
                         "title",
+                        "createdBy",
                         "backgroundAttachmentId",
                         "createdAt"
                       ],
@@ -15565,6 +15943,10 @@
                             "description": "Set on floating topics only"
                           },
                           "collapsed": { "type": "boolean" },
+                          "createdBy": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the user who created it; null when unknown"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -15585,6 +15967,7 @@
                           "side",
                           "position",
                           "collapsed",
+                          "createdBy",
                           "createdAt"
                         ],
                         "additionalProperties": false
@@ -15827,6 +16210,10 @@
                           "type": "string",
                           "description": "Name, plain text. Apps show the central topic's text while it is empty"
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "backgroundAttachmentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the map"
@@ -15841,6 +16228,7 @@
                         "type",
                         "id",
                         "title",
+                        "createdBy",
                         "backgroundAttachmentId",
                         "createdAt"
                       ],
@@ -16389,6 +16777,10 @@
                           "description": "Set on floating topics only"
                         },
                         "collapsed": { "type": "boolean" },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -16409,6 +16801,7 @@
                         "side",
                         "position",
                         "collapsed",
+                        "createdBy",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -16705,6 +17098,10 @@
                           "description": "Set on floating topics only"
                         },
                         "collapsed": { "type": "boolean" },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -16725,6 +17122,7 @@
                         "side",
                         "position",
                         "collapsed",
+                        "createdBy",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -17257,6 +17655,10 @@
                           "description": "Set on floating topics only"
                         },
                         "collapsed": { "type": "boolean" },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -17277,6 +17679,7 @@
                         "side",
                         "position",
                         "collapsed",
+                        "createdBy",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -17521,6 +17924,13 @@
                                 "type": "string",
                                 "enum": ["red", "green", "unknown"]
                               },
+                              "createdBy": {
+                                "anyOf": [
+                                  { "type": "string" },
+                                  { "type": "null" }
+                                ],
+                                "description": "ID of the user who created it; null when unknown"
+                              },
                               "createdAt": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -17581,6 +17991,7 @@
                               "state",
                               "projectSectionId",
                               "nature",
+                              "createdBy",
                               "createdAt",
                               "lastToggledAt",
                               "scheduledDate",
@@ -17604,6 +18015,13 @@
                                 "type": "string",
                                 "description": "Parent project section identifier"
                               },
+                              "createdBy": {
+                                "anyOf": [
+                                  { "type": "string" },
+                                  { "type": "null" }
+                                ],
+                                "description": "ID of the user who created it; null when unknown"
+                              },
                               "createdAt": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -17615,6 +18033,7 @@
                               "id",
                               "title",
                               "projectSectionId",
+                              "createdBy",
                               "createdAt"
                             ],
                             "additionalProperties": false
@@ -17692,6 +18111,13 @@
                                 "description": "Set on floating topics only"
                               },
                               "collapsed": { "type": "boolean" },
+                              "createdBy": {
+                                "anyOf": [
+                                  { "type": "string" },
+                                  { "type": "null" }
+                                ],
+                                "description": "ID of the user who created it; null when unknown"
+                              },
                               "createdAt": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -17712,6 +18138,7 @@
                               "side",
                               "position",
                               "collapsed",
+                              "createdBy",
                               "createdAt"
                             ],
                             "additionalProperties": false
@@ -17928,6 +18355,10 @@
                             "type": "string",
                             "description": "Hex SHA-256 of the file content"
                           },
+                          "createdBy": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the user who created it; null when unknown"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -17992,6 +18423,7 @@
                           "mimeType",
                           "size",
                           "sha256",
+                          "createdBy",
                           "createdAt",
                           "usages"
                         ],
@@ -18228,6 +18660,10 @@
                           "type": "string",
                           "description": "Hex SHA-256 of the file content"
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -18253,6 +18689,7 @@
                         "mimeType",
                         "size",
                         "sha256",
+                        "createdBy",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -18482,6 +18919,10 @@
                           "type": "string",
                           "description": "Hex SHA-256 of the file content"
                         },
+                        "createdBy": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the user who created it; null when unknown"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -18546,6 +18987,7 @@
                         "mimeType",
                         "size",
                         "sha256",
+                        "createdBy",
                         "createdAt",
                         "usages"
                       ],
@@ -19306,6 +19748,13 @@
                                 "type": "string",
                                 "description": "Hex SHA-256 of the file content"
                               },
+                              "createdBy": {
+                                "anyOf": [
+                                  { "type": "string" },
+                                  { "type": "null" }
+                                ],
+                                "description": "ID of the user who created it; null when unknown"
+                              },
                               "createdAt": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -19331,6 +19780,7 @@
                               "mimeType",
                               "size",
                               "sha256",
+                              "createdBy",
                               "createdAt"
                             ],
                             "additionalProperties": false
@@ -19577,6 +20027,13 @@
                               "type": "string",
                               "description": "Hex SHA-256 of the file content"
                             },
+                            "createdBy": {
+                              "anyOf": [
+                                { "type": "string" },
+                                { "type": "null" }
+                              ],
+                              "description": "ID of the user who created it; null when unknown"
+                            },
                             "createdAt": {
                               "type": "integer",
                               "minimum": 0,
@@ -19602,6 +20059,7 @@
                             "mimeType",
                             "size",
                             "sha256",
+                            "createdBy",
                             "createdAt"
                           ],
                           "additionalProperties": false

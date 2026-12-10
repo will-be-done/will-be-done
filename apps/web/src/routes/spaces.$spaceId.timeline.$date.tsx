@@ -1,3 +1,4 @@
+import { onDemandWriteTarget } from "@/store/spaceAccess";
 import { createFileRoute } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
@@ -81,7 +82,10 @@ export const Route = createFileRoute("/spaces/$spaceId/timeline/$date")({
       promises.push(promise);
     };
 
-    await asyncDispatch(db, createManyDailyListsIfNotPresent({ dates }));
+    await asyncDispatch(
+      onDemandWriteTarget(db, params.spaceId),
+      createManyDailyListsIfNotPresent({ dates }),
+    );
 
     const dailyLists = await preloadSelectorAsync(db, {
       selector: dailyListsByDates,

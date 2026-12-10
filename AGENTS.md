@@ -23,6 +23,8 @@
 - ExternalCalendar: a read-only calendar mirrored by the server from a connected CalDAV account or ICS link. Its connection and credentials live in the server's main DB, not in the space.
 - ExternalEvent: one read-only event series of an ExternalCalendar, identified by its iCalendar UID, stored as raw iCalendar text with series bounds.
 - ExternalEventOccurrence: a derived occurrence of an ExternalEvent, expanded on read for a time range. Events are fixed instants, unlike floating Task times.
+- MemberProfile: a server-written record of a space user's email, used to name creators.
+- PublicLink: a space's optional read-only link; its token lets a guest without an account view the space.
 - SpaceMigration: a record that a space-level migration has been applied.
 - Model / AnyModel: a syncable domain object from the space tables.
 - ModelType / AnyModelType: a model discriminator used to route domain objects and include the virtual `stash` type.
@@ -77,15 +79,15 @@ Write a proposal and stop for sign-off before coding when a change adds or alter
 field, sync behavior, permission, storage migration, or v1 API, or when the request leaves a
 product decision open. UI polish, bug fixes, and review follow-ups only need the plan above.
 
-- Put it in `docs/proposals/<branch-slug>.md`, at most one screen: the problem, the scope and what
-  is out of scope, decisions with a one-line reason each, open questions, and which surfaces from
-  "Hit every surface" apply.
+- Put it in `docs/proposals/<yyyy-mm-dd>-<proposal-name>.md`, dated the day it was started, at
+  most one screen: the problem, the scope and what is out of scope, decisions with a one-line
+  reason each, open questions, and which surfaces from "Hit every surface" apply.
 - Ask the open questions and wait, using the `grilling` skill: one numbered round at a time, each
   with your recommended answer. Do not answer them yourself and build.
 - The file is the source of truth for the branch. When a decision changes in chat, edit the file
   in the same turn. After a context compaction or in a new thread, reread it before continuing.
 - Before the PR merges, move decisions a maintainer still needs into the relevant `docs/` file
-  (see Documentation) and delete the proposal.
+  (see Documentation). Keep the proposal; it stays as the record of what was decided and why.
 
 # Hit every surface
 
@@ -153,6 +155,11 @@ mindmap behavior changes.
 
 Before changing the search index, tokenizer, ranking, highlighting, which models are searchable,
 or how results open, read @docs/search.md. Update it in the same change.
+
+# Sharing
+
+Before changing space membership, roles, invites, or how viewers are kept from
+writing, read @docs/sharing.md and update it in the same change.
 
 # Query Performance
 

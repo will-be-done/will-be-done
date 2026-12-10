@@ -46,7 +46,7 @@ test("covers every space operation and authentication boundaries", async () => {
   expect(updated.data.space.name).toBe("Updated space");
 
   const otherUserOptions = requestOptions(await createAuthorization());
-  expect((await getSpace(space.id, otherUserOptions)).status).toBe(404);
+  expect((await getSpace(space.id, otherUserOptions)).status).toBe(403);
 
   const unauthorized = await listSpaces({
     headers: { Authorization: "Bearer invalid-api-e2e-token" },
@@ -56,6 +56,14 @@ test("covers every space operation and authentication boundaries", async () => {
     expect(unauthorized.data).toMatchObject({ code: "UNAUTHORIZED" });
   }
 
-  await coverOperation("deleteSpace", deleteSpace(space.id, options), 204);
+  // Only the owner deletes; meaning to leave changes nothing.
+  expect(
+    (await deleteSpace(space.id, { action: "leave" }, options)).status,
+  ).toBe(403);
+  await coverOperation(
+    "deleteSpace",
+    deleteSpace(space.id, undefined, options),
+    204,
+  );
   expect((await getSpace(space.id, options)).status).toBe(404);
 });
