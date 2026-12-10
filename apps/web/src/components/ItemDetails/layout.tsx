@@ -35,18 +35,30 @@ export function ItemDetailsLayout({
     );
   }
 
+  // Over a background the content sits on panels for contrast: one card under
+  // the main column (and, on phones, under the properties too) is a grid item
+  // of its own, so the cells keep their order across breakpoints, and the
+  // properties get their own card beside it on wide screens.
   return (
-    <div className="grid min-h-full grid-cols-1 lg:grid-cols-[minmax(0,1fr)_19rem] lg:grid-rows-[auto_1fr]">
-      <div className="px-5 pt-8 sm:px-10 lg:col-start-1 lg:row-start-1 lg:pt-10">
+    <div className="grid min-h-full grid-cols-1 lg:grid-cols-[minmax(0,1fr)_19rem] lg:grid-rows-[auto_1fr] in-data-backdrop:isolate in-data-backdrop:min-h-0 in-data-backdrop:p-3 sm:in-data-backdrop:p-4 lg:in-data-backdrop:gap-x-4">
+      <div
+        aria-hidden
+        className="relative -z-10 hidden rounded-xl bg-column-panel shadow-lg col-start-1 row-[1/4] lg:row-[1/3] in-data-backdrop:block"
+      />
+      <div className="px-5 pt-8 sm:px-10 col-start-1 row-start-1 lg:row-start-1 lg:pt-10">
         <div className="mx-auto w-full max-w-3xl">{title}</div>
       </div>
-      <aside className="mt-6 border-y border-task-panel-divider px-5 py-5 sm:px-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:border-y-0 lg:border-l lg:px-5 lg:py-6">
+      <aside className="relative isolate mt-6 border-y border-task-panel-divider px-5 py-5 sm:px-10 col-start-1 row-start-2 lg:col-start-2 lg:row-[1/3] lg:mt-0 lg:border-y-0 lg:border-l lg:px-5 lg:py-6 lg:in-data-backdrop:self-start lg:in-data-backdrop:border-0">
+        <div
+          aria-hidden
+          className="absolute inset-0 -z-10 hidden rounded-xl bg-column-panel shadow-lg lg:in-data-backdrop:block"
+        />
         <div className="space-y-0.5 text-[13px]">{properties}</div>
         <div className="mt-4 space-y-0.5 border-t border-task-panel-divider pt-4">
           {actions}
         </div>
       </aside>
-      <div className="px-5 pb-16 pt-5 sm:px-10 lg:col-start-1 lg:row-start-2">
+      <div className="px-5 pb-16 pt-5 sm:px-10 col-start-1 row-start-3 lg:row-start-2 in-data-backdrop:pb-10">
         <div className="mx-auto w-full max-w-3xl space-y-8">
           {description}
           {checklist && (
