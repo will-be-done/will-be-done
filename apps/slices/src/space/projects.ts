@@ -44,6 +44,7 @@ import {
   lastProjectSectionItem,
 } from "./projectSectionItems";
 import { registerModelSlice } from "./maps";
+import { lastProjectTreeToken, liftProjectTreeChildren } from "./projectTree";
 import {
   deleteBackgroundLinks,
   projectBackgroundParentId,
@@ -323,14 +324,18 @@ export const createProject = action({
     project,
     position,
   }): ActionGenerator<Project> {
-    const orderToken = yield* generateOrderTokenPositioned(
-      "all-projects-list",
-      {
-        firstChild: () => firstProjectChild({}),
-        lastChild: () => lastProjectChild({}),
-      },
-      normalizeOrderPosition(position),
-    );
+    // Folders share the order space, so appending goes after them too.
+    const orderToken =
+      position === "append"
+        ? generateJitteredKeyBetween(yield* lastProjectTreeToken(), null)
+        : yield* generateOrderTokenPositioned(
+            "all-projects-list",
+            {
+              firstChild: () => firstProjectChild({}),
+              lastChild: () => lastProjectChild({}),
+            },
+            normalizeOrderPosition(position),
+          );
 
     const id = project.id || uuidv7();
     const newProject: Project = {
@@ -422,6 +427,7 @@ export const deleteProjects = action({
 
     yield* deleteProjectSections({ ids: projectSections.map((c) => c.id) });
     yield* deleteBackgroundLinks(ids.map(projectBackgroundParentId));
+    yield* liftProjectTreeChildren(ids);
     yield* deleteRows(projectsTable, ids);
   },
 });

@@ -5,7 +5,7 @@ change to sync behavior, storage, merge rules, clocks, transport, backup, or
 database hooks must preserve the invariants below. If an invariant must change,
 update this document and the recovery/consistency tests in the same change.
 
-The current sync version is 11, carried over the v4 transport routes. Version 5
+The current sync version is 12, carried over the v4 transport routes. Version 5
 added restore clocks; a v4 client would treat a restored entity as still deleted.
 Version 6 added the server-owned external calendar tables, which a v5 client
 cannot apply. Version 7 added the creation clock set (`rivalCreations`), which a
@@ -21,7 +21,9 @@ client cannot preserve that field when it writes those rows. Version 10 added
 files, covers, and descriptions on mindmap topics; a v9 client cannot read
 their attachment links or preserve a topic's cover or description. Version 11
 added the Project color and a background's panel opacity; a v10 client cannot
-preserve them when it writes a Project or an attachment link.
+preserve them when it writes a Project or an attachment link. Version 12
+added project folders and the Project parent; a v11 client cannot apply the
+folders table or preserve a Project's parent.
 
 ## Required Server-Backup Recovery Guarantee
 

@@ -78,6 +78,22 @@ export const ProjectColorSchema = z
     "Tints the project's task cards in timeline, calendar, and mindmap views: a preset name or a #rrggbb color",
   );
 
+const ProjectTreeParentIdSchema = z
+  .string()
+  .nullable()
+  .describe(
+    "The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox",
+  );
+
+const ProjectTreeParentIdInputSchema = z
+  .string()
+  .min(1)
+  .nullable()
+  .optional()
+  .describe(
+    "A folder or project (not the inbox) to nest under, or null for the top level",
+  );
+
 export const ProjectSchema = z.object({
   id: z.string().describe("Project identifier"),
   title: z.string(),
@@ -90,6 +106,7 @@ export const ProjectSchema = z.object({
       "Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board",
     ),
   isInbox: z.boolean(),
+  parentId: ProjectTreeParentIdSchema,
   createdAt: z
     .number()
     .int()
@@ -125,7 +142,10 @@ export const CreateProjectBodySchema = z
       .describe(
         "An image attachment's ID, or a built-in photo (`preset:<id>`), to show behind the board",
       ),
-    placement: PlacementSchema.optional(),
+    parentId: ProjectTreeParentIdInputSchema,
+    placement: PlacementSchema.optional().describe(
+      "Position among the parent's folders and projects. Defaults to last. An anchor sets the parent, so it cannot be combined with parentId",
+    ),
   })
   .strict();
 
@@ -146,6 +166,9 @@ export const UpdateProjectBodySchema = z
       .describe(
         "An image attachment's ID, a built-in photo (`preset:<id>`), or null to remove the background",
       ),
+    parentId: ProjectTreeParentIdInputSchema.describe(
+      "A folder or project (not the inbox) to move under as its last child, or null for the top level",
+    ),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, {
@@ -153,8 +176,60 @@ export const UpdateProjectBodySchema = z
   });
 
 export const MoveProjectBodySchema = z
-  .object({ placement: PlacementSchema })
+  .object({
+    placement: PlacementSchema.describe(
+      "Position among folders and projects. An anchor can be a folder or a project and sets the parent; first and last apply under parentId",
+    ),
+    parentId: ProjectTreeParentIdInputSchema.describe(
+      "Parent for first or last placement: a folder or project, or null for the top level. Defaults to the current parent",
+    ),
+  })
   .strict();
+
+export const ProjectFolderSchema = z.object({
+  id: z.string().describe("Project folder identifier"),
+  title: z.string(),
+  parentId: ProjectTreeParentIdSchema,
+  createdAt: z
+    .number()
+    .int()
+    .nonnegative()
+    .describe("Creation time as Unix milliseconds"),
+});
+
+export const ListProjectFoldersResponseSchema = z
+  .object({ folders: z.array(ProjectFolderSchema) })
+  .describe("Project folders in sidebar order");
+
+export const ProjectFolderParamsSchema = z.object({
+  spaceId: z.string().min(1).describe("Space identifier"),
+  folderId: z.string().min(1).describe("Project folder identifier"),
+});
+
+export const CreateProjectFolderBodySchema = z
+  .object({
+    title: z.string().trim().min(1),
+    parentId: ProjectTreeParentIdInputSchema.describe(
+      "A folder or project (not the inbox) to add the folder under as its last child. Defaults to the top level",
+    ),
+  })
+  .strict();
+
+export const ProjectFolderResponseSchema = z
+  .object({ folder: ProjectFolderSchema })
+  .describe("Project folder details");
+
+export const UpdateProjectFolderBodySchema = z
+  .object({
+    title: z.string().trim().min(1).optional(),
+    parentId: ProjectTreeParentIdInputSchema.describe(
+      "A folder or project (not the inbox) to move under as its last child, or null for the top level",
+    ),
+  })
+  .strict()
+  .refine((body) => Object.keys(body).length > 0, {
+    message: "At least one field must be provided",
+  });
 
 export const SpaceSchema = z.object({
   id: z.string().describe("Space identifier"),

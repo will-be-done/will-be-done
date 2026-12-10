@@ -6,8 +6,9 @@ import {
 } from "./syncProtocol";
 
 describe("sync protocol version", () => {
-  it("accepts only version 11", () => {
-    expect(isSupportedSyncVersion(11)).toBe(true);
+  it("accepts only version 12", () => {
+    expect(isSupportedSyncVersion(12)).toBe(true);
+    expect(isSupportedSyncVersion(11)).toBe(false);
     expect(isSupportedSyncVersion(10)).toBe(false);
     expect(isSupportedSyncVersion(9)).toBe(false);
     expect(isSupportedSyncVersion(8)).toBe(false);
@@ -27,8 +28,8 @@ describe("sync protocol version", () => {
     expect(error.data).toEqual({
       code: SYNC_VERSION_UNSUPPORTED,
       received: null,
-      minimum: 11,
-      maximum: 11,
+      minimum: 12,
+      maximum: 12,
     });
   });
 });

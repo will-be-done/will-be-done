@@ -486,6 +486,8 @@ export type ListProjects200ProjectsItem = {
   /** Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board */
   backgroundAttachmentId: string | null;
   isInbox: boolean;
+  /** The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox */
+  parentId: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -602,7 +604,7 @@ export type ListProjects500 = {
 };
 
 /**
- * Position within an ordered collection
+ * Position among the parent's folders and projects. Defaults to last. An anchor sets the parent, so it cannot be combined with parentId
  */
 export type CreateProjectBodyPlacement =
   | {
@@ -645,7 +647,9 @@ export type CreateProjectBody = {
     | null;
   /** An image attachment's ID, or a built-in photo (`preset:<id>`), to show behind the board */
   backgroundAttachmentId?: string | null;
-  /** Position within an ordered collection */
+  /** A folder or project (not the inbox) to nest under, or null for the top level */
+  parentId?: string | null;
+  /** Position among the parent's folders and projects. Defaults to last. An anchor sets the parent, so it cannot be combined with parentId */
   placement?: CreateProjectBodyPlacement;
 };
 
@@ -668,6 +672,8 @@ export type CreateProject201Project = {
   /** Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board */
   backgroundAttachmentId: string | null;
   isInbox: boolean;
+  /** The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox */
+  parentId: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -802,6 +808,8 @@ export type GetProject200Project = {
   /** Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board */
   backgroundAttachmentId: string | null;
   isInbox: boolean;
+  /** The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox */
+  parentId: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -934,6 +942,8 @@ export type UpdateProjectBody = {
     | null;
   /** An image attachment's ID, a built-in photo (`preset:<id>`), or null to remove the background */
   backgroundAttachmentId?: string | null;
+  /** A folder or project (not the inbox) to move under as its last child, or null for the top level */
+  parentId?: string | null;
 };
 
 export type UpdateProject200Project = {
@@ -955,6 +965,8 @@ export type UpdateProject200Project = {
   /** Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board */
   backgroundAttachmentId: string | null;
   isInbox: boolean;
+  /** The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox */
+  parentId: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -1211,7 +1223,7 @@ export type DeleteProject500 = {
 };
 
 /**
- * Position within an ordered collection
+ * Position among folders and projects. An anchor can be a folder or a project and sets the parent; first and last apply under parentId
  */
 export type MoveProjectBodyPlacement =
   | {
@@ -1238,8 +1250,10 @@ export type MoveProjectBodyPlacement =
     };
 
 export type MoveProjectBody = {
-  /** Position within an ordered collection */
+  /** Position among folders and projects. An anchor can be a folder or a project and sets the parent; first and last apply under parentId */
   placement: MoveProjectBodyPlacement;
+  /** Parent for first or last placement: a folder or project, or null for the top level. Defaults to the current parent */
+  parentId?: string | null;
 };
 
 export type MoveProject200Project = {
@@ -1261,6 +1275,8 @@ export type MoveProject200Project = {
   /** Image attachment, or built-in photo (`preset:<id>`), shown behind the project's board */
   backgroundAttachmentId: string | null;
   isInbox: boolean;
+  /** The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox */
+  parentId: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -1393,6 +1409,704 @@ export const MoveProject500Code = {
  */
 export type MoveProject500 = {
   code: MoveProject500Code;
+  message: string;
+};
+
+export type ListProjectFolders200FoldersItem = {
+  /** Project folder identifier */
+  id: string;
+  title: string;
+  /** The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox */
+  parentId: string | null;
+  /**
+   * Creation time as Unix milliseconds
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  createdAt: number;
+};
+
+/**
+ * Project folders in sidebar order
+ */
+export type ListProjectFolders200 = {
+  folders: ListProjectFolders200FoldersItem[];
+};
+
+export type ListProjectFolders400Code =
+  (typeof ListProjectFolders400Code)[keyof typeof ListProjectFolders400Code];
+
+export const ListProjectFolders400Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type ListProjectFolders400 = {
+  code: ListProjectFolders400Code;
+  message: string;
+};
+
+export type ListProjectFolders401Code =
+  (typeof ListProjectFolders401Code)[keyof typeof ListProjectFolders401Code];
+
+export const ListProjectFolders401Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type ListProjectFolders401 = {
+  code: ListProjectFolders401Code;
+  message: string;
+};
+
+export type ListProjectFolders403Code =
+  (typeof ListProjectFolders403Code)[keyof typeof ListProjectFolders403Code];
+
+export const ListProjectFolders403Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type ListProjectFolders403 = {
+  code: ListProjectFolders403Code;
+  message: string;
+};
+
+export type ListProjectFolders404Code =
+  (typeof ListProjectFolders404Code)[keyof typeof ListProjectFolders404Code];
+
+export const ListProjectFolders404Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type ListProjectFolders404 = {
+  code: ListProjectFolders404Code;
+  message: string;
+};
+
+export type ListProjectFolders409Code =
+  (typeof ListProjectFolders409Code)[keyof typeof ListProjectFolders409Code];
+
+export const ListProjectFolders409Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type ListProjectFolders409 = {
+  code: ListProjectFolders409Code;
+  message: string;
+};
+
+export type ListProjectFolders500Code =
+  (typeof ListProjectFolders500Code)[keyof typeof ListProjectFolders500Code];
+
+export const ListProjectFolders500Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type ListProjectFolders500 = {
+  code: ListProjectFolders500Code;
+  message: string;
+};
+
+export type CreateProjectFolderBody = {
+  /** @minLength 1 */
+  title: string;
+  /** A folder or project (not the inbox) to add the folder under as its last child. Defaults to the top level */
+  parentId?: string | null;
+};
+
+export type CreateProjectFolder201Folder = {
+  /** Project folder identifier */
+  id: string;
+  title: string;
+  /** The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox */
+  parentId: string | null;
+  /**
+   * Creation time as Unix milliseconds
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  createdAt: number;
+};
+
+/**
+ * Project folder details
+ */
+export type CreateProjectFolder201 = {
+  folder: CreateProjectFolder201Folder;
+};
+
+export type CreateProjectFolder400Code =
+  (typeof CreateProjectFolder400Code)[keyof typeof CreateProjectFolder400Code];
+
+export const CreateProjectFolder400Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type CreateProjectFolder400 = {
+  code: CreateProjectFolder400Code;
+  message: string;
+};
+
+export type CreateProjectFolder401Code =
+  (typeof CreateProjectFolder401Code)[keyof typeof CreateProjectFolder401Code];
+
+export const CreateProjectFolder401Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type CreateProjectFolder401 = {
+  code: CreateProjectFolder401Code;
+  message: string;
+};
+
+export type CreateProjectFolder403Code =
+  (typeof CreateProjectFolder403Code)[keyof typeof CreateProjectFolder403Code];
+
+export const CreateProjectFolder403Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type CreateProjectFolder403 = {
+  code: CreateProjectFolder403Code;
+  message: string;
+};
+
+export type CreateProjectFolder404Code =
+  (typeof CreateProjectFolder404Code)[keyof typeof CreateProjectFolder404Code];
+
+export const CreateProjectFolder404Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type CreateProjectFolder404 = {
+  code: CreateProjectFolder404Code;
+  message: string;
+};
+
+export type CreateProjectFolder409Code =
+  (typeof CreateProjectFolder409Code)[keyof typeof CreateProjectFolder409Code];
+
+export const CreateProjectFolder409Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type CreateProjectFolder409 = {
+  code: CreateProjectFolder409Code;
+  message: string;
+};
+
+export type CreateProjectFolder500Code =
+  (typeof CreateProjectFolder500Code)[keyof typeof CreateProjectFolder500Code];
+
+export const CreateProjectFolder500Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type CreateProjectFolder500 = {
+  code: CreateProjectFolder500Code;
+  message: string;
+};
+
+export type GetProjectFolder200Folder = {
+  /** Project folder identifier */
+  id: string;
+  title: string;
+  /** The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox */
+  parentId: string | null;
+  /**
+   * Creation time as Unix milliseconds
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  createdAt: number;
+};
+
+/**
+ * Project folder details
+ */
+export type GetProjectFolder200 = {
+  folder: GetProjectFolder200Folder;
+};
+
+export type GetProjectFolder400Code =
+  (typeof GetProjectFolder400Code)[keyof typeof GetProjectFolder400Code];
+
+export const GetProjectFolder400Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type GetProjectFolder400 = {
+  code: GetProjectFolder400Code;
+  message: string;
+};
+
+export type GetProjectFolder401Code =
+  (typeof GetProjectFolder401Code)[keyof typeof GetProjectFolder401Code];
+
+export const GetProjectFolder401Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type GetProjectFolder401 = {
+  code: GetProjectFolder401Code;
+  message: string;
+};
+
+export type GetProjectFolder403Code =
+  (typeof GetProjectFolder403Code)[keyof typeof GetProjectFolder403Code];
+
+export const GetProjectFolder403Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type GetProjectFolder403 = {
+  code: GetProjectFolder403Code;
+  message: string;
+};
+
+export type GetProjectFolder404Code =
+  (typeof GetProjectFolder404Code)[keyof typeof GetProjectFolder404Code];
+
+export const GetProjectFolder404Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type GetProjectFolder404 = {
+  code: GetProjectFolder404Code;
+  message: string;
+};
+
+export type GetProjectFolder409Code =
+  (typeof GetProjectFolder409Code)[keyof typeof GetProjectFolder409Code];
+
+export const GetProjectFolder409Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type GetProjectFolder409 = {
+  code: GetProjectFolder409Code;
+  message: string;
+};
+
+export type GetProjectFolder500Code =
+  (typeof GetProjectFolder500Code)[keyof typeof GetProjectFolder500Code];
+
+export const GetProjectFolder500Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type GetProjectFolder500 = {
+  code: GetProjectFolder500Code;
+  message: string;
+};
+
+export type UpdateProjectFolderBody = {
+  /** @minLength 1 */
+  title?: string;
+  /** A folder or project (not the inbox) to move under as its last child, or null for the top level */
+  parentId?: string | null;
+};
+
+export type UpdateProjectFolder200Folder = {
+  /** Project folder identifier */
+  id: string;
+  title: string;
+  /** The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox */
+  parentId: string | null;
+  /**
+   * Creation time as Unix milliseconds
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  createdAt: number;
+};
+
+/**
+ * Project folder details
+ */
+export type UpdateProjectFolder200 = {
+  folder: UpdateProjectFolder200Folder;
+};
+
+export type UpdateProjectFolder400Code =
+  (typeof UpdateProjectFolder400Code)[keyof typeof UpdateProjectFolder400Code];
+
+export const UpdateProjectFolder400Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type UpdateProjectFolder400 = {
+  code: UpdateProjectFolder400Code;
+  message: string;
+};
+
+export type UpdateProjectFolder401Code =
+  (typeof UpdateProjectFolder401Code)[keyof typeof UpdateProjectFolder401Code];
+
+export const UpdateProjectFolder401Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type UpdateProjectFolder401 = {
+  code: UpdateProjectFolder401Code;
+  message: string;
+};
+
+export type UpdateProjectFolder403Code =
+  (typeof UpdateProjectFolder403Code)[keyof typeof UpdateProjectFolder403Code];
+
+export const UpdateProjectFolder403Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type UpdateProjectFolder403 = {
+  code: UpdateProjectFolder403Code;
+  message: string;
+};
+
+export type UpdateProjectFolder404Code =
+  (typeof UpdateProjectFolder404Code)[keyof typeof UpdateProjectFolder404Code];
+
+export const UpdateProjectFolder404Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type UpdateProjectFolder404 = {
+  code: UpdateProjectFolder404Code;
+  message: string;
+};
+
+export type UpdateProjectFolder409Code =
+  (typeof UpdateProjectFolder409Code)[keyof typeof UpdateProjectFolder409Code];
+
+export const UpdateProjectFolder409Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type UpdateProjectFolder409 = {
+  code: UpdateProjectFolder409Code;
+  message: string;
+};
+
+export type UpdateProjectFolder500Code =
+  (typeof UpdateProjectFolder500Code)[keyof typeof UpdateProjectFolder500Code];
+
+export const UpdateProjectFolder500Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type UpdateProjectFolder500 = {
+  code: UpdateProjectFolder500Code;
+  message: string;
+};
+
+export type DeleteProjectFolder400Code =
+  (typeof DeleteProjectFolder400Code)[keyof typeof DeleteProjectFolder400Code];
+
+export const DeleteProjectFolder400Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type DeleteProjectFolder400 = {
+  code: DeleteProjectFolder400Code;
+  message: string;
+};
+
+export type DeleteProjectFolder401Code =
+  (typeof DeleteProjectFolder401Code)[keyof typeof DeleteProjectFolder401Code];
+
+export const DeleteProjectFolder401Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type DeleteProjectFolder401 = {
+  code: DeleteProjectFolder401Code;
+  message: string;
+};
+
+export type DeleteProjectFolder403Code =
+  (typeof DeleteProjectFolder403Code)[keyof typeof DeleteProjectFolder403Code];
+
+export const DeleteProjectFolder403Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type DeleteProjectFolder403 = {
+  code: DeleteProjectFolder403Code;
+  message: string;
+};
+
+export type DeleteProjectFolder404Code =
+  (typeof DeleteProjectFolder404Code)[keyof typeof DeleteProjectFolder404Code];
+
+export const DeleteProjectFolder404Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type DeleteProjectFolder404 = {
+  code: DeleteProjectFolder404Code;
+  message: string;
+};
+
+export type DeleteProjectFolder409Code =
+  (typeof DeleteProjectFolder409Code)[keyof typeof DeleteProjectFolder409Code];
+
+export const DeleteProjectFolder409Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type DeleteProjectFolder409 = {
+  code: DeleteProjectFolder409Code;
+  message: string;
+};
+
+export type DeleteProjectFolder500Code =
+  (typeof DeleteProjectFolder500Code)[keyof typeof DeleteProjectFolder500Code];
+
+export const DeleteProjectFolder500Code = {
+  BAD_REQUEST: "BAD_REQUEST",
+  UNAUTHORIZED: "UNAUTHORIZED",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  INTERNAL_SERVER_ERROR: "INTERNAL_SERVER_ERROR",
+} as const;
+
+/**
+ * Error response
+ */
+export type DeleteProjectFolder500 = {
+  code: DeleteProjectFolder500Code;
   message: string;
 };
 
@@ -12459,6 +13173,428 @@ export const moveProject = async (
     status: res.status,
     headers: res.headers,
   } as moveProjectResponse;
+};
+
+export type listProjectFoldersResponse200 = {
+  data: ListProjectFolders200;
+  status: 200;
+};
+
+export type listProjectFoldersResponse400 = {
+  data: ListProjectFolders400;
+  status: 400;
+};
+
+export type listProjectFoldersResponse401 = {
+  data: ListProjectFolders401;
+  status: 401;
+};
+
+export type listProjectFoldersResponse403 = {
+  data: ListProjectFolders403;
+  status: 403;
+};
+
+export type listProjectFoldersResponse404 = {
+  data: ListProjectFolders404;
+  status: 404;
+};
+
+export type listProjectFoldersResponse409 = {
+  data: ListProjectFolders409;
+  status: 409;
+};
+
+export type listProjectFoldersResponse500 = {
+  data: ListProjectFolders500;
+  status: 500;
+};
+
+export type listProjectFoldersResponseSuccess =
+  listProjectFoldersResponse200 & {
+    headers: Headers;
+  };
+export type listProjectFoldersResponseError = (
+  | listProjectFoldersResponse400
+  | listProjectFoldersResponse401
+  | listProjectFoldersResponse403
+  | listProjectFoldersResponse404
+  | listProjectFoldersResponse409
+  | listProjectFoldersResponse500
+) & {
+  headers: Headers;
+};
+
+export type listProjectFoldersResponse =
+  | listProjectFoldersResponseSuccess
+  | listProjectFoldersResponseError;
+
+export const getListProjectFoldersUrl = (spaceId: string) => {
+  return `${process.env.WBD_API_BASE_URL ?? ""}/api/v1/spaces/${spaceId}/project-folders`;
+};
+
+/**
+ * Returns the folders that group projects in the sidebar, depth-first in sidebar order.
+ * @summary List project folders
+ */
+export const listProjectFolders = async (
+  spaceId: string,
+  options?: RequestInit,
+): Promise<listProjectFoldersResponse> => {
+  const res = await fetch(getListProjectFoldersUrl(spaceId), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listProjectFoldersResponse["data"] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as listProjectFoldersResponse;
+};
+
+export type createProjectFolderResponse201 = {
+  data: CreateProjectFolder201;
+  status: 201;
+};
+
+export type createProjectFolderResponse400 = {
+  data: CreateProjectFolder400;
+  status: 400;
+};
+
+export type createProjectFolderResponse401 = {
+  data: CreateProjectFolder401;
+  status: 401;
+};
+
+export type createProjectFolderResponse403 = {
+  data: CreateProjectFolder403;
+  status: 403;
+};
+
+export type createProjectFolderResponse404 = {
+  data: CreateProjectFolder404;
+  status: 404;
+};
+
+export type createProjectFolderResponse409 = {
+  data: CreateProjectFolder409;
+  status: 409;
+};
+
+export type createProjectFolderResponse500 = {
+  data: CreateProjectFolder500;
+  status: 500;
+};
+
+export type createProjectFolderResponseSuccess =
+  createProjectFolderResponse201 & {
+    headers: Headers;
+  };
+export type createProjectFolderResponseError = (
+  | createProjectFolderResponse400
+  | createProjectFolderResponse401
+  | createProjectFolderResponse403
+  | createProjectFolderResponse404
+  | createProjectFolderResponse409
+  | createProjectFolderResponse500
+) & {
+  headers: Headers;
+};
+
+export type createProjectFolderResponse =
+  | createProjectFolderResponseSuccess
+  | createProjectFolderResponseError;
+
+export const getCreateProjectFolderUrl = (spaceId: string) => {
+  return `${process.env.WBD_API_BASE_URL ?? ""}/api/v1/spaces/${spaceId}/project-folders`;
+};
+
+/**
+ * @summary Create a project folder
+ */
+export const createProjectFolder = async (
+  spaceId: string,
+  createProjectFolderBody: CreateProjectFolderBody,
+  options?: RequestInit,
+): Promise<createProjectFolderResponse> => {
+  const res = await fetch(getCreateProjectFolderUrl(spaceId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createProjectFolderBody),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: createProjectFolderResponse["data"] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as createProjectFolderResponse;
+};
+
+export type getProjectFolderResponse200 = {
+  data: GetProjectFolder200;
+  status: 200;
+};
+
+export type getProjectFolderResponse400 = {
+  data: GetProjectFolder400;
+  status: 400;
+};
+
+export type getProjectFolderResponse401 = {
+  data: GetProjectFolder401;
+  status: 401;
+};
+
+export type getProjectFolderResponse403 = {
+  data: GetProjectFolder403;
+  status: 403;
+};
+
+export type getProjectFolderResponse404 = {
+  data: GetProjectFolder404;
+  status: 404;
+};
+
+export type getProjectFolderResponse409 = {
+  data: GetProjectFolder409;
+  status: 409;
+};
+
+export type getProjectFolderResponse500 = {
+  data: GetProjectFolder500;
+  status: 500;
+};
+
+export type getProjectFolderResponseSuccess = getProjectFolderResponse200 & {
+  headers: Headers;
+};
+export type getProjectFolderResponseError = (
+  | getProjectFolderResponse400
+  | getProjectFolderResponse401
+  | getProjectFolderResponse403
+  | getProjectFolderResponse404
+  | getProjectFolderResponse409
+  | getProjectFolderResponse500
+) & {
+  headers: Headers;
+};
+
+export type getProjectFolderResponse =
+  | getProjectFolderResponseSuccess
+  | getProjectFolderResponseError;
+
+export const getGetProjectFolderUrl = (spaceId: string, folderId: string) => {
+  return `${process.env.WBD_API_BASE_URL ?? ""}/api/v1/spaces/${spaceId}/project-folders/${folderId}`;
+};
+
+/**
+ * @summary Get a project folder
+ */
+export const getProjectFolder = async (
+  spaceId: string,
+  folderId: string,
+  options?: RequestInit,
+): Promise<getProjectFolderResponse> => {
+  const res = await fetch(getGetProjectFolderUrl(spaceId, folderId), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getProjectFolderResponse["data"] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getProjectFolderResponse;
+};
+
+export type updateProjectFolderResponse200 = {
+  data: UpdateProjectFolder200;
+  status: 200;
+};
+
+export type updateProjectFolderResponse400 = {
+  data: UpdateProjectFolder400;
+  status: 400;
+};
+
+export type updateProjectFolderResponse401 = {
+  data: UpdateProjectFolder401;
+  status: 401;
+};
+
+export type updateProjectFolderResponse403 = {
+  data: UpdateProjectFolder403;
+  status: 403;
+};
+
+export type updateProjectFolderResponse404 = {
+  data: UpdateProjectFolder404;
+  status: 404;
+};
+
+export type updateProjectFolderResponse409 = {
+  data: UpdateProjectFolder409;
+  status: 409;
+};
+
+export type updateProjectFolderResponse500 = {
+  data: UpdateProjectFolder500;
+  status: 500;
+};
+
+export type updateProjectFolderResponseSuccess =
+  updateProjectFolderResponse200 & {
+    headers: Headers;
+  };
+export type updateProjectFolderResponseError = (
+  | updateProjectFolderResponse400
+  | updateProjectFolderResponse401
+  | updateProjectFolderResponse403
+  | updateProjectFolderResponse404
+  | updateProjectFolderResponse409
+  | updateProjectFolderResponse500
+) & {
+  headers: Headers;
+};
+
+export type updateProjectFolderResponse =
+  | updateProjectFolderResponseSuccess
+  | updateProjectFolderResponseError;
+
+export const getUpdateProjectFolderUrl = (
+  spaceId: string,
+  folderId: string,
+) => {
+  return `${process.env.WBD_API_BASE_URL ?? ""}/api/v1/spaces/${spaceId}/project-folders/${folderId}`;
+};
+
+/**
+ * @summary Update a project folder
+ */
+export const updateProjectFolder = async (
+  spaceId: string,
+  folderId: string,
+  updateProjectFolderBody: UpdateProjectFolderBody,
+  options?: RequestInit,
+): Promise<updateProjectFolderResponse> => {
+  const res = await fetch(getUpdateProjectFolderUrl(spaceId, folderId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateProjectFolderBody),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: updateProjectFolderResponse["data"] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as updateProjectFolderResponse;
+};
+
+export type deleteProjectFolderResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteProjectFolderResponse400 = {
+  data: DeleteProjectFolder400;
+  status: 400;
+};
+
+export type deleteProjectFolderResponse401 = {
+  data: DeleteProjectFolder401;
+  status: 401;
+};
+
+export type deleteProjectFolderResponse403 = {
+  data: DeleteProjectFolder403;
+  status: 403;
+};
+
+export type deleteProjectFolderResponse404 = {
+  data: DeleteProjectFolder404;
+  status: 404;
+};
+
+export type deleteProjectFolderResponse409 = {
+  data: DeleteProjectFolder409;
+  status: 409;
+};
+
+export type deleteProjectFolderResponse500 = {
+  data: DeleteProjectFolder500;
+  status: 500;
+};
+
+export type deleteProjectFolderResponseSuccess =
+  deleteProjectFolderResponse204 & {
+    headers: Headers;
+  };
+export type deleteProjectFolderResponseError = (
+  | deleteProjectFolderResponse400
+  | deleteProjectFolderResponse401
+  | deleteProjectFolderResponse403
+  | deleteProjectFolderResponse404
+  | deleteProjectFolderResponse409
+  | deleteProjectFolderResponse500
+) & {
+  headers: Headers;
+};
+
+export type deleteProjectFolderResponse =
+  | deleteProjectFolderResponseSuccess
+  | deleteProjectFolderResponseError;
+
+export const getDeleteProjectFolderUrl = (
+  spaceId: string,
+  folderId: string,
+) => {
+  return `${process.env.WBD_API_BASE_URL ?? ""}/api/v1/spaces/${spaceId}/project-folders/${folderId}`;
+};
+
+/**
+ * Deletes the folder. Its folders and projects move into its place.
+ * @summary Delete a project folder
+ */
+export const deleteProjectFolder = async (
+  spaceId: string,
+  folderId: string,
+  options?: RequestInit,
+): Promise<deleteProjectFolderResponse> => {
+  const res = await fetch(getDeleteProjectFolderUrl(spaceId, folderId), {
+    ...options,
+    method: "DELETE",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteProjectFolderResponse["data"] = body
+    ? JSON.parse(body)
+    : undefined;
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as deleteProjectFolderResponse;
 };
 
 export type listProjectSectionsResponse200 = {

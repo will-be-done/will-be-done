@@ -50,6 +50,9 @@ import {
   mindmapNodesTable,
   mindmapNodeType,
   mindmapsTable,
+  projectFoldersTable,
+  projectFolderType,
+  type ProjectFolder,
   mindmapType,
   TaskTemplate,
   taskTemplateType,
@@ -106,6 +109,15 @@ interface ProjectBackup {
   icon: string;
   color?: string | null;
   isInbox: boolean;
+  parentId?: string | null;
+  orderToken: string;
+  createdAt: number;
+}
+
+interface ProjectFolderBackup {
+  id: string;
+  title: string;
+  parentId: string | null;
   orderToken: string;
   createdAt: number;
 }
@@ -214,6 +226,7 @@ interface TrashedTaskBackup {
 export interface Backup {
   tasks: TaskBackup[];
   projects: ProjectBackup[];
+  projectFolders?: ProjectFolderBackup[];
   dailyLists: DailyListBackup[];
   taskTemplates: TaskTemplateBackup[];
   projectSections: ProjectSectionBackup[];
@@ -283,9 +296,21 @@ const backupSchema = v.object({
       icon: v.string(),
       color: v.optional(v.union(v.string(), v.null())),
       isInbox: v.boolean(),
+      parentId: v.optional(v.union(v.string(), v.null())),
       orderToken: v.string(),
       createdAt: v.number(),
     }),
+  ),
+  projectFolders: v.optional(
+    v.array(
+      v.object({
+        id: v.string(),
+        title: v.string(),
+        parentId: v.union(v.string(), v.null()),
+        orderToken: v.string(),
+        createdAt: v.number(),
+      }),
+    ),
   ),
   dailyLists: v.array(
     v.object({
@@ -640,6 +665,9 @@ const getNewModels = action({
         icon: projectBackup.icon,
         ...(projectBackup.color == null ? {} : { color: projectBackup.color }),
         isInbox: projectBackup.isInbox,
+        ...(projectBackup.parentId == null
+          ? {}
+          : { parentId: projectBackup.parentId }),
         orderToken: projectBackup.orderToken,
         createdAt: projectBackup.createdAt,
       };
@@ -937,6 +965,10 @@ const getNewModels = action({
       });
     }
 
+    const projectFolders: ProjectFolder[] = (backup.projectFolders || []).map(
+      (folder) => ({ type: projectFolderType, ...folder }),
+    );
+
     const mindmaps: Mindmap[] = (backup.mindmaps || []).map((mindmap) => ({
       type: mindmapType,
       ...mindmap,
@@ -1026,6 +1058,7 @@ const getNewModels = action({
 
     return {
       models,
+      projectFolders,
       trashedTasks,
       mindmaps,
       mindmapNodes,
@@ -1053,6 +1086,7 @@ export const loadSpaceBackup = action({
 
     const {
       models,
+      projectFolders,
       trashedTasks,
       mindmaps,
       mindmapNodes,
@@ -1081,6 +1115,9 @@ export const loadSpaceBackup = action({
       }
     }
     if (trashedTasks.length > 0) yield* insert(trashedTasksTable, trashedTasks);
+    if (projectFolders.length > 0) {
+      yield* insert(projectFoldersTable, projectFolders);
+    }
     if (mindmaps.length > 0) yield* insert(mindmapsTable, mindmaps);
     if (mindmapNodes.length > 0) {
       yield* insert(mindmapNodesTable, mindmapNodes);
@@ -1102,6 +1139,7 @@ export const getSpaceBackup = selector({
     const notes: Note[] = yield* allNotes({});
     const checklistItems: ChecklistItem[] = yield* allChecklistItems({});
     const trashedTasks = yield* selectFrom(trashedTasksTable, "byIds");
+    const projectFolders = yield* selectFrom(projectFoldersTable, "byIds");
     const mindmaps = yield* selectFrom(mindmapsTable, "byIds");
     const mindmapNodes = yield* selectFrom(mindmapNodesTable, "byIds");
     const attachments = yield* selectFrom(attachmentsTable, "byIds");
@@ -1161,9 +1199,19 @@ export const getSpaceBackup = selector({
         icon: project.icon,
         ...(project.color == null ? {} : { color: project.color }),
         isInbox: project.isInbox,
+        ...(project.parentId == null ? {} : { parentId: project.parentId }),
         orderToken: project.orderToken,
         createdAt: project.createdAt,
       })),
+      projectFolders: projectFolders.map(
+        ({ id, title, parentId, orderToken, createdAt }) => ({
+          id,
+          title,
+          parentId,
+          orderToken,
+          createdAt,
+        }),
+      ),
       dailyLists: dailyLists.map((dailyList) => ({
         id: dailyList.id,
         date: dailyList.date,

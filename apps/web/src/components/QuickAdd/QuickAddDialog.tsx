@@ -16,7 +16,7 @@ import {
   useAsyncSelector,
 } from "@will-be-done/hyperdb/react";
 import {
-  allProjectsSorted,
+  projectsInTreeOrder,
   createProjectTask,
   getDMY,
   projectSectionsByProjectId,
@@ -150,10 +150,11 @@ function QuickAddForm({
   const [time, setTime] = useState(defaultTime);
   const [isDateOpen, setIsDateOpen] = useState(false);
 
-  const { data: projects = [] } = useAsyncSelector({
-    selector: allProjectsSorted,
+  const { data: projectOptions = [] } = useAsyncSelector({
+    selector: projectsInTreeOrder,
     args: {},
   });
+  const projects = projectOptions.map(({ project }) => project);
   // "inbox" is the routes' alias for the inbox project.
   const project =
     projects.find((p) => p.id === projectId) ?? projects.find((p) => p.isInbox);
@@ -239,9 +240,9 @@ function QuickAddForm({
             label="Project"
             icon={<Folder className="h-3 w-3 shrink-0" />}
             value={project?.id}
-            options={projects.map((p) => ({
+            options={projectOptions.map(({ project: p, path }) => ({
               value: p.id,
-              label: p.title,
+              label: [...path, p.title].join(" / "),
               prefix: <ProjectIcon icon={p.icon} />,
             }))}
             onChange={(id) => {

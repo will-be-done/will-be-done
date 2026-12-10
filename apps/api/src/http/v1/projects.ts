@@ -301,7 +301,7 @@ export const projectRoutes: FastifyPluginAsyncZod = async (server) => {
   );
 };
 
-function sendProjectError(
+export function sendProjectError(
   request: FastifyRequest,
   reply: FastifyReply,
   error: unknown,

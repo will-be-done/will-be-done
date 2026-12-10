@@ -20,6 +20,7 @@ export * from "./projectSections";
 export * from "./projectSectionItems";
 export * from "./projects";
 export * from "./projectsAll";
+export * from "./projectTree";
 export * from "./taskStats";
 export * from "./dailyLists";
 export * from "./dailyEntries";

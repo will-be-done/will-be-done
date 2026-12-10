@@ -12,7 +12,7 @@ import { getDOMSiblings } from "@/components/Focus/domNavigation.ts";
 import { hasMultiSelection } from "@/components/Selection/useSelectionActions";
 import { useAsyncSelector } from "@will-be-done/hyperdb/react";
 import {
-  allProjectsSorted,
+  projectsInTreeOrder,
   taskTemplateType,
   noteType,
   taskType,
@@ -36,16 +36,18 @@ export const MoveModal = ({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const { data: allProjects = [] } = useAsyncSelector({
-    selector: allProjectsSorted,
+    selector: projectsInTreeOrder,
     args: {},
   });
 
   const projects = useMemo(() => {
+    const query = searchQuery.toLowerCase();
     return allProjects
-      .filter((pr) => pr.id !== exceptProjectId)
-      .filter((pr) =>
-        pr.title.toLowerCase().includes(searchQuery.toLowerCase()),
-      );
+      .filter(({ project }) => project.id !== exceptProjectId)
+      .filter(({ project, path }) =>
+        [...path, project.title].join(" / ").toLowerCase().includes(query),
+      )
+      .map(({ project, path }) => ({ ...project, path }));
   }, [allProjects, searchQuery, exceptProjectId]);
 
   const updateSearchQuery = useCallback((data: string) => {
@@ -146,6 +148,11 @@ export const MoveModal = ({
                   className="cursor-pointer rounded-lg px-3 py-2 text-left text-sm text-calendar-day data-[selected=true]:bg-panel-tinted data-[selected=true]:text-content"
                   onClick={() => moveToProject(pr.id)}
                 >
+                  {pr.path.length > 0 && (
+                    <span className="text-content-tinted/60">
+                      {pr.path.join(" / ")} /{" "}
+                    </span>
+                  )}
                   {pr.title}
                 </button>
               ))}

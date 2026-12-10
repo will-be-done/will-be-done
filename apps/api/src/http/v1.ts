@@ -1,5 +1,6 @@
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { projectRoutes } from "./v1/projects";
+import { projectFolderRoutes } from "./v1/projectFolders";
 import { spaceRoutes } from "./v1/spaces";
 import { sectionRoutes } from "./v1/sections";
 import { taskRoutes } from "./v1/tasks";
@@ -139,6 +140,7 @@ export const v1Routes: FastifyPluginAsyncZod<V1RoutesOptions> = async (
 
   server.register(spaceRoutes);
   server.register(projectRoutes);
+  server.register(projectFolderRoutes);
   server.register(sectionRoutes);
   server.register(taskRoutes, { analytics });
   server.register(dailyListRoutes);
