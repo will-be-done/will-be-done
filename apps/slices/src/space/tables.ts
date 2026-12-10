@@ -125,6 +125,9 @@ export const projectsTable = defineTable("projects", {
   // instead of failing.
   color: v.optional(v.union(v.string(), v.null())),
   isInbox: v.boolean(),
+  // The parent folder or project in the sidebar tree; null or absent at the
+  // root. Optional because rows written before nesting lack it.
+  parentId: v.optional(v.union(v.string(), v.null())),
   orderToken: v.string(),
   createdAt: v.number(),
 })
@@ -133,6 +136,23 @@ export const projectsTable = defineTable("projects", {
 registerSpaceSyncableTable(projectsTable, projectType);
 export type Project = ExtractSchema<typeof projectsTable>;
 export const isProject = isObjectType<Project>(projectType);
+
+export const projectFolderType = "projectFolder";
+// A sidebar group of projects and folders. It shares one order space with
+// projects under the same parent; projectTree repairs cycles on read.
+export const projectFoldersTable = defineTable("project_folders", {
+  type: v.literal(projectFolderType),
+  id: v.string(),
+  title: v.string(),
+  parentId: v.union(v.string(), v.null()),
+  orderToken: v.string(),
+  createdAt: v.number(),
+})
+  .index("byIds", ["id"])
+  .index("byOrderToken", ["orderToken"]);
+registerSpaceSyncableTable(projectFoldersTable, projectFolderType);
+export type ProjectFolder = ExtractSchema<typeof projectFoldersTable>;
+export const isProjectFolder = isObjectType<ProjectFolder>(projectFolderType);
 
 export const projectColors = [
   "red",
@@ -617,6 +637,7 @@ export type AnyTable =
   | typeof notesTable
   | typeof dailyListsTable
   | typeof projectsTable
+  | typeof projectFoldersTable
   | typeof dailyEntriesTable
   | typeof projectSectionsTable
   | typeof stashEntriesTable

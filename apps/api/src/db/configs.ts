@@ -50,6 +50,7 @@ export const spaceDBConfig = (dbId: string) => {
     ],
     tableNameMap: registeredSpaceSyncableTableNameMap,
     syncTableNamesInDependencyOrder: [
+      "project_folders",
       "projects",
       "project_sections",
       "daily_lists",
