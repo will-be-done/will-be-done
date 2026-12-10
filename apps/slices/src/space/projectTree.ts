@@ -231,6 +231,89 @@ export const projectTreePlacement = v.union(
 );
 export type ProjectTreePlacement = Infer<typeof projectTreePlacement>;
 
+/**
+ * The tree rows for a write, with every cycle break stored. A read repairs a
+ * cycle by putting its smallest ID at the root; a write that leaves the stored
+ * edge would let that node jump under its old parent once the cycle is gone.
+ */
+function* treeRowsForWrite() {
+  const stored = (yield* allTreeRows()).filter(isTreeRow);
+  const ids = new Set(stored.map((row) => row.id));
+  const parentOf = projectTreeParentsOf(stored);
+  const rows: ProjectTreeRow[] = [];
+  for (const row of stored) {
+    const isBroken =
+      row.parentId != null &&
+      ids.has(row.parentId) &&
+      parentOf.get(row.id) === null;
+    if (isBroken) {
+      const repaired = { ...row, parentId: null };
+      yield* writeTreeRow(repaired);
+      rows.push(repaired);
+    } else {
+      rows.push(row);
+    }
+  }
+  return {
+    rows,
+    parentOf,
+    byId: new Map(rows.map((row) => [row.id, row])),
+    childrenOf: childrenByParent(rows, parentOf),
+  };
+}
+
+/**
+ * Writes `ordered` as the children of `parentId`, giving the `moved` rows
+ * their parent and order keys. Keys normally fit between the unmoved
+ * neighbors; siblings sharing a token (ties sort by ID) leave no room, so then
+ * the whole list is rekeyed in its shown order.
+ */
+function* writeChildren(
+  parentId: string | null,
+  ordered: readonly ProjectTreeRow[],
+  moved: ReadonlySet<string>,
+) {
+  const runs: { start: number; end: number }[] = [];
+  for (let i = 0; i < ordered.length; i++) {
+    if (!moved.has(ordered[i]!.id)) continue;
+    const start = i;
+    while (i + 1 < ordered.length && moved.has(ordered[i + 1]!.id)) i++;
+    runs.push({ start, end: i + 1 });
+  }
+  const fits = runs.every(({ start, end }) => {
+    const before = ordered[start - 1]?.orderToken;
+    const after = ordered[end]?.orderToken;
+    return before === undefined || after === undefined || before < after;
+  });
+
+  if (!fits) {
+    const keys = generateNJitteredKeysBetween(null, null, ordered.length);
+    for (const [index, row] of ordered.entries()) {
+      yield* writeTreeRow({
+        ...row,
+        ...(moved.has(row.id) ? { parentId } : {}),
+        orderToken: keys[index]!,
+      });
+    }
+    return;
+  }
+
+  for (const { start, end } of runs) {
+    const keys = generateNJitteredKeysBetween(
+      ordered[start - 1]?.orderToken ?? null,
+      ordered[end]?.orderToken ?? null,
+      end - start,
+    );
+    for (let i = start; i < end; i++) {
+      yield* writeTreeRow({
+        ...ordered[i]!,
+        parentId,
+        orderToken: keys[i - start]!,
+      });
+    }
+  }
+}
+
 export const moveProjectTreeNode = action({
   name: "moveProjectTreeNode",
   args: { id: v.string(), placement: projectTreePlacement },
@@ -238,55 +321,42 @@ export const moveProjectTreeNode = action({
     id,
     placement,
   }): ActionGenerator<void> {
-    const rows = (yield* allTreeRows()).filter(isTreeRow);
-    const byId = new Map(rows.map((row) => [row.id, row]));
+    const { byId, parentOf, childrenOf } = yield* treeRowsForWrite();
     const node = byId.get(id);
     if (!node) throw new Error("Project or folder not found");
 
-    const parentOf = projectTreeParentsOf(rows);
-    const childrenOf = childrenByParent(
-      rows.filter((row) => row.id !== id),
-      parentOf,
-    );
-
     let parentId: string | null;
-    let before: ProjectTreeRow | undefined;
-    let after: ProjectTreeRow | undefined;
+    let siblings: ProjectTreeRow[];
+    let index: number;
     if ("siblingId" in placement) {
       if (placement.siblingId === id) return;
       const sibling = byId.get(placement.siblingId);
       if (!sibling) throw new Error("Sibling not found");
       parentId = parentOf.get(sibling.id) ?? null;
-      const siblings = childrenOf.get(parentId) ?? [];
-      const index = siblings.indexOf(sibling);
-      [before, after] =
-        placement.edge === "before"
-          ? [siblings[index - 1], sibling]
-          : [sibling, siblings[index + 1]];
+      siblings = (childrenOf.get(parentId) ?? []).filter(
+        (row) => row.id !== id,
+      );
+      index = siblings.indexOf(sibling) + (placement.edge === "before" ? 0 : 1);
     } else {
       parentId = placement.parentId;
       if (parentId !== null && !byId.has(parentId)) {
         throw new Error("Parent not found");
       }
-      const siblings = childrenOf.get(parentId) ?? [];
-      [before, after] =
-        placement.position === "first"
-          ? [undefined, siblings[0]]
-          : [siblings[siblings.length - 1], undefined];
+      siblings = (childrenOf.get(parentId) ?? []).filter(
+        (row) => row.id !== id,
+      );
+      index = placement.position === "first" ? 0 : siblings.length;
     }
 
     if (parentId !== null && isProjectTreeNodeWithin(parentOf, id, parentId)) {
       throw new Error("Cannot move a folder or project into itself");
     }
 
-    yield* writeTreeRow({
-      ...node,
+    yield* writeChildren(
       parentId,
-      orderToken: generateJitteredKeyBetween(
-        before?.orderToken ?? null,
-        after?.orderToken ?? null,
-      ),
-    });
+      [...siblings.slice(0, index), node, ...siblings.slice(index)],
+      new Set([id]),
+    );
   },
 });
 
@@ -299,9 +369,7 @@ export function* liftProjectTreeChildren(
   deletedIds: readonly string[],
 ): ActionGenerator<void> {
   const deleted = new Set(deletedIds);
-  const rows = (yield* allTreeRows()).filter(isTreeRow);
-  const parentOf = projectTreeParentsOf(rows);
-  const childrenOf = childrenByParent(rows, parentOf);
+  const { rows, parentOf, childrenOf } = yield* treeRowsForWrite();
   const order = new Map(
     flattenProjectTree(buildProjectTree(rows)).map(({ node }, index) => [
       projectTreeNodeOf(node).id,
@@ -324,22 +392,21 @@ export function* liftProjectTreeChildren(
     if (group) group.push(row);
     else lifted.set(top, [row]);
   }
+  if (lifted.size === 0) return;
 
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  for (const [topId, group] of lifted) {
-    const top = byId.get(topId)!;
-    const parentId = parentOf.get(topId) ?? null;
-    const siblings = childrenOf.get(parentId) ?? [];
-    const next = siblings[siblings.indexOf(top) + 1];
-    group.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
-    const keys = generateNJitteredKeysBetween(
-      top.orderToken,
-      next?.orderToken ?? null,
-      group.length,
+  const parents = new Set(
+    [...lifted.keys()].map((topId) => parentOf.get(topId) ?? null),
+  );
+  const moved = new Set([...lifted.values()].flat().map((row) => row.id));
+  for (const parentId of parents) {
+    const ordered = (childrenOf.get(parentId) ?? []).flatMap((row) =>
+      deleted.has(row.id)
+        ? (lifted.get(row.id) ?? []).sort(
+            (a, b) => order.get(a.id)! - order.get(b.id)!,
+          )
+        : [row],
     );
-    for (const [index, row] of group.entries()) {
-      yield* writeTreeRow({ ...row, parentId, orderToken: keys[index]! });
-    }
+    yield* writeChildren(parentId, ordered, moved);
   }
 }
 

@@ -488,6 +488,12 @@ must never expose a partially applied logical sync response.
   a map whose central-topic node has not arrived (an empty one stands in);
   `buildMindmapTree` repairs these deterministically on read instead of
   writing fixes back, so every replica shows the same tree.
+- Projects and project folders form one sidebar tree through their
+  `parentId`, and merge with the generic rules only. Concurrent moves can leave
+  a node whose parent is gone or a parent cycle; `projectTreeParentsOf` shows
+  such a node at the root, breaking a cycle at its smallest ID. Reads never
+  write the repair, but every tree write stores the cycle breaks first, so a
+  node never jumps under its old parent once another write removes the cycle.
 - DailyLists are deterministic, ensure-only date scaffolding. They are not
   user-deletable, and replacement imports preserve existing DailyLists while
   upserting the canonical lists contained in the backup. Backup omission must

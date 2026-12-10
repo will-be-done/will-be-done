@@ -288,9 +288,12 @@ export async function updateSpaceProject({
   const db = await getSpaceDatabase(spaceId, userId);
   const current = await currentProject(db, projectId);
   const { parentOf } = await loadProjectTree(db);
+  // A repaired cycle shows a parent its stored row lacks; writing the
+  // requested parent also stores the repair.
   const moves =
     updates.parentId !== undefined &&
-    updates.parentId !== (parentOf.get(projectId) ?? null);
+    (updates.parentId !== (parentOf.get(projectId) ?? null) ||
+      updates.parentId !== (current.parentId ?? null));
   if (moves && current.isInbox) {
     throw new ConflictError("Inbox project cannot be nested");
   }

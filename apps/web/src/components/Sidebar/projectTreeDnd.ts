@@ -7,6 +7,7 @@ import {
 } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { setCustomNativeDragPreview } from "@atlaskit/pragmatic-drag-and-drop/element/set-custom-native-drag-preview";
 import { preserveOffsetOnSource } from "@atlaskit/pragmatic-drag-and-drop/element/preserve-offset-on-source";
+import { attachClosestEdge } from "@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge";
 import type { ProjectTreePlacement } from "@will-be-done/slices/space";
 import {
   canDropModelData,
@@ -124,7 +125,15 @@ export function useTreeRowDnd({
             : !!modelData && canDropModelData(source.data, modelData),
         getIsSticky: () => true,
         getData: ({ input, source }) => {
-          if (!isTreeDragData(source.data)) return modelData ?? {};
+          if (!isTreeDragData(source.data)) {
+            return modelData
+              ? attachClosestEdge(modelData, {
+                  input,
+                  element,
+                  allowedEdges: ["top", "bottom"],
+                })
+              : {};
+          }
           const treeDrop = treeDropAt(input.clientY, element);
           return { projectTreeNodeId: id, treeDrop } satisfies TreeTargetData;
         },

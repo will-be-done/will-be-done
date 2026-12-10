@@ -242,7 +242,8 @@ function QuickAddForm({
             value={project?.id}
             options={projectOptions.map(({ project: p, path }) => ({
               value: p.id,
-              label: [...path, p.title].join(" / "),
+              label: p.title,
+              path: path.join(" / "),
               prefix: <ProjectIcon icon={p.icon} />,
             }))}
             onChange={(id) => {
@@ -331,6 +332,32 @@ function QuickAddForm({
   );
 }
 
+type SelectOption = {
+  value: string;
+  label: string;
+  // Ancestors shown before the label; they truncate first.
+  path?: string;
+  prefix?: React.ReactNode;
+};
+
+const OptionLabel = ({
+  option,
+  className,
+}: {
+  option: SelectOption;
+  className?: string;
+}) => (
+  <span className={cn("flex min-w-0 items-center gap-1", className)}>
+    {option.prefix}
+    {option.path && (
+      <span className="min-w-0 shrink-[999] truncate text-content-tinted/60">
+        {option.path} /
+      </span>
+    )}
+    <span className="min-w-0 truncate">{option.label}</span>
+  </span>
+);
+
 function SelectChip({
   label,
   icon,
@@ -342,7 +369,7 @@ function SelectChip({
   label: string;
   icon: React.ReactNode;
   value: string | undefined;
-  options: { value: string; label: string; prefix?: React.ReactNode }[];
+  options: SelectOption[];
   onChange: (value: string) => void;
   returnFocusRef: React.RefObject<HTMLElement | null>;
 }) {
@@ -354,9 +381,9 @@ function SelectChip({
       <PopoverTrigger asChild>
         <button type="button" aria-label={label} className={chipClass}>
           {icon}
-          <span className="max-w-44 truncate text-content">
-            {current?.prefix} {current?.label}
-          </span>
+          {current && (
+            <OptionLabel option={current} className="max-w-44 text-content" />
+          )}
           <ChevronDown className="h-3 w-3 shrink-0" />
         </button>
       </PopoverTrigger>
@@ -385,16 +412,14 @@ function SelectChip({
                 <Command.Item
                   key={option.value}
                   value={option.value}
-                  keywords={[option.label]}
+                  keywords={[option.label, option.path ?? ""]}
                   onSelect={() => {
                     onChange(option.value);
                     setOpen(false);
                   }}
                   className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-calendar-day transition-colors data-[selected=true]:bg-panel-tinted data-[selected=true]:text-content"
                 >
-                  <span className="min-w-0 flex-1 truncate">
-                    {option.prefix} {option.label}
-                  </span>
+                  <OptionLabel option={option} className="flex-1" />
                   {option.value === value && (
                     <Check className="h-3.5 w-3.5 shrink-0 text-accent" />
                   )}

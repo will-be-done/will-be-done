@@ -24,8 +24,15 @@ export const ProjectTreeMoveDialog = ({
   onClose: () => void;
   onMove: (placement: { parentId: string | null; position: "last" }) => void;
 }) => {
+  // Sync can move rows while the dialog is open, so read the node's subtree
+  // from the current tree rather than the node it was opened with.
+  const movingId = projectTreeNodeOf(node).id;
+  const current =
+    flattenProjectTree(roots).find(
+      ({ node: row }) => projectTreeNodeOf(row).id === movingId,
+    )?.node ?? node;
   const excluded = new Set(
-    flattenProjectTree([node]).map(
+    flattenProjectTree([current]).map(
       ({ node: inside }) => projectTreeNodeOf(inside).id,
     ),
   );

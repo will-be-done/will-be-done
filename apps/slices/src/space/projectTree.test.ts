@@ -261,4 +261,66 @@ describe("project tree actions", () => {
     syncDispatch(restored, loadSpaceBackup({ backup }));
     expect(treeShape(restored)).toEqual([["f", ["p"]]]);
   });
+
+  const seedFolder = (
+    db: DB,
+    id: string,
+    parentId: string | null,
+    orderToken: string,
+  ) =>
+    syncDispatch(
+      db,
+      createProjectFolder({ folder: { id, title: id, parentId, orderToken } }),
+    );
+
+  test("moves next to siblings that share an order token", () => {
+    const db = createDB();
+    seedFolder(db, "a", null, "a0");
+    seedFolder(db, "b", null, "a0");
+    seedFolder(db, "c", null, "a1");
+
+    syncDispatch(
+      db,
+      moveProjectTreeNode({
+        id: "c",
+        placement: { siblingId: "a", edge: "after" },
+      }),
+    );
+    expect(treeShape(db)).toEqual(["a", "c", "b"]);
+  });
+
+  test("deletes a folder whose next sibling shares its order token", () => {
+    const db = createDB();
+    seedFolder(db, "a", null, "a0");
+    seedFolder(db, "b", null, "a0");
+    seedFolder(db, "child", "a", "a0");
+
+    syncDispatch(db, deleteProjectFolders({ ids: ["a"] }));
+    expect(treeShape(db)).toEqual(["child", "b"]);
+  });
+
+  test("moving out of a repaired cycle keeps the rest where it was shown", () => {
+    const cyclic = createDB();
+    seedFolder(cyclic, "a", "b", "a0");
+    seedFolder(cyclic, "b", "a", "a1");
+    seedFolder(cyclic, "c", null, "a2");
+    expect(treeShape(cyclic)).toEqual([["a", ["b"]], "c"]);
+
+    const acyclic = createDB();
+    seedFolder(acyclic, "a", null, "a0");
+    seedFolder(acyclic, "b", "a", "a1");
+    seedFolder(acyclic, "c", null, "a2");
+
+    for (const db of [cyclic, acyclic]) {
+      syncDispatch(
+        db,
+        moveProjectTreeNode({
+          id: "b",
+          placement: { parentId: "c", position: "last" },
+        }),
+      );
+    }
+    expect(treeShape(cyclic)).toEqual(["a", ["c", ["b"]]]);
+    expect(treeShape(cyclic)).toEqual(treeShape(acyclic));
+  });
 });

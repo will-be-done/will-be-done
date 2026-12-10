@@ -126,9 +126,12 @@ export async function updateSpaceProjectFolder({
   });
   if (!folder) throw new ResourceNotFoundError("Project folder");
   const { parentOf } = await loadProjectTree(db);
+  // A repaired cycle shows a parent its stored row lacks; writing the
+  // requested parent also stores the repair.
   const moves =
     updates.parentId !== undefined &&
-    updates.parentId !== (parentOf.get(folderId) ?? null);
+    (updates.parentId !== (parentOf.get(folderId) ?? null) ||
+      updates.parentId !== (folder.parentId ?? null));
   await asyncDispatch(
     db,
     updateApiProjectFolder({
