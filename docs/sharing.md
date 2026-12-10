@@ -79,6 +79,23 @@ the caller's role; the client sends the action the user confirmed so a role
 change in between can't turn a leave into a delete. Offline, the space is only
 removed from the local list, as before sharing.
 
+## Public links
+
+A manager can publish a read-only link (`space_public_links`, one row per
+space). A guest has no account: the token in the link stands in for one, for
+that space only, and only in three places: sync, the WebSocket wake-up, and
+attachment downloads ([guests.ts](../apps/api/src/sharing/guests.ts)). Every
+other route ignores it, so a token can't reach user databases, tRPC, or v1
+writes. Turning the link off deletes the row, which locks guests out at once;
+making a new link replaces the token. The token travels in the URL fragment,
+like invites, so it stays out of server logs.
+
+Guests download the whole space except members' emails and calendar events,
+which are personal to members (`guestHiddenTables`). Sync filters them out of
+the guest's download stream; a guest never uploads. The client opens a guest
+space through the same pages as members, read-only, with the link's token in
+place of the session; a member opening a link gets their own copy instead.
+
 ## Creators
 
 Content rows carry an optional `createdBy` (the accountable user) and

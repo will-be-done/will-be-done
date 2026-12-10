@@ -24,6 +24,7 @@ import { Digest } from "effect/crypto";
 import { HttpBody, HttpClient, HttpClientRequest } from "effect/http";
 import { uuidv7 } from "uuidv7";
 import {
+  authorizeRequest,
   AuthSession,
   PageEvents,
   TabChannels,
@@ -125,11 +126,13 @@ export type AttachmentTransferServices =
   | HttpClient.HttpClient
   | Digest.Digest;
 
-const send = (request: HttpClientRequest.HttpClientRequest) =>
+const send = (
+  request: HttpClientRequest.HttpClientRequest,
+  shareToken: string | undefined,
+) =>
   Effect.gen(function* () {
-    const token = yield* (yield* AuthSession).token;
     const response = yield* (yield* HttpClient.HttpClient).execute(
-      token ? HttpClientRequest.bearerToken(request, token) : request,
+      yield* authorizeRequest(request, shareToken),
     );
     if (response.status < 200 || response.status >= 300) {
       return yield* new AttachmentHttpError({ status: response.status });
@@ -191,12 +194,14 @@ export const attachmentTransfersByDB = new WeakMap<
 export const makeAttachmentTransfers = ({
   dbName,
   spaceId,
+  shareToken,
   syncEnabled,
   syncStatus,
   store,
 }: {
   dbName: string;
   spaceId: string;
+  shareToken?: string;
   syncEnabled: boolean;
   syncStatus: State<SyncStatus>;
   store: AttachmentBlobStore;
@@ -296,7 +301,7 @@ export const makeAttachmentTransfers = ({
 
     // The server's copy, or nothing while no device has uploaded it.
     const remoteBlob = (attachment: Attachment) =>
-      send(HttpClientRequest.get(url(attachment.id))).pipe(
+      send(HttpClientRequest.get(url(attachment.id)), shareToken).pipe(
         Effect.flatMap((response) => response.arrayBuffer),
         Effect.catchTag("HttpClientError", (cause) =>
           Effect.fail(new AttachmentNetworkError({ cause })),
@@ -323,6 +328,7 @@ export const makeAttachmentTransfers = ({
               }),
             ),
           ),
+          shareToken,
         );
         yield* store.markUploaded(id);
         job.loaded = job.attachment.size;
@@ -331,7 +337,10 @@ export const makeAttachmentTransfers = ({
     const download = (job: Job) =>
       Effect.gen(function* () {
         const { id, mimeType } = job.attachment;
-        const response = yield* send(HttpClientRequest.get(url(id)));
+        const response = yield* send(
+          HttpClientRequest.get(url(id)),
+          shareToken,
+        );
         const chunks: Uint8Array<ArrayBuffer>[] = [];
         yield* Stream.runForEach(response.stream, (chunk) =>
           Effect.sync(() => {

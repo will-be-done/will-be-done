@@ -43,4 +43,20 @@ export const spaceInvitesTable = defineTable("space_invites", {
   .index("byEmail", ["email"]);
 export type SpaceInvite = ExtractSchema<typeof spaceInvitesTable>;
 
-export const sharingTables = [spaceMembersTable, spaceInvitesTable];
+// One per space, keyed by its ID. Anyone holding the token can view the space
+// without an account; turning the link off deletes the row.
+export const spacePublicLinksTable = defineTable("space_public_links", {
+  id: v.string(),
+  tokenHash: v.string(),
+  // Kept so managers can copy the link again, as with invites.
+  token: v.string(),
+  createdBy: v.string(),
+  createdAt: v.number(),
+}).index("byTokenHash", ["tokenHash"], { type: "uniqhash" });
+export type SpacePublicLink = ExtractSchema<typeof spacePublicLinksTable>;
+
+export const sharingTables = [
+  spaceMembersTable,
+  spaceInvitesTable,
+  spacePublicLinksTable,
+];

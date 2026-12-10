@@ -13,6 +13,8 @@ export interface SyncConfig {
   tableNameMap: Record<string, TableDefinition>;
   // Recorded as the creator of new space rows.
   currentUserId?: string;
+  // Syncs a space as a guest of its public link, read-only.
+  shareToken?: string;
   // Run in the store's scope: work forked there stops with the store.
   beforeInit?: Effect.Effect<void, DatabaseError, Database | Scope.Scope>;
   afterInit: Effect.Effect<void, DatabaseError, Database | Scope.Scope>;

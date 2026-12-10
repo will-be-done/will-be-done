@@ -7,9 +7,15 @@ import { dbConfigByType } from "../db/configs";
 import { getHyperDB } from "../db/db";
 import { authenticateRequest } from "../services/authentication";
 import {
+  DatabaseAccessDeniedError,
   ensureDatabaseAccessOrCreate,
   SpaceReadOnlyError,
 } from "../services/databaseAccess";
+import {
+  authenticateGuest,
+  guestHiddenTables,
+  requestShareToken,
+} from "../sharing/guests";
 import {
   SyncClockSkewError,
   SyncClientCursorAdvancedError,
@@ -43,13 +49,36 @@ const prepare = async (
   if (params.dbType !== "user" && params.dbType !== "space") {
     throw new SyncInvalidRequestError("Invalid database type");
   }
+  const config = dbConfigByType(params.dbType, params.dbId);
+  const shareToken = requestShareToken(request);
+  if (shareToken) {
+    const guest = await authenticateGuest(shareToken, mainDB);
+    if (!guest) return null;
+    if (params.dbType !== "space" || params.dbId !== guest.spaceId)
+      throw new DatabaseAccessDeniedError(params.dbType);
+    if (write) throw new SpaceReadOnlyError();
+    const hyper = await getHyperDB(config);
+    return createServerSyncV4({
+      db: hyper.db,
+      dbConfig: {
+        ...config,
+        tableNameMap: Object.fromEntries(
+          Object.entries(config.tableNameMap).filter(
+            ([tableName]) => !guestHiddenTables.has(tableName),
+          ),
+        ),
+      },
+      nextClock: hyper.nextClock,
+      serverClientId: hyper.clientId,
+      userId: guest.id,
+    });
+  }
   const user = await authenticateRequest(request, undefined, mainDB);
   if (!user) return null;
   await ensureDatabaseAccessOrCreate(
     { ...params, userId: user.id, write },
     mainDB,
   );
-  const config = dbConfigByType(params.dbType, params.dbId);
   const hyper = await getHyperDB(config);
   if (recordMember && params.dbType === "space")
     await asyncDispatch(

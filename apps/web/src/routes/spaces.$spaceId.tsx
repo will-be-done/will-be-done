@@ -20,6 +20,7 @@ import { preloadRichTextEditor } from "@/components/RichText/loadRichTextEditor"
 import { authUtils } from "@/lib/auth";
 import { isDemoMode } from "@/lib/demoMode";
 import { redirectToPendingInvite } from "@/lib/spaceSharing";
+import { guestTokenOf } from "@/lib/guestAccess";
 import {
   demoDbId,
   demoSpaceDBConfig,
@@ -66,32 +67,61 @@ async function loadSpaceDb(spaceId: string) {
       spaceDb: await initDbStore(demoSpaceDBConfig()),
       userDb: null,
       role: "owner" as SpaceRole,
+      guest: false,
     };
 
-  const userId = authUtils.getUserId();
-  if (!userId || !authUtils.getToken()) {
-    throw redirect({ to: "/login" });
+  const userId = authUtils.getToken() ? authUtils.getUserId() : null;
+  const shareToken = guestTokenOf(spaceId);
+  if (!userId && !shareToken) throw redirect({ to: "/login" });
+
+  const userDb = userId
+    ? ((await initDbStore(userDBConfig(userId))) as SubscribableDB)
+    : null;
+  const space =
+    userDb &&
+    (await selectAsync(userDb, {
+      selector: getSpaceById,
+      args: { id: spaceId },
+    }));
+  // Members open their own copy; anyone else with the link is a guest.
+  if (shareToken && !space) {
+    setSpaceReadOnly(spaceId, true);
+    return {
+      spaceDb: await initDbStore(spaceDBConfig(spaceId, { shareToken })),
+      userDb: null,
+      role: "viewer" as SpaceRole,
+      guest: true,
+    };
   }
+  if (!userId || !userDb) throw redirect({ to: "/login" });
 
   authUtils.setLastUsedSpaceId(spaceId);
-  const userDb = (await initDbStore(userDBConfig(userId))) as SubscribableDB;
-  const space = await selectAsync(userDb, {
-    selector: getSpaceById,
-    args: { id: spaceId },
-  });
-  const role = listedSpaceRole(space);
+  const role = listedSpaceRole(space ?? undefined);
   // Known before the space opens, so its startup writes respect it.
   setSpaceReadOnly(spaceId, role === "viewer");
   return {
-    spaceDb: await initDbStore(spaceDBConfig(spaceId, userId)),
+    spaceDb: await initDbStore(
+      spaceDBConfig(spaceId, { currentUserId: userId }),
+    ),
     userDb,
     role,
+    guest: false,
   };
 }
 
 function RouteComponent() {
-  const { spaceDb: newStore, userDb, role } = Route.useLoaderData();
+  const { spaceDb: newStore, userDb, role, guest } = Route.useLoaderData();
   const { spaceId } = Route.useParams();
+
+  // Shared pages stay out of search results even if a link is posted.
+  useEffect(() => {
+    if (!guest) return;
+    const meta = document.createElement("meta");
+    meta.name = "robots";
+    meta.content = "noindex";
+    document.head.append(meta);
+    return () => meta.remove();
+  }, [guest]);
 
   useEffect(() => {
     void readsSettled(newStore as SubscribableDB).then(preloadRichTextEditor);

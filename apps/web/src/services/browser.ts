@@ -1,4 +1,5 @@
-import { Context, type Effect, type Scope, type Stream } from "effect";
+import { Context, Effect, type Scope, type Stream } from "effect";
+import { HttpClientRequest } from "effect/http";
 
 export class AuthSession extends Context.Service<
   AuthSession,
@@ -8,6 +9,18 @@ export class AuthSession extends Context.Service<
     readonly id: Effect.Effect<string>;
   }
 >()("@will-be-done/web/AuthSession") {}
+
+// A guest of a public link has no account; its token reads that one space.
+export const authorizeRequest = (
+  request: HttpClientRequest.HttpClientRequest,
+  shareToken: string | undefined,
+) =>
+  Effect.gen(function* () {
+    if (shareToken)
+      return HttpClientRequest.setHeader(request, "x-share-token", shareToken);
+    const token = yield* (yield* AuthSession).token;
+    return token ? HttpClientRequest.bearerToken(request, token) : request;
+  });
 
 export type ServerChangeEvent =
   // The subscription (re)started; changes made before it were not announced.
@@ -22,6 +35,7 @@ export class ServerChanges extends Context.Service<
     readonly watch: (target: {
       readonly dbId: string;
       readonly dbType: "user" | "space";
+      readonly shareToken?: string;
     }) => Stream.Stream<ServerChangeEvent>;
   }
 >()("@will-be-done/web/ServerChanges") {}

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as SpacesRouteImport } from './routes/spaces'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as SharedRouteImport } from './routes/shared'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as PopupRouteImport } from './routes/popup'
 import { Route as LoginRouteImport } from './routes/login'
@@ -63,6 +64,11 @@ const SpacesRoute = SpacesRouteImport.update({
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SharedRoute = SharedRouteImport.update({
+  id: '/shared',
+  path: '/shared',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -283,6 +289,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/popup': typeof PopupRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/shared': typeof SharedRoute
   '/signup': typeof SignupRoute
   '/spaces': typeof SpacesRouteWithChildren
   '/verify-email': typeof VerifyEmailRoute
@@ -324,6 +331,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/popup': typeof PopupRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/shared': typeof SharedRoute
   '/signup': typeof SignupRoute
   '/verify-email': typeof VerifyEmailRoute
   '/spaces': typeof SpacesIndexRoute
@@ -363,6 +371,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/popup': typeof PopupRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/shared': typeof SharedRoute
   '/signup': typeof SignupRoute
   '/spaces': typeof SpacesRouteWithChildren
   '/verify-email': typeof VerifyEmailRoute
@@ -407,6 +416,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/popup'
     | '/reset-password'
+    | '/shared'
     | '/signup'
     | '/spaces'
     | '/verify-email'
@@ -448,6 +458,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/popup'
     | '/reset-password'
+    | '/shared'
     | '/signup'
     | '/verify-email'
     | '/spaces'
@@ -486,6 +497,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/popup'
     | '/reset-password'
+    | '/shared'
     | '/signup'
     | '/spaces'
     | '/verify-email'
@@ -529,6 +541,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   PopupRoute: typeof PopupRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SharedRoute: typeof SharedRoute
   SignupRoute: typeof SignupRoute
   SpacesRoute: typeof SpacesRouteWithChildren
   VerifyEmailRoute: typeof VerifyEmailRoute
@@ -555,6 +568,13 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/shared': {
+      id: '/shared'
+      path: '/shared'
+      fullPath: '/shared'
+      preLoaderRoute: typeof SharedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -930,6 +950,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   PopupRoute: PopupRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SharedRoute: SharedRoute,
   SignupRoute: SignupRoute,
   SpacesRoute: SpacesRouteWithChildren,
   VerifyEmailRoute: VerifyEmailRoute,

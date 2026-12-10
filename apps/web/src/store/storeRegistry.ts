@@ -130,6 +130,9 @@ const startStore = (
         const transfers = yield* makeAttachmentTransfers({
           dbName,
           spaceId: syncConfig.dbId,
+          ...(syncConfig.shareToken
+            ? { shareToken: syncConfig.shareToken }
+            : {}),
           syncEnabled: !syncConfig.disableSync,
           syncStatus: syncer.status,
           store: yield* makeAttachmentBlobStore(indexedDB, dbName),

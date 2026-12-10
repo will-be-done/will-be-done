@@ -326,6 +326,7 @@ const ViewNavItems = () => {
 
 export const AppSidebar = () => {
   const canEdit = useCanEditSpace();
+  const { guest } = Route.useLoaderData();
   const dispatch = useAsyncDispatch();
   const openProject = useOpenProject();
   const closeMobile = useCloseMobileOnNav();
@@ -413,7 +414,11 @@ export const AppSidebar = () => {
         ) : (
           <span
             className="flex items-center gap-1.5 text-[12px] text-content-tinted/60"
-            title="You were invited to view this space. Ask an admin for edit access."
+            title={
+              guest
+                ? "You're viewing a shared link. Changes need an invite."
+                : "You were invited to view this space. Ask an admin for edit access."
+            }
           >
             <Eye className="h-3.5 w-3.5" aria-hidden />
             View only

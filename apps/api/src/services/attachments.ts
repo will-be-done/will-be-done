@@ -28,13 +28,16 @@ import {
   AttachmentStorage,
   type ExpectedContent,
 } from "../attachments/storage";
+import { spaceDBConfig } from "../db/configs";
+import { getHyperDB } from "../db/db";
 import { getSpaceDatabase } from "./databaseAccess";
 import { BadRequestError, ResourceNotFoundError } from "./errors";
 import { decodeNumericCursor, encodeNumericCursor } from "./pagination";
 
 type SpaceDatabase = Awaited<ReturnType<typeof getSpaceDatabase>>;
 type Parent = { parentType: AttachmentParentType; parentId: string };
-type Space = { spaceId: string; userId: string };
+// `guest`: the caller already checked a public link for this space.
+type Space = { spaceId: string; userId: string; guest?: boolean };
 
 export type PublicAttachment = Omit<Attachment, "type" | "createdBy"> & {
   createdBy: string | null;
@@ -64,8 +67,12 @@ const toPublicItemAttachment = (
 
 // Access and database failures keep the errors route handlers map to
 // responses.
-const spaceDatabase = ({ spaceId, userId }: Space) =>
-  Effect.promise(() => getSpaceDatabase(spaceId, userId));
+const spaceDatabase = ({ spaceId, userId, guest }: Space) =>
+  Effect.promise(async () =>
+    guest
+      ? (await getHyperDB(spaceDBConfig(spaceId))).db
+      : getSpaceDatabase(spaceId, userId),
+  );
 
 const select = <TSelector extends AnyObjectSelector>(
   db: SpaceDatabase,

@@ -125,11 +125,14 @@ const spacePreloadedTables = [
   ...syncTransferPreloads,
 ] as const;
 
-export const spaceDBConfig = (dbId: string, currentUserId?: string) => {
+export const spaceDBConfig = (
+  dbId: string,
+  access: { currentUserId?: string; shareToken?: string } = {},
+) => {
   return {
     dbId,
     dbType: spaceDbType,
-    ...(currentUserId === undefined ? {} : { currentUserId }),
+    ...access,
     persistDBTables: [
       ...registeredSpaceSyncableTables,
       projectSectionTaskStatsTable,

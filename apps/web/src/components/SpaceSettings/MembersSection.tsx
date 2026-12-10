@@ -7,7 +7,13 @@ import { authUtils } from "@/lib/auth";
 import { hideSpace, roleDescriptions, roleLabels } from "@/lib/spaceSharing";
 import { useTRPC } from "@/lib/trpc";
 import { Route } from "@/routes/spaces.$spaceId";
-import { SettingsGroup, SettingsRow, settingsButtonClass } from "./SettingsUI";
+import { publicLinkUrl } from "@/lib/guestAccess";
+import {
+  SettingsGroup,
+  SettingsRow,
+  SettingsSwitch,
+  settingsButtonClass,
+} from "./SettingsUI";
 
 type InviteRole = Exclude<SpaceRole, "owner">;
 const inviteRoles: InviteRole[] = ["admin", "editor", "viewer"];
@@ -46,9 +52,8 @@ function RoleSelect({
 const inviteLink = (token: string) =>
   `${window.location.origin}/invite#token=${token}`;
 
-function InviteLink({ token }: { token: string }) {
+function CopyLink({ link }: { link: string }) {
   const [copied, setCopied] = useState<string | null>(null);
-  const link = inviteLink(token);
 
   return (
     <div className="flex items-stretch gap-2">
@@ -59,17 +64,81 @@ function InviteLink({ token }: { token: string }) {
         type="button"
         className={`${settingsButtonClass} w-24`}
         onClick={() =>
-          void navigator.clipboard.writeText(link).then(() => setCopied(token))
+          void navigator.clipboard.writeText(link).then(() => setCopied(link))
         }
       >
-        {copied === token ? (
+        {copied === link ? (
           <Check className="h-3.5 w-3.5" />
         ) : (
           <Copy className="h-3.5 w-3.5" />
         )}
-        {copied === token ? "Copied" : "Copy"}
+        {copied === link ? "Copied" : "Copy"}
       </button>
     </div>
+  );
+}
+
+function PublicLink({
+  spaceId,
+  token,
+  onChange,
+}: {
+  spaceId: string;
+  token: string | null;
+  onChange: () => void;
+}) {
+  const trpc = useTRPC();
+  const enable = useMutation(
+    trpc.sharing.enablePublicLink.mutationOptions({ onSuccess: onChange }),
+  );
+  const disable = useMutation(
+    trpc.sharing.disablePublicLink.mutationOptions({ onSuccess: onChange }),
+  );
+  const pending = enable.isPending || disable.isPending;
+  const error = enable.error ?? disable.error;
+
+  return (
+    <SettingsGroup title="Public link">
+      <SettingsRow
+        title="Anyone with the link can view"
+        description="No account needed. Guests don't see members' emails or connected calendars."
+      >
+        <SettingsSwitch
+          label="Anyone with the link can view"
+          checked={token !== null}
+          onChange={() => {
+            if (pending) return;
+            if (token) disable.mutate({ spaceId });
+            else enable.mutate({ spaceId });
+          }}
+        />
+      </SettingsRow>
+      {token && (
+        <div className="flex flex-col gap-2 px-5 py-4">
+          <CopyLink link={publicLinkUrl(token)} />
+          <button
+            type="button"
+            className="self-start cursor-pointer text-[12px] text-content-tinted/60 hover:text-accent"
+            disabled={pending}
+            onClick={() => {
+              if (
+                window.confirm(
+                  "Make a new link? The current one stops working for everyone who has it.",
+                )
+              )
+                enable.mutate({ spaceId });
+            }}
+          >
+            Make a new link
+          </button>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="px-5 py-3 text-[13px] text-red-400">
+          {error.message}
+        </p>
+      )}
+    </SettingsGroup>
   );
 }
 
@@ -137,7 +206,7 @@ function InviteForm({
               ? "Invite sent. You can also share this link:"
               : "Send this link to them. It works once and expires in 7 days:"}
           </p>
-          <InviteLink token={invite.data.token} />
+          <CopyLink link={inviteLink(invite.data.token)} />
         </div>
       )}
     </div>
@@ -189,7 +258,7 @@ export function MembersSection() {
     );
   }
 
-  const { role: myRole, invites } = members.data;
+  const { role: myRole, invites, publicLinkToken } = members.data;
   const manager = canManage(myRole);
 
   return (
@@ -198,6 +267,14 @@ export function MembersSection() {
         <SettingsGroup title="Invite people">
           <InviteForm spaceId={spaceId} onInvited={refetch} />
         </SettingsGroup>
+      )}
+
+      {manager && (
+        <PublicLink
+          spaceId={spaceId}
+          token={publicLinkToken}
+          onChange={refetch}
+        />
       )}
 
       <SettingsGroup title="Members">
@@ -311,7 +388,7 @@ export function MembersSection() {
                   Revoke
                 </button>
               </div>
-              {invite.token && <InviteLink token={invite.token} />}
+              {invite.token && <CopyLink link={inviteLink(invite.token)} />}
             </div>
           ))}
         </SettingsGroup>

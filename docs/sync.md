@@ -629,6 +629,13 @@ chunk HTTP bodies are limited to 4 MiB so the nested JSON representation can
 carry at most 1 MiB of decoded frozen payload. The decoded payload limit remains
 authoritative.
 
+A guest of a public link ([sharing.md](sharing.md#public-links)) syncs a
+space through the same routes with its link token instead of a session. Its
+uploads must be empty, and its download is built from a table map without
+`member_profiles`, `external_calendars`, and `external_events`, so it never
+receives those rows or their tombstones. The guest's revision still advances
+past them, which is safe only because a guest never uploads them back.
+
 No direct "send changes and merge immediately" endpoint may coexist with v4.
 Such an endpoint would bypass staging, manifest validation, recovery cursors,
 and atomic consistency.

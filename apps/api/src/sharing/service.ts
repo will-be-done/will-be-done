@@ -29,7 +29,10 @@ import {
   createInvite,
   declineInvite as declineInviteAction,
   deleteSpaceSharing,
+  disablePublicLink as disablePublicLinkAction,
+  enablePublicLink as enablePublicLinkAction,
   getInviteByTokenHash,
+  getPublicLink,
   InviteNotFoundError,
   getSpaceOwners,
   getUsersByIds,
@@ -42,6 +45,7 @@ import {
   transferOwnership as transferOwnershipAction,
   updateMemberRole,
 } from "./actions";
+import { authenticateGuest } from "./guests";
 import type { InviteRole, SpaceRole } from "./tables";
 
 const userDb = async (userId: string) =>
@@ -102,11 +106,15 @@ export async function listMembers(
   { spaceId, userId }: { spaceId: string; userId: string },
 ) {
   const role = await getSpaceRole(spaceId, userId, mainDB);
-  const [members, invites] = await Promise.all([
+  const manager = canManage(role);
+  const [members, invites, publicLink] = await Promise.all([
     selectAsync(mainDB, { selector: listSpaceMembers, args: { spaceId } }),
-    canManage(role)
+    manager
       ? selectAsync(mainDB, { selector: listSpaceInvites, args: { spaceId } })
       : [],
+    manager
+      ? selectAsync(mainDB, { selector: getPublicLink, args: { spaceId } })
+      : undefined,
   ]);
   const users = await selectAsync(mainDB, {
     selector: getUsersByIds,
@@ -128,6 +136,44 @@ export async function listMembers(
       expiresAt: invite.expiresAt,
       token: invite.token ?? null,
     })),
+    publicLinkToken: publicLink?.token ?? null,
+  };
+}
+
+export async function enablePublicLink(
+  mainDB: DB,
+  { spaceId, actorId }: { spaceId: string; actorId: string },
+) {
+  // Registers the owner of a space from before sharing.
+  await getSpaceRole(spaceId, actorId, mainDB);
+  const token = randomBytes(32).toString("base64url");
+  await asyncDispatch(
+    mainDB,
+    enablePublicLinkAction({
+      spaceId,
+      actorId,
+      token,
+      tokenHash: hashEmailToken(token),
+      now: Date.now(),
+    }),
+  );
+  return { token };
+}
+
+export async function disablePublicLink(
+  mainDB: DB,
+  args: { spaceId: string; actorId: string },
+) {
+  await getSpaceRole(args.spaceId, args.actorId, mainDB);
+  await asyncDispatch(mainDB, disablePublicLinkAction(args));
+}
+
+export async function previewPublicLink(mainDB: DB, token: string) {
+  const guest = await authenticateGuest(token, mainDB);
+  if (!guest) return null;
+  return {
+    spaceId: guest.spaceId,
+    spaceName: await ownerSpaceName(mainDB, guest.spaceId),
   };
 }
 

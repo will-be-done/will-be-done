@@ -33,12 +33,17 @@ export const AuthSessionLive = Layer.succeed(AuthSession, {
 // the socket client is reset on sign-in); the subscriber decides whether to
 // watch again.
 export const ServerChangesLive = Layer.succeed(ServerChanges, {
-  watch: ({ dbId, dbType }) =>
+  watch: ({ dbId, dbType, shareToken }) =>
     Stream.callback((queue) =>
       Effect.acquireRelease(
         Effect.sync(() =>
           trpcClient.onChangesAvailable.subscribe(
-            { dbId, dbType, syncVersion: CURRENT_SYNC_VERSION },
+            {
+              dbId,
+              dbType,
+              syncVersion: CURRENT_SYNC_VERSION,
+              ...(shareToken ? { shareToken } : {}),
+            },
             {
               onStarted: () => Queue.offerUnsafe(queue, { _tag: "Started" }),
               onData: () =>

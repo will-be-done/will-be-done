@@ -24,6 +24,7 @@
 - ExternalEvent: one read-only event series of an ExternalCalendar, identified by its iCalendar UID, stored as raw iCalendar text with series bounds.
 - ExternalEventOccurrence: a derived occurrence of an ExternalEvent, expanded on read for a time range. Events are fixed instants, unlike floating Task times.
 - MemberProfile: a server-written record of a space user's email, used to name creators.
+- PublicLink: a space's optional read-only link; its token lets a guest without an account view the space.
 - SpaceMigration: a record that a space-level migration has been applied.
 - Model / AnyModel: a syncable domain object from the space tables.
 - ModelType / AnyModelType: a model discriminator used to route domain objects and include the virtual `stash` type.

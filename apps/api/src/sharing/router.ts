@@ -20,10 +20,13 @@ import {
   changeMemberRole,
   declineInvite,
   deleteOrLeaveSpace,
+  disablePublicLink,
+  enablePublicLink,
   inviteMember,
   listMembers,
   listMyInvites,
   previewInvite,
+  previewPublicLink,
   removeMember,
   renameSpace,
   revokeInvite,
@@ -157,6 +160,31 @@ export function sharingRouter(
           }),
         ),
       ),
+    // Making a new link is turning it on again.
+    enablePublicLink: protectedProcedure
+      .input(spaceInput)
+      .mutation(({ ctx, input }) =>
+        mapErrors(() =>
+          enablePublicLink(mainDB, {
+            spaceId: input.spaceId,
+            actorId: ctx.user.id,
+          }),
+        ),
+      ),
+    disablePublicLink: protectedProcedure
+      .input(spaceInput)
+      .mutation(({ ctx, input }) =>
+        mapErrors(() =>
+          disablePublicLink(mainDB, {
+            spaceId: input.spaceId,
+            actorId: ctx.user.id,
+          }),
+        ),
+      ),
+    previewPublicLink: publicProcedure
+      .input(z.object({ token }))
+      .use(enforceRateLimit("spacePublicLinkOpen"))
+      .query(({ input }) => previewPublicLink(mainDB, input.token)),
     previewInvite: publicProcedure
       .input(z.object({ token }))
       .use(enforceRateLimit("spaceInviteConsume"))

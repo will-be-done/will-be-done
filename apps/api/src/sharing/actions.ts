@@ -17,10 +17,12 @@ import { BadRequestError, ConflictError } from "../services/errors";
 import {
   spaceInvitesTable,
   spaceMembersTable,
+  spacePublicLinksTable,
   spaceRole,
   type InviteRole,
   type SpaceInvite,
   type SpaceMember,
+  type SpacePublicLink,
   type SpaceRole,
 } from "./tables";
 
@@ -122,6 +124,54 @@ export const getInviteByTokenHash = selector({
       .where((q) => q.eq("tokenHash", tokenHash))
       .first()) as SpaceInvite | undefined;
     return invite && invite.expiresAt > now ? invite : undefined;
+  },
+});
+
+export const getPublicLink = selector({
+  name: "getSpacePublicLink",
+  args: { spaceId: v.string() },
+  handler: function* ({ spaceId }) {
+    return (yield* selectFrom(spacePublicLinksTable, "byId")
+      .where((q) => q.eq("id", spaceId))
+      .first()) as SpacePublicLink | undefined;
+  },
+});
+
+export const getPublicLinkByTokenHash = selector({
+  name: "getSpacePublicLinkByTokenHash",
+  args: { tokenHash: v.string() },
+  handler: function* ({ tokenHash }) {
+    return (yield* selectFrom(spacePublicLinksTable, "byTokenHash")
+      .where((q) => q.eq("tokenHash", tokenHash))
+      .first()) as SpacePublicLink | undefined;
+  },
+});
+
+// Turning a link on always makes a new token, so it also replaces a leaked one.
+export const enablePublicLink = action({
+  name: "enableSpacePublicLink",
+  args: {
+    spaceId: v.string(),
+    actorId: v.string(),
+    token: v.string(),
+    tokenHash: v.string(),
+    now: v.number(),
+  },
+  handler: function* ({ spaceId, actorId, token, tokenHash, now }) {
+    yield* requireManager(spaceId, actorId);
+    yield* upsert(spacePublicLinksTable, [
+      { id: spaceId, token, tokenHash, createdBy: actorId, createdAt: now },
+    ]);
+  },
+});
+
+export const disablePublicLink = action({
+  name: "disableSpacePublicLink",
+  args: { spaceId: v.string(), actorId: v.string() },
+  handler: function* ({ spaceId, actorId }) {
+    yield* requireManager(spaceId, actorId);
+    if (yield* getPublicLink({ spaceId }))
+      yield* deleteRows(spacePublicLinksTable, [spaceId]);
   },
 });
 
@@ -397,6 +447,8 @@ export const deleteSpaceSharing = action({
         spaceInvitesTable,
         invites.map((invite) => invite.id),
       );
+    if (yield* getPublicLink({ spaceId }))
+      yield* deleteRows(spacePublicLinksTable, [spaceId]);
   },
 });
 

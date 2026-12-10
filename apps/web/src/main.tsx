@@ -1,5 +1,6 @@
 import "./lib/accountEmailToken";
 import "./lib/pendingInvite";
+import "./lib/guestAccess";
 import "./fixGlobal";
 // import { scan } from "react-scan";
 import { StrictMode } from "react";

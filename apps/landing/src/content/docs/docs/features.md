@@ -339,3 +339,11 @@ Owners and admins can rename a shared space, and the new name shows for every
 member. Offline, a rename changes only your own list.
 Removing someone stops their access and disconnects the calendars they added,
 but what was already synced to their devices stays there.
+
+### Public link
+
+Owners and admins can turn on **Anyone with the link can view** in **Space
+Settings → Members**. Anyone who opens the link sees the space read-only,
+updated live, without an account. They don't see members' emails or events
+from connected calendars. Turning the link off, or making a new one, stops the
+old link at once, though a guest's browser keeps the copy it already loaded.
