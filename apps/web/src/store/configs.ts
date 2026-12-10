@@ -74,7 +74,7 @@ const installSpaceHooks = Effect.gen(function* () {
   installSearchQueueHooks(database.hyperDB);
   // Resident before the first write, so queueing never reads storage.
   // Folders are few, so the sidebar tree never waits on storage for them. The
-  // deferred preload reads them again after `changes` (see docs/sync.md).
+  // deferred preload still reloads them with the other domain tables.
   yield* database.preload([
     { table: searchQueueTable, scanIndex: "byIds" },
     { table: projectFoldersTable, scanIndex: "byIds" },
