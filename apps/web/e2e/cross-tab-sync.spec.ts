@@ -7,6 +7,7 @@ import {
   signupUser,
   taskItem,
   uniqueE2EName,
+  loadEditorCode,
 } from "./helpers";
 
 test("shows a task created offline in another tab without reloading", async ({
@@ -27,6 +28,7 @@ test("shows a task created offline in another tab without reloading", async ({
   ).toBeVisible();
   await expect(taskItem(secondPage, taskTitle)).toHaveCount(0);
 
+  await loadEditorCode(page);
   await context.setOffline(true);
   await createTodayTask(page, taskTitle);
 

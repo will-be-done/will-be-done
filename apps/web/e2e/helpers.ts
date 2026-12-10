@@ -103,6 +103,14 @@ export async function openSpace(page: Page, spaceName: string) {
   await expect(page).toHaveURL(/\/spaces\/[^/]+\/dates\/\d{4}-\d{2}-\d{2}$/);
 }
 
+// The editor loads lazily after startup; a test going offline first can't
+// open a title editor under the Vite dev server.
+export async function loadEditorCode(page: Page) {
+  await page.evaluate(async (url) => {
+    await import(url);
+  }, "/src/components/RichText/RichTextEditor.tsx");
+}
+
 export async function createTodayTask(page: Page, title: string) {
   await page.getByRole("button", { name: "Add task" }).click();
   await page.getByLabel("Edit task title").fill(title);

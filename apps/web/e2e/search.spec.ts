@@ -9,6 +9,7 @@ import {
   signupUser,
   taskItem,
   uniqueE2EName,
+  loadEditorCode,
 } from "./helpers";
 
 const searchDialog = (page: Page) =>
@@ -259,6 +260,7 @@ test("finds a task created in another tab", async ({ context, page }) => {
   ).toBeVisible();
 
   // Offline, so the second tab can only learn of it from the first one.
+  await loadEditorCode(page);
   await context.setOffline(true);
   await createTodayTask(page, "Kyoto 旅行 plans");
   await expect(taskItem(secondPage, "Kyoto 旅行 plans")).toBeVisible();

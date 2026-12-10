@@ -5,6 +5,7 @@ import {
   openSpace,
   signupUser,
   uniqueE2EName,
+  loadEditorCode,
 } from "./helpers";
 
 test("syncs a new space reopened directly after user sync was interrupted", async ({
@@ -116,6 +117,7 @@ test("shows sync stages, last success, offline recovery, and shared tab status",
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(indicator).toHaveAttribute("data-sync-state", "synced");
 
+  await loadEditorCode(page);
   await context.setOffline(true);
   await expect(indicator).toHaveAccessibleName("Sync status: Offline");
   await expect(secondIndicator).toHaveAccessibleName("Sync status: Offline");

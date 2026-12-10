@@ -7,6 +7,7 @@ import {
   signupUser,
   taskItem,
   uniqueE2EName,
+  loadEditorCode,
 } from "./helpers";
 
 test("allows local task writes while offline and keeps them after reconnect", async ({
@@ -22,6 +23,7 @@ test("allows local task writes while offline and keeps them after reconnect", as
   await openSpace(page, spaceName);
   await expect(page.getByRole("button", { name: "Add task" })).toBeVisible();
 
+  await loadEditorCode(page);
   await context.setOffline(true);
   await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
 
