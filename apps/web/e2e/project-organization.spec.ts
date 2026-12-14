@@ -13,7 +13,7 @@ import {
 
 for (const source of ["Inbox", "project"] as const) {
   for (const moveFrom of ["shortcut", "details"] as const) {
-    test(`keeps task focus after moving from ${source} through ${moveFrom}`, async ({
+    test(`keeps a moved task in place until focus leaves it, from ${source} through ${moveFrom}`, async ({
       page,
     }) => {
       const spaceName = uniqueE2EName("E2E Move Focus Space");
@@ -84,24 +84,32 @@ for (const source of ["Inbox", "project"] as const) {
             .click();
         }
         await expect(dialog).toBeHidden();
-        await expect(projectTaskItem(page, title)).toHaveCount(0);
+        const movedItem = projectTaskItem(page, title);
+        await expect(movedItem).toHaveClass(/ring-2 ring-accent/);
+        await expect(movedItem).toContainText(destinationProject);
         await expect(page).toHaveURL(sourceUrl);
       };
 
       await moveTask(movingTitle);
+      await page.keyboard.press("KeyJ");
       await expect(nextItem).toHaveClass(/ring-2 ring-accent/);
-      await expect(nextItem).toBeFocused();
+      await expect(projectTaskItem(page, movingTitle)).toHaveCount(0);
 
       await page.keyboard.press("KeyK");
-      await expect(previousItem).toBeFocused();
-      await page.keyboard.press("KeyJ");
-      await expect(nextItem).toBeFocused();
+      await expect(previousItem).toHaveClass(/ring-2 ring-accent/);
 
       await moveTask(nextTitle);
+      await page.keyboard.press("KeyK");
       await expect(previousItem).toHaveClass(/ring-2 ring-accent/);
-      await expect(previousItem).toBeFocused();
+      await expect(projectTaskItem(page, nextTitle)).toHaveCount(0);
 
       await moveTask(previousTitle);
+      const movedBox = await projectTaskItem(page, previousTitle).boundingBox();
+      if (!movedBox) throw new Error("moved task is not shown");
+      await page.mouse.click(
+        movedBox.x + 10,
+        movedBox.y + movedBox.height + 40,
+      );
       await expect(page.locator('[data-focusable-key^="task^^"]')).toHaveCount(
         0,
       );
@@ -118,6 +126,7 @@ test("creates projects and moves a task between them", async ({ page }) => {
   const sourceProject = uniqueE2EName("E2E Source Project");
   const destinationProject = uniqueE2EName("E2E Destination Project");
   const taskTitle = uniqueE2EName("E2E project task");
+  const siblingTitle = uniqueE2EName("E2E sibling task");
 
   await signupUser(page);
   await createSpace(page, spaceName);
@@ -158,8 +167,28 @@ test("creates projects and moves a task between them", async ({ page }) => {
     .click();
 
   await expect(projectSearch).toHaveCount(0);
+  await expect(detailsPanel.getByText(destinationProject)).toBeVisible();
+  await expect(projectTaskItem(page, taskTitle)).toBeVisible();
+
+  await page.getByRole("button", { name: "Hide item details" }).click();
+  await page.getByRole("button", { name: "Show item details" }).click();
+  await detailsPanel.getByRole("button", { name: "Open in popup" }).click();
+  const popup = page.getByTestId("item-popup");
+  await popup.getByText("Created by").first().click();
+  await popup.getByText(taskTitle).click();
+  await page.keyboard.press("Escape");
+  await popup.getByRole("button", { name: "Close" }).click();
+  await expect(popup).toHaveCount(0);
+  await expect(projectTaskItem(page, taskTitle)).toHaveClass(
+    /ring-2 ring-accent/,
+  );
+
+  await page.keyboard.press("KeyO");
+  await page.getByLabel("Edit task title").fill(siblingTitle);
+  await page.keyboard.press("Enter");
+  await expect(projectTaskItem(page, siblingTitle)).toBeVisible();
   await expect(projectTaskItem(page, taskTitle)).toHaveCount(0);
-  await expect(projectSidebarLink(page, sourceProject, 1)).toHaveCount(0);
+  await expect(projectSidebarLink(page, sourceProject, 1)).toBeVisible();
   await expect(projectSidebarLink(page, destinationProject, 1)).toBeVisible();
 
   await projectSidebarLink(page, destinationProject, 1).click();
@@ -171,5 +200,5 @@ test("creates projects and moves a task between them", async ({ page }) => {
   await page.reload();
   await expect(projectTaskItem(page, taskTitle)).toBeVisible();
   await expect(projectSidebarLink(page, destinationProject, 1)).toBeVisible();
-  await expect(projectSidebarLink(page, sourceProject, 1)).toHaveCount(0);
+  await expect(projectSidebarLink(page, sourceProject, 1)).toBeVisible();
 });

@@ -1,6 +1,6 @@
 import { PreloadedTaskComp } from "../Task/Task.tsx";
 import { buildFocusKey, useFocusStore } from "@/store/focusSlice.ts";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { startOfDay } from "date-fns";
 import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
 import { useAsyncSelector } from "@will-be-done/hyperdb/react";
@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { promptDialog } from "@/components/ui/prompt-dialog-service";
 import { captureWebAnalytics } from "@/lib/analytics";
+import { useWithKeptItem } from "./keptInPlace.ts";
 import { useUndoToast } from "@/store/undo";
 
 const ProjectSectionMenu = ({
@@ -178,9 +179,15 @@ const ProjectTasksColumn = ({
     args: { projectSectionId: section.id, limited: !isShowMore },
   });
 
+  const { todo: todoItems, done: doneItems } = useWithKeptItem(
+    section,
+    itemsForDisplay,
+    doneItemsForDisplay,
+    isShowMore ? Infinity : 5,
+  );
+
   const isHidden =
-    isHiddenClicked ||
-    (doneItemsForDisplay.length == 0 && itemsForDisplay.length == 0);
+    isHiddenClicked || (doneItems.length == 0 && todoItems.length == 0);
   const handleAddClick = () => {
     if (isHidden) {
       setIsHiddenClicked(false);
@@ -201,13 +208,6 @@ const ProjectTasksColumn = ({
       useFocusStore.getState().editByKey(buildFocusKey(task.id, task.type));
     })();
   };
-
-  const finalDoneIds = useMemo(() => {
-    if (isShowMore) {
-      return doneItemsForDisplay;
-    }
-    return doneItemsForDisplay.slice(0, 5);
-  }, [doneItemsForDisplay, isShowMore]);
 
   return (
     <TasksColumn
@@ -233,7 +233,7 @@ const ProjectTasksColumn = ({
       }
     >
       <div className="flex flex-col gap-2 w-full pt-0.5 pb-1">
-        {itemsForDisplay.map((displayData) => {
+        {todoItems.map((displayData) => {
           return (
             <PreloadedTaskComp
               key={displayData.listItem.id}
@@ -251,7 +251,7 @@ const ProjectTasksColumn = ({
             />
           );
         })}
-        {finalDoneIds.map((displayData) => {
+        {doneItems.map((displayData) => {
           return (
             <PreloadedTaskComp
               key={displayData.listItem.id}

@@ -18,6 +18,7 @@ import { focusChecklistItem } from "@/components/Checklist/focus";
 import { TaskDropdownMenu } from "./DropdownMenu";
 import { taskFloatingIconGroupClassName } from "./styles";
 import { MoveModal } from "@/components/MoveTaskModel/MoveModel";
+import { keptSectionOf } from "@/components/ProjectItemsList/keptInPlace.ts";
 import { useGlobalListener } from "@/components/GlobalListener/hooks.tsx";
 import { isInputElement } from "../../utils/isInputElement";
 import {
@@ -625,10 +626,17 @@ export const PreloadedTaskComp = ({
     (position: "after" | "before") => {
       if (isTask(item) && item.state === "done") return;
 
+      const projectSectionId =
+        listItem.id === item.id ? keptSectionOf(item.id) : undefined;
+
       if (isNote(item)) {
         void (async () => {
           const note = await dispatch(
-            createNoteNextToSectionItem({ itemId: item.id, position }),
+            createNoteNextToSectionItem({
+              itemId: item.id,
+              position,
+              projectSectionId,
+            }),
           );
           unstable_batchedUpdates(() => {
             useFocusStore
@@ -645,6 +653,7 @@ export const PreloadedTaskComp = ({
             listItem: listItem,
             position: position,
             taskParams: newTaskParams,
+            projectSectionId,
           }),
         );
         const location =
