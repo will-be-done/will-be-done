@@ -23,7 +23,10 @@ import {
   createTaskInSection,
   deleteProjectSections,
 } from "./projectSections";
-import { projectSectionItems } from "./projectSectionItems";
+import {
+  createTaskNextToSectionItem,
+  projectSectionItems,
+} from "./projectSectionItems";
 import { addToStash, stashEntryByTaskId } from "./stashEntries";
 import { taskById, updateTask } from "./tasks";
 import { trashedTasks } from "./trash";
@@ -308,6 +311,55 @@ describe("notes", () => {
           ? [first.id, created.id, note.id, last.id]
           : [first.id, note.id, created.id, last.id],
       );
+    },
+  );
+
+  it.each(["before", "after"] as const)(
+    "creates %s an item in the section it was moved out of",
+    (position) => {
+      const { db, sectionId } = createDB();
+      const first = addTask(db, sectionId, "task-1");
+      const moved = addTask(db, sectionId, "task-2");
+      const last = addTask(db, sectionId, "task-3");
+      const otherSection = syncDispatch(
+        db,
+        createProjectSection({
+          position: "append",
+          sectionDraft: { title: "Other", projectId: "project-2" },
+        }),
+      );
+      syncDispatch(
+        db,
+        updateTask({
+          id: moved.id,
+          task: { projectSectionId: otherSection.id },
+        }),
+      );
+
+      const task = syncDispatch(
+        db,
+        createTaskNextToSectionItem({
+          itemId: moved.id,
+          position,
+          projectSectionId: sectionId,
+        }),
+      );
+      const note = syncDispatch(
+        db,
+        createNoteNextToSectionItem({
+          itemId: moved.id,
+          position,
+          projectSectionId: sectionId,
+        }),
+      );
+
+      const ids = selectSync(db, {
+        selector: projectSectionItems,
+        args: { projectSectionId: sectionId },
+      }).map((item) => item.id);
+      expect(ids[0]).toBe(first.id);
+      expect(ids.slice(1, 3).sort()).toEqual([task.id, note.id].sort());
+      expect(ids[3]).toBe(last.id);
     },
   );
 

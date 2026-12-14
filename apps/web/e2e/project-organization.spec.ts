@@ -104,7 +104,12 @@ for (const source of ["Inbox", "project"] as const) {
       await expect(projectTaskItem(page, nextTitle)).toHaveCount(0);
 
       await moveTask(previousTitle);
-      await page.keyboard.press("Escape");
+      const movedBox = await projectTaskItem(page, previousTitle).boundingBox();
+      if (!movedBox) throw new Error("moved task is not shown");
+      await page.mouse.click(
+        movedBox.x + 10,
+        movedBox.y + movedBox.height + 40,
+      );
       await expect(page.locator('[data-focusable-key^="task^^"]')).toHaveCount(
         0,
       );
@@ -121,6 +126,7 @@ test("creates projects and moves a task between them", async ({ page }) => {
   const sourceProject = uniqueE2EName("E2E Source Project");
   const destinationProject = uniqueE2EName("E2E Destination Project");
   const taskTitle = uniqueE2EName("E2E project task");
+  const siblingTitle = uniqueE2EName("E2E sibling task");
 
   await signupUser(page);
   await createSpace(page, spaceName);
@@ -163,9 +169,12 @@ test("creates projects and moves a task between them", async ({ page }) => {
   await expect(projectSearch).toHaveCount(0);
   await expect(detailsPanel.getByText(destinationProject)).toBeVisible();
   await expect(projectTaskItem(page, taskTitle)).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("KeyO");
+  await page.getByLabel("Edit task title").fill(siblingTitle);
+  await page.keyboard.press("Enter");
+  await expect(projectTaskItem(page, siblingTitle)).toBeVisible();
   await expect(projectTaskItem(page, taskTitle)).toHaveCount(0);
-  await expect(projectSidebarLink(page, sourceProject, 1)).toHaveCount(0);
+  await expect(projectSidebarLink(page, sourceProject, 1)).toBeVisible();
   await expect(projectSidebarLink(page, destinationProject, 1)).toBeVisible();
 
   await projectSidebarLink(page, destinationProject, 1).click();
@@ -177,5 +186,5 @@ test("creates projects and moves a task between them", async ({ page }) => {
   await page.reload();
   await expect(projectTaskItem(page, taskTitle)).toBeVisible();
   await expect(projectSidebarLink(page, destinationProject, 1)).toBeVisible();
-  await expect(projectSidebarLink(page, sourceProject, 1)).toHaveCount(0);
+  await expect(projectSidebarLink(page, sourceProject, 1)).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
 import { useAsyncSelector } from "@will-be-done/hyperdb/react";
 import {
@@ -132,14 +132,11 @@ const SectionSection = ({
     });
   }, [section, projectSectionId]);
 
-  const shownDone = useMemo(() => {
-    if (isShowMore) return doneItemsForDisplay;
-    return doneItemsForDisplay.slice(0, 3);
-  }, [doneItemsForDisplay, isShowMore]);
-  const { todo: todoItems, done: visibleDoneIds } = useWithKeptItem(
-    projectSectionId,
+  const { todo: todoItems, done: doneItems } = useWithKeptItem(
+    { id: projectSectionId, projectId },
     itemsForDisplay,
-    shownDone,
+    doneItemsForDisplay,
+    isShowMore ? Infinity : 3,
   );
 
   const handleTitleClick = async () => {
@@ -268,7 +265,7 @@ const SectionSection = ({
               displayLastScheduleTime
             />
           ))}
-          {visibleDoneIds.map((displayData) => (
+          {doneItems.map((displayData) => (
             <PreloadedTaskComp
               key={displayData.listItem.id}
               item={displayData.item}

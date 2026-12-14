@@ -56,11 +56,14 @@ export const createTaskNextToListItem = action({
     listItem,
     position: v.union(v.literal("before"), v.literal("after")),
     taskParams: v.optional(v.partial(tasksTable.v())),
+    // For a project item shown in a section other than its own.
+    projectSectionId: v.optional(v.string()),
   },
   handler: function* createTaskNextToListItem({
     listItem,
     position,
     taskParams,
+    projectSectionId,
   }) {
     if (isDailyEntry(listItem)) {
       return yield* createDailyEntrySibling({
@@ -83,6 +86,7 @@ export const createTaskNextToListItem = action({
         itemId: listItem.id,
         position,
         taskParams,
+        projectSectionId,
       });
     } else {
       assertUnreachable(listItem);

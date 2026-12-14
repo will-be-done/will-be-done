@@ -335,28 +335,59 @@ export const projectSectionItemSiblings = selector({
   },
 });
 
+// Neighbors of an item in a given section. It may sit in another section,
+// such as one it was just moved out of; its order token still places it.
+export const projectSectionItemNeighbors = selector({
+  name: "projectSectionItemNeighbors",
+  args: { itemId: v.string(), projectSectionId: v.string() },
+  handler: function* projectSectionItemNeighbors({
+    itemId,
+    projectSectionId,
+  }): SelectorGenerator<[Item | undefined, Item | undefined]> {
+    const item = yield* projectSectionItemById({ id: itemId });
+    if (!item) return [undefined, undefined];
+    if (item.projectSectionId === projectSectionId) {
+      return yield* projectSectionItemSiblings({ itemId });
+    }
+
+    const items = yield* projectSectionItems({ projectSectionId });
+    const afterIndex = items.findIndex(
+      (other) => other.orderToken > item.orderToken,
+    );
+    return afterIndex === -1
+      ? [items.at(-1), undefined]
+      : [items[afterIndex - 1], items[afterIndex]];
+  },
+});
+
 export const createTaskNextToSectionItem = action({
   name: "createTaskNextToSectionItem",
   args: {
     itemId: v.string(),
     position: v.union(v.literal("before"), v.literal("after")),
     taskParams: v.optional(v.partial(tasksTable.v())),
+    projectSectionId: v.optional(v.string()),
   },
   handler: function* createTaskNextToSectionItem({
     itemId,
     position,
     taskParams,
+    projectSectionId,
   }) {
     const item = yield* projectSectionItemById({ id: itemId });
     if (!item) throw new Error("Item not found");
+    const sectionId = projectSectionId ?? item.projectSectionId;
 
     return yield* createTask({
       task: {
         ...taskParams,
-        projectSectionId: item.projectSectionId,
+        projectSectionId: sectionId,
         orderToken: generateKeyPositionedBetween(
           item,
-          yield* projectSectionItemSiblings({ itemId }),
+          yield* projectSectionItemNeighbors({
+            itemId,
+            projectSectionId: sectionId,
+          }),
           position,
         ),
       },
