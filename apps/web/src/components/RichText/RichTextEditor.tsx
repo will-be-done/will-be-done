@@ -67,6 +67,7 @@ export function RichTextEditor({
   ariaLabel,
   className,
   attachFiles,
+  editable = true,
 }: {
   ref?: Ref<RichTextEditorHandle>;
   kind: RichTextKind;
@@ -88,6 +89,7 @@ export function RichTextEditor({
   ariaLabel: string;
   className?: string;
   attachFiles?: AttachFiles;
+  editable?: boolean;
 }) {
   const [initialDoc] = useState(() => doc ?? seedRichTextDoc(text, kind));
   const [ydoc] = useState(() => loadRichTextDoc(initialDoc));
@@ -163,6 +165,7 @@ export function RichTextEditor({
         ...(mountedAttachFiles ? { attachFiles: mountedAttachFiles } : {}),
       }),
       shouldRerenderOnTransaction: false,
+      editable,
       editorProps: {
         attributes: {
           class: cn("rich-text focus:outline-none", className),
@@ -215,6 +218,10 @@ export function RichTextEditor({
     },
     [ydoc],
   );
+
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) editor.setEditable(editable);
+  }, [editor, editable]);
 
   // Tiptap's focus command waits a frame: keys typed meanwhile reach the
   // global task shortcuts, and the late caret jump undoes arrow presses.

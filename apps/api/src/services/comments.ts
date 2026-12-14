@@ -6,11 +6,12 @@ import {
   type CommentParentType,
   createComment as createCommentAction,
   deleteComments,
+  EmptyCommentError,
   itemComments,
   updateComment as updateCommentAction,
 } from "@will-be-done/slices/space";
 import { getSpaceDatabase } from "./databaseAccess";
-import { ResourceNotFoundError } from "./errors";
+import { BadRequestError, ResourceNotFoundError } from "./errors";
 
 type SpaceDatabase = Awaited<ReturnType<typeof getSpaceDatabase>>;
 type Parent = { parentType: CommentParentType; parentId: string };
@@ -19,22 +20,30 @@ type Space = { spaceId: string; userId: string };
 export type PublicComment = Pick<
   Comment,
   "id" | "parentType" | "parentId" | "content" | "createdAt"
-> & { createdBy: string | null };
+> & {
+  replyToId: string | null;
+  createdBy: string | null;
+  editedAt: number | null;
+};
 
 const toPublicComment = ({
   id,
   parentType,
   parentId,
   content,
+  replyToId,
   createdBy,
   createdAt,
+  editedAt,
 }: Comment): PublicComment => ({
   id,
   parentType,
   parentId,
   content,
+  replyToId: replyToId ?? null,
   createdBy: createdBy ?? null,
   createdAt,
+  editedAt: editedAt ?? null,
 });
 
 const parentNames = {
@@ -61,6 +70,17 @@ async function requireComment(db: SpaceDatabase, commentId: string) {
   return comment;
 }
 
+async function rejectEmpty<T>(write: Promise<T>) {
+  try {
+    return await write;
+  } catch (error) {
+    if (error instanceof EmptyCommentError) {
+      throw new BadRequestError(error.message);
+    }
+    throw error;
+  }
+}
+
 export async function listComments({
   spaceId,
   userId,
@@ -78,11 +98,34 @@ export async function createComment({
   userId,
   parent,
   content,
-}: Space & { parent: Parent; content: string }): Promise<PublicComment> {
+  replyToId,
+}: Space & {
+  parent: Parent;
+  content: string;
+  replyToId?: string;
+}): Promise<PublicComment> {
   const db = await getSpaceDatabase(spaceId, userId);
   await requireParent(db, parent);
+  if (replyToId !== undefined) {
+    const target = await requireComment(db, replyToId);
+    if (
+      target.parentType !== parent.parentType ||
+      target.parentId !== parent.parentId
+    ) {
+      throw new BadRequestError("Replied comment is on another item");
+    }
+  }
   return toPublicComment(
-    await asyncDispatch(db, createCommentAction({ ...parent, content })),
+    await rejectEmpty(
+      asyncDispatch(
+        db,
+        createCommentAction({
+          ...parent,
+          content,
+          ...(replyToId === undefined ? {} : { replyToId }),
+        }),
+      ),
+    ),
   );
 }
 
@@ -95,9 +138,11 @@ export async function updateComment({
   const db = await getSpaceDatabase(spaceId, userId);
   await requireComment(db, commentId);
   return toPublicComment(
-    await asyncDispatch(
-      db,
-      updateCommentAction({ id: commentId, comment: { content } }),
+    await rejectEmpty(
+      asyncDispatch(
+        db,
+        updateCommentAction({ id: commentId, comment: { content } }),
+      ),
     ),
   );
 }

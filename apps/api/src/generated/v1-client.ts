@@ -8713,6 +8713,8 @@ export type ListComments200CommentsItem = {
   parentId: string;
   /** Comment text as Markdown */
   content: string;
+  /** The top-level comment this replies to; null on a top-level one */
+  replyToId: string | null;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /**
@@ -8721,6 +8723,8 @@ export type ListComments200CommentsItem = {
    * @maximum 9007199254740991
    */
   createdAt: number;
+  /** Last text change as Unix milliseconds; null if never edited */
+  editedAt: number | null;
 };
 
 /**
@@ -8853,6 +8857,11 @@ export type CreateCommentBody = {
    * @minLength 1
    */
   content: string;
+  /**
+   * Comment on the same item to reply to; a reply to a reply joins its thread
+   * @minLength 1
+   */
+  replyToId?: string;
 };
 
 /**
@@ -8876,6 +8885,8 @@ export type CreateComment201Comment = {
   parentId: string;
   /** Comment text as Markdown */
   content: string;
+  /** The top-level comment this replies to; null on a top-level one */
+  replyToId: string | null;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /**
@@ -8884,6 +8895,8 @@ export type CreateComment201Comment = {
    * @maximum 9007199254740991
    */
   createdAt: number;
+  /** Last text change as Unix milliseconds; null if never edited */
+  editedAt: number | null;
 };
 
 export type CreateComment201 = {
@@ -9019,6 +9032,8 @@ export type UpdateComment200Comment = {
   parentId: string;
   /** Comment text as Markdown */
   content: string;
+  /** The top-level comment this replies to; null on a top-level one */
+  replyToId: string | null;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /**
@@ -9027,6 +9042,8 @@ export type UpdateComment200Comment = {
    * @maximum 9007199254740991
    */
   createdAt: number;
+  /** Last text change as Unix milliseconds; null if never edited */
+  editedAt: number | null;
 };
 
 export type UpdateComment200 = {

@@ -7,43 +7,48 @@ and in a shared space no record of who said what.
 
 ## Scope
 
-- Comments on Tasks, TaskTemplates, Notes, and mindmap topics (the central
-  topic included): add, edit, delete with undo, oldest first.
-- Each comment records its author and shows "You" or the member's email.
+- Comments on Tasks, TaskTemplates, Notes, and mindmap topics (central topic
+  included): add, edit, delete with undo, one level of replies, oldest first.
+- Each comment shows its author ("You" or the member's email), its date, and
+  "edited" once changed.
 - Details panel and item page; v1 API list/create/update/delete with E2E tests.
 
 Out of scope: search, comment counts on cards, mentions and notifications,
-files inside comments, copying comments on duplicate or paste, threads.
+files inside comments, copying comments on duplicate or paste.
 
 ## Decisions
 
-- New synced `comments` table: parent type and ID, rich text, `createdAt`,
-  optional `createdBy` and `createdByAgent`; indexed by parent, then
-  `createdAt` and `id`. Reason: rows of their own survive ID-replacing
-  conversions.
-- Parents are the attachment parent types, checked by `attachmentParentExists`.
-  Reason: same set of items that own files; task/note nodes use their item's.
-- Text is rich text (`registerRichTextFields`, kind `content`). Reason:
-  concurrent edits merge like descriptions.
-- Author comes from `createdByField()` and is kept on conversion and backup;
-  imported comments without one belong to the importer. No backfill: the table
-  is new. Reason: same rules as every other creator field.
-- Conversions (task <-> note, task <-> template, topic -> item) move comments.
-  Unlinking an item to a topic does not copy them. Reason: comments follow the
-  item, not the node.
+- Synced `comments` table: item parent type and ID, rich text, `createdAt`,
+  optional `replyToId`, `editedAt`, `createdBy`, `createdByAgent`. Reason: rows
+  of their own survive ID-replacing conversions, and replies keep the item as
+  parent, so every item cascade covers them.
+- Parents are the attachment parent types (`attachmentParentExists`). Reason:
+  the items that own files; task/note nodes use their item's.
+- Rich text (`registerRichTextFields`). Reason: edits merge like descriptions.
+- Author from `createdByField()`, kept on conversion and backup; imports
+  without one belong to the importer. Reason: same as other creator fields.
+- Conversions and a cut of topics into another mindmap move comments;
+  unlinking to a topic and copy-paste don't. Reason: comments follow the item.
 - Trash keeps comments until purge; hard deletes, topic removal, and
   `deleteMindmap` delete them. A topic with comments is not auto-discarded.
-- Sync version 14; backup gains optional `comments`. Reason: an older client
-  cannot apply a new table.
-- API exposes `createdBy` only, not `createdByAgent`, like other resources.
-- Any member who can edit may edit or delete any comment. Reason: tasks and
-  descriptions work the same way, and the server does not verify authors.
-- Viewers see comments but not the comment box or delete buttons. Reason:
-  their writes are refused anyway.
-- The web client does not preload `comments`; they load from storage. The
-  list reads them without suspending, so the rest of the details panel opens
-  at once and comments appear when the read finishes. Delete and conversion
-  cascades also read them from storage.
+- Sync version 14 (unreleased, so new fields need no further bump); backup
+  gains optional `comments`.
+- Replies are one level: replying to a reply answers its top-level comment.
+  Reason: deep nesting does not fit the side panel. Threads stay expanded.
+- Hover shows Reply, Edit, and Delete. Only Edit makes the text editable;
+  Escape or leaving ends editing. Reply opens a box under the thread.
+- Deleting a comment deletes its replies, with one undo. Clearing a comment's
+  text and leaving it deletes it the same way.
+- A reply whose comment is gone (concurrent delete) is hidden in the apps and
+  the API list, and dropped on backup import.
+- Any text change after creation sets `editedAt`, from the apps or the API.
+- Any member who can edit may edit or delete any comment. Reason: the server
+  does not verify authors. Viewers get no Reply, Edit, Delete, or comment box.
+- Text that derives empty Markdown is refused; the API answers 400.
+- API exposes `createdBy`, `replyToId`, and `editedAt`; not `createdByAgent`.
+- The web client does not preload `comments`. They load in their own
+  component, and the side panel reads them only for the item the pointer or
+  focus has reached, as for the mindmaps row.
 
 ## Open questions
 

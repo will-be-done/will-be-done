@@ -20,6 +20,18 @@ import {
 
 type CommentParent = { parentType: CommentParentType; parentId: string };
 
+// Text can be non-blank yet derive empty Markdown, such as an empty link.
+export class EmptyCommentError extends Error {
+  constructor() {
+    super("Comment is empty");
+    this.name = "EmptyCommentError";
+  }
+}
+
+const assertNotEmpty = (comment: Comment) => {
+  if (!comment.content.trim()) throw new EmptyCommentError();
+};
+
 export const commentById = selector({
   name: "commentById",
   args: { id: v.string() },
@@ -30,13 +42,21 @@ export const commentById = selector({
   },
 });
 
-// An item's comments, oldest first.
+// An item's comments, oldest first. A reply whose comment is gone, deleted
+// while another device replied, is left out.
 export const itemComments = selector({
   name: "itemComments",
   args: { parentType: commentParentType, parentId: v.string() },
   handler: function* itemComments({ parentType, parentId }) {
-    return yield* selectFrom(commentsTable, "byParentCreatedAt").where((q) =>
-      q.eq("parentType", parentType).eq("parentId", parentId),
+    const comments = yield* selectFrom(
+      commentsTable,
+      "byParentCreatedAt",
+    ).where((q) => q.eq("parentType", parentType).eq("parentId", parentId));
+    const topLevel = new Set(
+      comments.filter((c) => c.replyToId === undefined).map((c) => c.id),
+    );
+    return comments.filter(
+      (c) => c.replyToId === undefined || topLevel.has(c.replyToId),
     );
   },
 });
@@ -49,6 +69,7 @@ export const createComment = action({
     id: v.optional(v.string()),
     content: v.optional(v.string()),
     contentDoc: v.optional(v.string()),
+    replyToId: v.optional(v.string()),
   },
   handler: function* createComment({
     parentType,
@@ -56,9 +77,23 @@ export const createComment = action({
     id = uuidv7(),
     content = "",
     contentDoc,
+    replyToId,
   }) {
     if (!(yield* attachmentParentExists({ parentType, parentId }))) {
       throw new Error("Comment parent not found");
+    }
+    let threadId: string | undefined;
+    if (replyToId !== undefined) {
+      const target = yield* commentById({ id: replyToId });
+      if (
+        !target ||
+        target.parentType !== parentType ||
+        target.parentId !== parentId
+      ) {
+        throw new Error("Replied comment not found");
+      }
+      // Replying to a reply answers its top-level comment.
+      threadId = target.replyToId ?? target.id;
     }
     const empty: Comment = {
       type: commentType,
@@ -67,6 +102,7 @@ export const createComment = action({
       parentId,
       content: "",
       createdAt: Date.now(),
+      ...(threadId === undefined ? {} : { replyToId: threadId }),
       ...(yield* createdByField()),
     };
     const comment = syncCommentRichText(empty, {
@@ -74,7 +110,7 @@ export const createComment = action({
       content,
       ...(contentDoc === undefined ? {} : { contentDoc }),
     });
-    if (!comment.content.trim()) throw new Error("Comment is empty");
+    assertNotEmpty(comment);
     yield* insert(commentsTable, [comment]);
     return comment;
   },
@@ -91,17 +127,41 @@ export const updateComment = action({
   handler: function* updateComment({ id, comment }) {
     const current = yield* commentById({ id });
     if (!current) throw new Error("Comment not found");
-    const next = syncCommentRichText(current, { ...current, ...comment });
+    const synced = syncCommentRichText(current, { ...current, ...comment });
+    assertNotEmpty(synced);
+    if (synced.content === current.content) return current;
+    const next = { ...synced, editedAt: Date.now() };
     yield* upsert(commentsTable, [next]);
     return next;
   },
 });
 
+// Deleting a comment deletes its replies.
 export const deleteComments = action({
   name: "deleteComments",
   args: { ids: v.array(v.string()) },
   handler: function* deleteComments({ ids }) {
-    if (ids.length > 0) yield* deleteRows(commentsTable, ids);
+    if (ids.length === 0) return;
+    const comments = yield* selectFrom(commentsTable, "byId").where((q) =>
+      ids.map((id) => q.eq("id", id)),
+    );
+    const deleted = new Set(ids);
+    const parentsByType = new Map<CommentParentType, Set<string>>();
+    for (const { parentType, parentId } of comments) {
+      const parents = parentsByType.get(parentType) ?? new Set<string>();
+      parents.add(parentId);
+      parentsByType.set(parentType, parents);
+    }
+    for (const [parentType, parentIds] of parentsByType) {
+      for (const sibling of yield* commentsOfParents(parentType, [
+        ...parentIds,
+      ])) {
+        if (sibling.replyToId !== undefined && deleted.has(sibling.replyToId)) {
+          deleted.add(sibling.id);
+        }
+      }
+    }
+    yield* deleteRows(commentsTable, [...deleted]);
   },
 });
 
@@ -135,6 +195,23 @@ export function* moveItemComments(from: CommentParent, to: CommentParent) {
   yield* upsert(
     commentsTable,
     comments.map((comment) => ({ ...comment, ...to })),
+  );
+}
+
+// For a topic rebuilt under a new ID, such as a cut into another mindmap.
+export function* moveCommentsToCopies(
+  parentType: CommentParentType,
+  pairs: readonly { originalId: string; copyId: string }[],
+) {
+  const copyOf = new Map(pairs.map((pair) => [pair.originalId, pair.copyId]));
+  const comments = yield* commentsOfParents(parentType, [...copyOf.keys()]);
+  if (comments.length === 0) return;
+  yield* upsert(
+    commentsTable,
+    comments.map((comment) => ({
+      ...comment,
+      parentId: copyOf.get(comment.parentId)!,
+    })),
   );
 }
 

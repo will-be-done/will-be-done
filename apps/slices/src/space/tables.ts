@@ -525,6 +525,10 @@ export const commentsTable = defineTable("comments", {
   content: v.string().with(undoIgnore()),
   contentDoc: v.optional(v.string()).with(undoIgnore()),
   createdAt: v.number(),
+  // A reply's top-level comment on the same item. Replies are one level deep.
+  replyToId: v.optional(v.string()),
+  // Set by every text change after creation.
+  editedAt: v.optional(v.number()).with(undoIgnore()),
   createdBy: v.optional(v.string()),
   createdByAgent: v.optional(v.string()),
 })

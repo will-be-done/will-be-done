@@ -14241,6 +14241,10 @@
                             "type": "string",
                             "description": "Comment text as Markdown"
                           },
+                          "replyToId": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "The top-level comment this replies to; null on a top-level one"
+                          },
                           "createdBy": {
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "ID of the user who created it; null when unknown"
@@ -14250,6 +14254,17 @@
                             "minimum": 0,
                             "maximum": 9007199254740991,
                             "description": "Creation time as Unix milliseconds"
+                          },
+                          "editedAt": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              { "type": "null" }
+                            ],
+                            "description": "Last text change as Unix milliseconds; null if never edited"
                           }
                         },
                         "required": [
@@ -14257,8 +14272,10 @@
                           "parentType",
                           "parentId",
                           "content",
+                          "replyToId",
                           "createdBy",
-                          "createdAt"
+                          "createdAt",
+                          "editedAt"
                         ],
                         "additionalProperties": false
                       }
@@ -14429,6 +14446,11 @@
                     "type": "string",
                     "minLength": 1,
                     "description": "Comment text as Markdown"
+                  },
+                  "replyToId": {
+                    "description": "Comment on the same item to reply to; a reply to a reply joins its thread",
+                    "type": "string",
+                    "minLength": 1
                   }
                 },
                 "required": ["parentType", "parentId", "content"],
@@ -14472,6 +14494,10 @@
                           "type": "string",
                           "description": "Comment text as Markdown"
                         },
+                        "replyToId": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "The top-level comment this replies to; null on a top-level one"
+                        },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
@@ -14481,6 +14507,17 @@
                           "minimum": 0,
                           "maximum": 9007199254740991,
                           "description": "Creation time as Unix milliseconds"
+                        },
+                        "editedAt": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            { "type": "null" }
+                          ],
+                          "description": "Last text change as Unix milliseconds; null if never edited"
                         }
                       },
                       "required": [
@@ -14488,8 +14525,10 @@
                         "parentType",
                         "parentId",
                         "content",
+                        "replyToId",
                         "createdBy",
-                        "createdAt"
+                        "createdAt",
+                        "editedAt"
                       ],
                       "additionalProperties": false
                     }
@@ -14704,6 +14743,10 @@
                           "type": "string",
                           "description": "Comment text as Markdown"
                         },
+                        "replyToId": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "The top-level comment this replies to; null on a top-level one"
+                        },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
@@ -14713,6 +14756,17 @@
                           "minimum": 0,
                           "maximum": 9007199254740991,
                           "description": "Creation time as Unix milliseconds"
+                        },
+                        "editedAt": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            { "type": "null" }
+                          ],
+                          "description": "Last text change as Unix milliseconds; null if never edited"
                         }
                       },
                       "required": [
@@ -14720,8 +14774,10 @@
                         "parentType",
                         "parentId",
                         "content",
+                        "replyToId",
                         "createdBy",
-                        "createdAt"
+                        "createdAt",
+                        "editedAt"
                       ],
                       "additionalProperties": false
                     }

@@ -14,6 +14,9 @@ import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
 import { isUndoReplay } from "@will-be-done/hyperdb/undo";
 import {
   checklistItemById,
+  commentById,
+  createComment,
+  deleteComments,
   convertTaskToNote,
   createItem,
   createProjectSection,
@@ -230,5 +233,31 @@ describe("withUndoToast", () => {
       args: { id: item.id },
     });
     expect(restored?.content).toBe("Call **Bob**");
+  });
+
+  it("names a deleted comment, and undo restores it", async () => {
+    const { db, task } = await setupTask();
+    const comment = await asyncDispatch(
+      db,
+      createComment({
+        parentType: "task",
+        parentId: task.id,
+        content: "Looks **good**",
+      }),
+    );
+
+    await withUndoToast(db, () =>
+      asyncDispatch(db, deleteComments({ ids: [comment.id] })),
+    );
+    expect(toastText(0)).toContain(
+      renderToStaticMarkup('Comment "Looks good" was deleted'),
+    );
+
+    await replayHistory(db, "undo");
+    const restored = await selectAsync(db, {
+      selector: commentById,
+      args: { id: comment.id },
+    });
+    expect(restored?.content).toBe("Looks **good**");
   });
 });

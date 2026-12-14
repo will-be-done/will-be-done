@@ -34,6 +34,7 @@ import {
 import {
   deleteItemComments,
   hasItemComments,
+  moveCommentsToCopies,
   moveItemComments,
 } from "./comments";
 import {
@@ -1093,6 +1094,7 @@ export const pasteMindmapNodes = action({
       copiedTopics.map((pair) => ({ ...pair, parentType: mindmapNodeType })),
     );
     if (mode === "cut") {
+      yield* moveCommentsToCopies(mindmapNodeType, copiedTopics);
       yield* deleteMindmapNodes({ ids: roots.map((node) => node.id) });
     }
     return pasted;

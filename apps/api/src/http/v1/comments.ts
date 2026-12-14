@@ -76,13 +76,14 @@ export const commentRoutes: FastifyPluginAsyncZod = async (server) => {
     async (request, reply) => {
       const user = await authenticateRequest(request);
       if (!user) return unauthorized(reply);
-      const { parentType, parentId, content } = request.body;
+      const { parentType, parentId, content, replyToId } = request.body;
       try {
         const comment = await createComment({
           spaceId: request.params.spaceId,
           userId: user.id,
           parent: { parentType, parentId },
           content,
+          replyToId,
         });
         return reply.code(201).send({ comment });
       } catch (error) {

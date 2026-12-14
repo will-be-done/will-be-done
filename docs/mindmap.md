@@ -455,10 +455,10 @@ would land in that task's project.
   arrived. Map nodes paste with `pasteMindmapNodes`: a cut within the map
   moves the nodes; otherwise they are rebuilt linked to the same tasks and
   notes, rebuilt topics keep their description and list the same files with
-  the same cover, and a cut
-  deletes the originals. A copy rebuilds only the nodes it
-  stored, so pasting into the copied node again does not also copy the
-  earlier paste; titles are read at paste time. A copy never duplicates
+  the same cover, and a cut moves the topics' comments to the rebuilt ones
+  and deletes the originals. A copy leaves comments behind. It rebuilds only
+  the nodes it stored, so pasting into the copied node again does not also
+  copy the earlier paste; titles are read at paste time. A copy never duplicates
   items.
 - Items copied or cut in a list are placed on the map, linked, not copied
   (`placeMindmapItems`); a cut leaves them in their list.

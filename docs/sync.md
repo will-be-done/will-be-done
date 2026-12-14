@@ -257,7 +257,7 @@ coordination path cannot create another local change record or an upload echo.
 
 The persistent write is already in shared storage when the merge starts. The
 web runtime is a `HybridDB` that keeps every space domain table except the
-mindmap tables in memory, but keeps `changes` in storage
+mindmap and comments tables in memory, but keeps `changes` in storage
 ([`configs.ts`](../apps/web/src/store/configs.ts)). Only the set of change IDs
 is in memory, so a new row's missing record is known without a storage read.
 

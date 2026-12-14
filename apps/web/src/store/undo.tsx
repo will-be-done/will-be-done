@@ -16,6 +16,7 @@ import { useDB } from "@will-be-done/hyperdb/react";
 import { richTextMarkdownToPlainText } from "@will-be-done/slices/common";
 import {
   checklistItemType,
+  commentType,
   dailyEntryType,
   loadSpaceBackup,
   mindmapNodeType,
@@ -147,6 +148,7 @@ const deletedLevels: {
     labels: { [checklistItemType]: ["Checklist item", "checklist items"] },
     verb: "deleted",
   },
+  { labels: { [commentType]: ["Comment", "comments"] }, verb: "deleted" },
 ];
 
 type ChangedRow = NonNullable<UndoRowChange["before"]>;

@@ -252,6 +252,8 @@ interface CommentBackup {
   parentId: string;
   content: string;
   createdAt: number;
+  replyToId?: string;
+  editedAt?: number;
   createdBy?: string;
   createdByAgent?: string;
 }
@@ -529,6 +531,8 @@ const backupSchema = v.object({
         parentId: v.string(),
         content: v.string(),
         createdAt: v.number(),
+        replyToId: v.optional(v.string()),
+        editedAt: v.optional(v.number()),
         createdBy: v.optional(v.string()),
         createdByAgent: v.optional(v.string()),
       }),
@@ -1139,9 +1143,21 @@ const getNewModels = action({
       itemAttachments.push({ type: itemAttachmentType, ...link });
     }
     const comments: Comment[] = [];
-    for (const comment of backup.comments || []) {
-      if (!parentIds.has(`${comment.parentType}:${comment.parentId}`)) {
-        console.warn(`Comment ${comment.id} omitted: item not found`);
+    const backupComments = (backup.comments || []).filter((comment) => {
+      if (parentIds.has(`${comment.parentType}:${comment.parentId}`)) {
+        return true;
+      }
+      console.warn(`Comment ${comment.id} omitted: item not found`);
+      return false;
+    });
+    const topLevel = new Set(
+      backupComments.filter((c) => c.replyToId === undefined).map((c) => c.id),
+    );
+    for (const comment of backupComments) {
+      if (comment.replyToId !== undefined && !topLevel.has(comment.replyToId)) {
+        console.warn(
+          `Comment ${comment.id} omitted: replied comment not found`,
+        );
         continue;
       }
       comments.push({

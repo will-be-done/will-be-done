@@ -17,6 +17,7 @@ import { registeredSpaceSyncableTables } from "./syncMap";
 import {
   type CommentParentType,
   commentsTable,
+  commentType,
   mindmapNodeType,
   noteType,
   projectSectionsTable,
@@ -29,6 +30,7 @@ import {
 import {
   createComment,
   deleteComments,
+  EmptyCommentError,
   itemComments,
   updateComment,
 } from "./comments";
@@ -45,6 +47,7 @@ import {
   deleteMindmap,
   deleteMindmapNodes,
   discardEmptyMindmapTopic,
+  pasteMindmapNodes,
 } from "./mindmaps";
 
 const action = createAction();
@@ -112,6 +115,24 @@ const comment = (
     createComment({ parentType, parentId, content, id: content }),
   );
 
+const insertOrphanReply = action({
+  name: "insertOrphanReplyTest",
+  args: {},
+  handler: function* () {
+    yield* insert(commentsTable, [
+      {
+        type: commentType,
+        id: "orphan",
+        parentType: taskType,
+        parentId: "t1",
+        content: "orphan",
+        createdAt: Date.now(),
+        replyToId: "deleted elsewhere",
+      },
+    ]);
+  },
+});
+
 const allCommentRows = selector({
   name: "allCommentRowsTest",
   args: {},
@@ -163,7 +184,17 @@ describe("comments", () => {
       }),
     );
 
-    expect(() => comment(db, "t1", "  ")).toThrow("Comment is empty");
+    expect(() => comment(db, "t1", "  ")).toThrow(EmptyCommentError);
+    // Non-blank text can still derive empty Markdown.
+    expect(() => comment(db, "t1", "[](x)")).toThrow(EmptyCommentError);
+    comment(db, "t1", "kept");
+    expect(() =>
+      syncDispatch(
+        db,
+        updateComment({ id: "kept", comment: { content: "[](x)" } }),
+      ),
+    ).toThrow(EmptyCommentError);
+    expect(commentsOf(db, "t1")).toEqual(["kept"]);
     expect(() => comment(db, "missing", "hi")).toThrow(
       "Comment parent not found",
     );
@@ -268,14 +299,88 @@ describe("comments", () => {
     syncDispatch(db, deleteMindmapNodes({ ids: ["b"] }));
     expect(commentsOf(db, "b", mindmapNodeType)).toEqual([]);
 
+    // A cut into another map rebuilds the topic; its comments follow.
+    syncDispatch(db, createMindmap({ id: "map2" }));
+    const [pasted] = syncDispatch(
+      db,
+      pasteMindmapNodes({
+        mindmapId: "map2",
+        ids: ["c"],
+        placement: { parentId: "map2", position: "last" },
+        mode: "cut",
+      }),
+    );
+    expect(commentsOf(db, pasted!.id, mindmapNodeType)).toEqual(["on c"]);
+
     syncDispatch(db, deleteMindmap({ id: "map" }));
-    expect(allComments(db).map((c) => c.content)).toEqual(["on a"]);
+    expect(allComments(db).map((c) => c.content)).toEqual(["on a", "on c"]);
+  });
+
+  test("replies stay one level deep and go with their comment", () => {
+    const db = createDB();
+    const top = comment(db, "t1", "top");
+    const reply = (replyToId: string, content: string, parentId = "t1") =>
+      syncDispatch(
+        db,
+        createComment({
+          parentType: taskType,
+          parentId,
+          content,
+          id: content,
+          replyToId,
+        }),
+      );
+    expect(reply(top.id, "first reply").replyToId).toBe("top");
+    // Replying to a reply answers its top-level comment.
+    expect(reply("first reply", "second reply").replyToId).toBe("top");
+    expect(() => reply("top", "elsewhere", "t2")).toThrow(
+      "Replied comment not found",
+    );
+    expect(() => reply("missing", "lost")).toThrow("Replied comment not found");
+
+    // A reply whose comment was deleted elsewhere is hidden.
+    syncDispatch(db, insertOrphanReply({}));
+    expect(commentsOf(db, "t1")).toEqual([
+      "top",
+      "first reply",
+      "second reply",
+    ]);
+
+    comment(db, "t1", "other");
+    syncDispatch(db, deleteComments({ ids: ["top"] }));
+    expect(allComments(db).map((c) => c.id)).toEqual(["orphan", "other"]);
+  });
+
+  test("a text change marks a comment edited", () => {
+    const db = createDB();
+    const created = comment(db, "t1", "draft");
+    expect(created.editedAt).toBeUndefined();
+    const same = syncDispatch(
+      db,
+      updateComment({ id: "draft", comment: { content: "draft" } }),
+    );
+    expect(same.editedAt).toBeUndefined();
+    const edited = syncDispatch(
+      db,
+      updateComment({ id: "draft", comment: { content: "final" } }),
+    );
+    expect(edited.editedAt).toBeTypeOf("number");
   });
 
   test("backups carry comments, including those of trashed items", () => {
     const db = createDB();
     comment(db.withTraits(currentUserTrait("alice")), "t1", "**live**");
     comment(db, "t2", "trashed");
+    syncDispatch(
+      db,
+      createComment({
+        parentType: taskType,
+        parentId: "t1",
+        content: "reply",
+        id: "reply",
+        replyToId: "**live**",
+      }),
+    );
     syncDispatch(db, trashTasks({ ids: ["t2"] }));
     const backup = selectSync(db, { selector: getSpaceBackup, args: {} });
     expect(backup.comments?.[0]).not.toHaveProperty("contentDoc");
@@ -295,18 +400,29 @@ describe("comments", () => {
               content: "dropped",
               createdAt: 0,
             },
+            {
+              id: "orphan reply",
+              parentType: taskType,
+              parentId: "t1",
+              content: "dropped too",
+              createdAt: 0,
+              replyToId: "missing",
+            },
           ],
         },
       }),
     );
     syncDispatch(restored, restoreTrashedTasks({ ids: ["t2"] }));
 
-    expect(commentsOf(restored, "t1")).toEqual(["**live**"]);
+    expect(commentsOf(restored, "t1")).toEqual(["**live**", "reply"]);
     expect(commentsOf(restored, "t2")).toEqual(["trashed"]);
     expect(
       Object.fromEntries(
         allComments(restored).map((c) => [c.content, c.createdBy]),
       ),
-    ).toEqual({ "**live**": "alice", trashed: "importer" });
+    ).toEqual({ "**live**": "alice", reply: "importer", trashed: "importer" });
+    expect(allComments(restored).find((c) => c.id === "reply")?.replyToId).toBe(
+      "**live**",
+    );
   });
 });

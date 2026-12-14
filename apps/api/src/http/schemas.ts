@@ -1142,12 +1142,22 @@ export const CommentSchema = z.object({
   parentType: CommentParentTypeSchema,
   parentId: z.string(),
   content: z.string().describe("Comment text as Markdown"),
+  replyToId: z
+    .string()
+    .nullable()
+    .describe("The top-level comment this replies to; null on a top-level one"),
   createdBy: CreatedBySchema,
   createdAt: z
     .number()
     .int()
     .nonnegative()
     .describe("Creation time as Unix milliseconds"),
+  editedAt: z
+    .number()
+    .int()
+    .nonnegative()
+    .nullable()
+    .describe("Last text change as Unix milliseconds; null if never edited"),
 });
 
 export const CommentParamsSchema = z.object({
@@ -1173,6 +1183,13 @@ export const CreateCommentBodySchema = z
     parentType: CommentParentTypeSchema,
     parentId: z.string().min(1),
     content: z.string().trim().min(1).describe("Comment text as Markdown"),
+    replyToId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        "Comment on the same item to reply to; a reply to a reply joins its thread",
+      ),
   })
   .strict();
 

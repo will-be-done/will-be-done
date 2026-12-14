@@ -110,6 +110,28 @@ test("rejects empty comments and items that take none", async () => {
       )
     ).status,
   ).toBe(400);
+  // Text that derives empty Markdown, like an empty link, is empty too.
+  expect(
+    (
+      await createComment(
+        space.id,
+        { parentType: "task", parentId: task.id, content: "[](x)" },
+        options,
+      )
+    ).status,
+  ).toBe(400);
+  const kept = expectResponseStatus(
+    await createComment(
+      space.id,
+      { parentType: "task", parentId: task.id, content: "Kept" },
+      options,
+    ),
+    201,
+  ).data.comment;
+  expect(
+    (await updateComment(space.id, kept.id, { content: "[](x)" }, options))
+      .status,
+  ).toBe(400);
   expect(
     (
       await createComment(
@@ -138,4 +160,54 @@ test("rejects empty comments and items that take none", async () => {
       )
     ).status,
   ).toBe(404);
+});
+
+test("replies join one thread and go with their comment", async () => {
+  const { space, task, options } = await createTaskFixture(
+    await createAuthorization(),
+  );
+  const onTask = { parentType: "task", parentId: task.id } as const;
+  const create = async (content: string, replyToId?: string) =>
+    expectResponseStatus(
+      await createComment(
+        space.id,
+        { ...onTask, content, ...(replyToId ? { replyToId } : {}) },
+        options,
+      ),
+      201,
+    ).data.comment;
+
+  const top = await create("Top");
+  expect(top).toMatchObject({ replyToId: null, editedAt: null });
+  const reply = await create("Reply", top.id);
+  expect(reply.replyToId).toBe(top.id);
+  // A reply to a reply joins the same thread.
+  expect((await create("Nested", reply.id)).replyToId).toBe(top.id);
+
+  expect(
+    (
+      await createComment(
+        space.id,
+        { ...onTask, content: "Lost", replyToId: "missing" },
+        options,
+      )
+    ).status,
+  ).toBe(404);
+
+  const edited = expectResponseStatus(
+    await updateComment(
+      space.id,
+      reply.id,
+      { content: "Reply, edited" },
+      options,
+    ),
+    200,
+  ).data.comment;
+  expect(edited.editedAt).toBeNumber();
+
+  expect((await deleteComment(space.id, top.id, options)).status).toBe(204);
+  expect(
+    expectResponseStatus(await listComments(space.id, onTask, options), 200)
+      .data.comments,
+  ).toEqual([]);
 });
