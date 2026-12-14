@@ -165,6 +165,7 @@ export function ItemDetails() {
   return (
     <div
       ref={rootRef}
+      data-item-details
       onPointerMove={loadMindmapsRow}
       onFocusCapture={loadMindmapsRow}
       className={cn(

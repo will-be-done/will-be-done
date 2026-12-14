@@ -48,7 +48,7 @@ const keepsKeptItem = (target: Element, kept: Kept) =>
   !!target.closest(
     [
       `[data-focusable-key="${kept.focusKey}"]`,
-      '[data-testid="item-details-panel"]',
+      "[data-item-details]",
       "[data-radix-popper-content-wrapper]",
       '[role="dialog"]',
       '[role="menu"]',

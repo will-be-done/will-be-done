@@ -169,6 +169,20 @@ test("creates projects and moves a task between them", async ({ page }) => {
   await expect(projectSearch).toHaveCount(0);
   await expect(detailsPanel.getByText(destinationProject)).toBeVisible();
   await expect(projectTaskItem(page, taskTitle)).toBeVisible();
+
+  await page.getByRole("button", { name: "Hide item details" }).click();
+  await page.getByRole("button", { name: "Show item details" }).click();
+  await detailsPanel.getByRole("button", { name: "Open in popup" }).click();
+  const popup = page.getByTestId("item-popup");
+  await popup.getByText("Created by").first().click();
+  await popup.getByText(taskTitle).click();
+  await page.keyboard.press("Escape");
+  await popup.getByRole("button", { name: "Close" }).click();
+  await expect(popup).toHaveCount(0);
+  await expect(projectTaskItem(page, taskTitle)).toHaveClass(
+    /ring-2 ring-accent/,
+  );
+
   await page.keyboard.press("KeyO");
   await page.getByLabel("Edit task title").fill(siblingTitle);
   await page.keyboard.press("Enter");
