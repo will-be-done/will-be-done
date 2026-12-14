@@ -166,6 +166,7 @@ export function ItemDetails() {
   return (
     <div
       ref={rootRef}
+      data-item-details
       onPointerMove={allowStorageReads}
       onFocusCapture={allowStorageReads}
       className={cn(

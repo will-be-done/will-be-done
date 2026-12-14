@@ -11,6 +11,7 @@ import { createdByField, keepCreatedBy } from "../traits";
 import { appById, appCanDrop } from "./app";
 import {
   projectSectionItemById,
+  projectSectionItemNeighbors,
   projectSectionItemSiblings,
 } from "./projectSectionItems";
 import { firstProjectSectionChild } from "./projectSections";
@@ -167,19 +168,28 @@ export const createNoteNextToSectionItem = action({
   args: {
     itemId: v.string(),
     position: v.union(v.literal("before"), v.literal("after")),
+    projectSectionId: v.optional(v.string()),
   },
-  handler: function* createNoteNextToSectionItem({ itemId, position }) {
+  handler: function* createNoteNextToSectionItem({
+    itemId,
+    position,
+    projectSectionId,
+  }) {
     const item = yield* projectSectionItemById({ id: itemId });
     if (!item) throw new Error("Item not found");
+    const sectionId = projectSectionId ?? item.projectSectionId;
 
     const note: Note = {
       type: noteType,
       id: uuidv7(),
       title: "",
-      projectSectionId: item.projectSectionId,
+      projectSectionId: sectionId,
       orderToken: generateKeyPositionedBetween(
         item,
-        yield* projectSectionItemSiblings({ itemId }),
+        yield* projectSectionItemNeighbors({
+          itemId,
+          projectSectionId: sectionId,
+        }),
         position,
       ),
       createdAt: Date.now(),

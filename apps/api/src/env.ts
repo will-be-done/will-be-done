@@ -26,6 +26,7 @@ const EnvConfigSchema = Schema.Struct({
   WBD_EMAIL_RESEND_API_KEY: optionalString,
   WBD_EMAIL_FROM: optionalString,
   WBD_EMAIL_PUBLIC_APP_URL: optionalString,
+  WBD_FEEDBACK_EMAIL: optionalString,
   WBD_STORAGE_PATH: withDefault(Schema.String, "/var/lib/will-be-done"),
   WBD_DB_PATH: optionalString,
   WBD_DB_ENGINE: withDefault(

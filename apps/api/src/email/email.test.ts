@@ -47,6 +47,7 @@ import {
   type EmailSender,
 } from "./service";
 import { renderAccountEmail, type EmailPayload } from "./templates";
+import { createFeedbackService } from "./feedback";
 
 const config: EmailConfig = {
   apiKey: "test-only",
@@ -1299,6 +1300,7 @@ describe("real Fastify account endpoints", () => {
     expect(await disabled.getAuthConfig()).toEqual({
       emailEnabled: false,
       googleEnabled: false,
+      feedbackEnabled: false,
     });
     await expectRejection(
       disabled.requestPasswordReset({ email: "test@example.com" }),
@@ -1342,6 +1344,55 @@ describe("real Fastify account endpoints", () => {
     expect((await server.inject(request)).statusCode).toBe(200);
     expect((await server.inject(request)).statusCode).toBe(429);
     expect((await readJobs(db))[0].kind).toBe("verification");
+  });
+});
+
+describe("feedback", () => {
+  test("emails the configured address with the sender as reply-to", async () => {
+    const { db, messages } = await fixture();
+    const sender: EmailSender = {
+      async send(payload) {
+        messages.push(payload);
+        return "sent";
+      },
+    };
+    const feedback = createFeedbackService(sender, {
+      from: config.from,
+      to: "feedback@example.com",
+    });
+    const user = { id: "u1", email: "user@example.com" };
+    const enabled = createAppRouter({
+      mainDB: db,
+      captchaConfig: null,
+      feedback,
+    });
+    expect(
+      (await enabled.createCaller({ user: null }).getAuthConfig())
+        .feedbackEnabled,
+    ).toBe(true);
+    await enabled.createCaller({ user }).sendFeedback({ message: " Broken " });
+    expect(messages).toEqual([
+      {
+        from: config.from,
+        to: "feedback@example.com",
+        replyTo: "user@example.com",
+        subject: "Feedback from user@example.com",
+        text: "Broken\n\nUser ID: u1",
+      },
+    ]);
+    await expectRejection(
+      enabled.createCaller({ user }).sendFeedback({ message: "  " }),
+    );
+    await expectRejection(
+      enabled.createCaller({ user: null }).sendFeedback({ message: "Hi" }),
+    );
+    await expectRejection(
+      createAppRouter({ mainDB: db, captchaConfig: null })
+        .createCaller({ user })
+        .sendFeedback({ message: "Hi" }),
+      "not configured",
+    );
+    expect(messages).toHaveLength(1);
   });
 });
 

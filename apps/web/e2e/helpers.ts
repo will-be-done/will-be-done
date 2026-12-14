@@ -275,7 +275,9 @@ export function projectSidebarLink(
   notDoneCount?: number,
 ): Locator {
   const name = notDoneCount
-    ? new RegExp(`${escapeRegExp(title)}\\s+${notDoneCount}$`)
+    ? new RegExp(
+        `${escapeRegExp(title)}\\s+${notDoneCount}(\\s+More actions)?$`,
+      )
     : new RegExp(escapeRegExp(title));
 
   return page.getByRole("link", { name });

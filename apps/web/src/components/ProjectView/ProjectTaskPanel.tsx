@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
 import { useAsyncSelector } from "@will-be-done/hyperdb/react";
 import {
@@ -36,6 +36,7 @@ import { captureWebAnalytics } from "@/lib/analytics";
 import { ProjectIcon } from "@/components/ui/emoji";
 import { useUndoToast } from "@/store/undo";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useWithKeptItem } from "@/components/ProjectItemsList/keptInPlace.ts";
 
 const ArrowUp = () => (
   <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
@@ -131,10 +132,12 @@ const SectionSection = ({
     });
   }, [section, projectSectionId]);
 
-  const visibleDoneIds = useMemo(() => {
-    if (isShowMore) return doneItemsForDisplay;
-    return doneItemsForDisplay.slice(0, 3);
-  }, [doneItemsForDisplay, isShowMore]);
+  const { todo: todoItems, done: doneItems } = useWithKeptItem(
+    { id: projectSectionId, projectId },
+    itemsForDisplay,
+    doneItemsForDisplay,
+    isShowMore ? Infinity : 3,
+  );
 
   const handleTitleClick = async () => {
     if (!section) return;
@@ -247,7 +250,7 @@ const SectionSection = ({
         className="relative"
       >
         <div className="flex flex-col gap-2">
-          {itemsForDisplay.map((displayData) => (
+          {todoItems.map((displayData) => (
             <PreloadedTaskComp
               key={displayData.listItem.id}
               item={displayData.item}
@@ -262,7 +265,7 @@ const SectionSection = ({
               displayLastScheduleTime
             />
           ))}
-          {visibleDoneIds.map((displayData) => (
+          {doneItems.map((displayData) => (
             <PreloadedTaskComp
               key={displayData.listItem.id}
               item={displayData.item}

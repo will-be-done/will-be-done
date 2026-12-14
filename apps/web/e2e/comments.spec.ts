@@ -115,7 +115,8 @@ test("a viewer reads comments but cannot add, reply, edit, or delete", async ({
   await expect(ownerComments.getByTestId("item-comment")).toHaveCount(1);
   await waitForSpaceOnServer(owner);
 
-  await owner.getByRole("link", { name: "Space settings" }).click();
+  await owner.getByRole("button", { name: "Space menu" }).click();
+  await owner.getByRole("menuitem", { name: "Settings" }).click();
   await owner
     .getByRole("navigation", { name: "Settings" })
     .getByRole("link", { name: "Members", exact: true })

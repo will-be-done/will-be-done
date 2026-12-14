@@ -38,6 +38,7 @@ import {
   type AccountEmailService,
 } from "./email/service";
 
+import type { FeedbackService } from "./email/feedback";
 import { googleRouter } from "./google/router";
 import type { Context } from "effect";
 import { calendarsRouter } from "./calendars/router";
@@ -53,6 +54,8 @@ export interface AppRouterDependencies {
   captchaConfig: CaptchaConfig | null;
   analytics?: BackendAnalytics;
   accountEmail?: AccountEmailService;
+  // Set when WBD_FEEDBACK_EMAIL and email delivery are configured.
+  feedback?: FeedbackService;
   google?: GoogleService;
   // Absent when calendar connections are turned off.
   calendars?: Context.Context<CalendarServices>;
@@ -65,6 +68,7 @@ export function createAppRouter({
   captchaConfig,
   analytics = noopBackendAnalytics,
   accountEmail,
+  feedback,
   google,
   calendars,
   dailyBackgroundEnabled = false,
@@ -108,7 +112,23 @@ export function createAppRouter({
     getAuthConfig: publicProcedure.query(() => ({
       emailEnabled: accountEmail?.enabled ?? false,
       googleEnabled: Boolean(google),
+      feedbackEnabled: Boolean(feedback),
     })),
+    sendFeedback: protectedProcedure
+      .use(enforceRateLimit("feedback"))
+      .input(z.object({ message: z.string().trim().min(1).max(20_000) }))
+      .mutation(async ({ ctx, input }) => {
+        if (!feedback)
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "Feedback email is not configured on this server.",
+          });
+        await feedback.send(
+          { userId: ctx.user.id, email: ctx.user.email },
+          input.message,
+        );
+        return { success: true as const };
+      }),
     getAccount: protectedProcedure.query(async ({ ctx }) => {
       const user = await asyncDispatch(
         mainDB,

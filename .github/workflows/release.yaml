@@ -98,6 +98,7 @@ jobs:
             VERSION=${{ needs.validate-tag.outputs.version }}
             VITE_SENTRY_DSN=${{ secrets.WBD_WEB_SENTRY_DSN }}
             VITE_SENTRY_RELEASE=${{ steps.sentry.outputs.release }}
+            VITE_FEEDBACK_EMAIL=${{ vars.WBD_FEEDBACK_EMAIL }}
 
       - name: Create release summary
         run: |
