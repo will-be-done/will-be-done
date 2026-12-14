@@ -13,7 +13,7 @@ import {
 
 for (const source of ["Inbox", "project"] as const) {
   for (const moveFrom of ["shortcut", "details"] as const) {
-    test(`keeps task focus after moving from ${source} through ${moveFrom}`, async ({
+    test(`keeps a moved task in place until focus leaves it, from ${source} through ${moveFrom}`, async ({
       page,
     }) => {
       const spaceName = uniqueE2EName("E2E Move Focus Space");
@@ -84,24 +84,27 @@ for (const source of ["Inbox", "project"] as const) {
             .click();
         }
         await expect(dialog).toBeHidden();
-        await expect(projectTaskItem(page, title)).toHaveCount(0);
+        const movedItem = projectTaskItem(page, title);
+        await expect(movedItem).toHaveClass(/ring-2 ring-accent/);
+        await expect(movedItem).toContainText(destinationProject);
         await expect(page).toHaveURL(sourceUrl);
       };
 
       await moveTask(movingTitle);
+      await page.keyboard.press("KeyJ");
       await expect(nextItem).toHaveClass(/ring-2 ring-accent/);
-      await expect(nextItem).toBeFocused();
+      await expect(projectTaskItem(page, movingTitle)).toHaveCount(0);
 
       await page.keyboard.press("KeyK");
-      await expect(previousItem).toBeFocused();
-      await page.keyboard.press("KeyJ");
-      await expect(nextItem).toBeFocused();
+      await expect(previousItem).toHaveClass(/ring-2 ring-accent/);
 
       await moveTask(nextTitle);
+      await page.keyboard.press("KeyK");
       await expect(previousItem).toHaveClass(/ring-2 ring-accent/);
-      await expect(previousItem).toBeFocused();
+      await expect(projectTaskItem(page, nextTitle)).toHaveCount(0);
 
       await moveTask(previousTitle);
+      await page.keyboard.press("Escape");
       await expect(page.locator('[data-focusable-key^="task^^"]')).toHaveCount(
         0,
       );
@@ -158,6 +161,9 @@ test("creates projects and moves a task between them", async ({ page }) => {
     .click();
 
   await expect(projectSearch).toHaveCount(0);
+  await expect(detailsPanel.getByText(destinationProject)).toBeVisible();
+  await expect(projectTaskItem(page, taskTitle)).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(projectTaskItem(page, taskTitle)).toHaveCount(0);
   await expect(projectSidebarLink(page, sourceProject, 1)).toHaveCount(0);
   await expect(projectSidebarLink(page, destinationProject, 1)).toBeVisible();

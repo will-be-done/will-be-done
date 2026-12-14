@@ -8,7 +8,7 @@ import {
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { useUnmount } from "../../utils";
 import { parseColumnKey, useFocusStore } from "@/store/focusSlice.ts";
-import { getDOMSiblings } from "@/components/Focus/domNavigation.ts";
+import { keepInPlace } from "@/components/ProjectItemsList/keptInPlace.ts";
 import { hasMultiSelection } from "@/components/Selection/useSelectionActions";
 import { useAsyncSelector } from "@will-be-done/hyperdb/react";
 import {
@@ -58,30 +58,21 @@ export const MoveModal = ({
   const moveToProject = (projectId: string) => {
     const { focusItemKey } = useFocusStore.getState();
     const focusedType = focusItemKey ? parseColumnKey(focusItemKey).type : null;
-    // Project items disappear when moved; daily and stash entries stay in place.
-    // A selection moves its own focus out of the moved items.
-    const isProjectItem =
+    // Daily and stash entries stay in place, and a selection moves its own
+    // focus out of the moved items.
+    if (
+      focusItemKey &&
       !keepsFocus &&
       !hasMultiSelection() &&
       (focusedType === taskType ||
         focusedType === taskTemplateType ||
-        focusedType === noteType);
-    const [previousKey, nextKey] =
-      isProjectItem && focusItemKey
-        ? getDOMSiblings(focusItemKey)
-        : [null, null];
+        focusedType === noteType)
+    ) {
+      keepInPlace(focusItemKey);
+    }
 
     setIsOpen(false);
     handleMove(projectId);
-
-    if (isProjectItem) {
-      const nextFocusKey = nextKey ?? previousKey;
-      if (nextFocusKey) {
-        useFocusStore.getState().focusByKey(nextFocusKey);
-      } else {
-        useFocusStore.getState().resetFocus();
-      }
-    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
