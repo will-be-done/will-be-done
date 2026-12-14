@@ -457,7 +457,10 @@ export function KeyboardShortcutsDialog() {
                 </button>
               </header>
 
-              <ScrollArea rootClassName="min-h-0 flex-1" className="p-3 sm:p-5">
+              <ScrollArea
+                rootClassName="flex min-h-0 flex-1 flex-col"
+                className="min-h-0 flex-1 p-3 sm:p-5"
+              >
                 <div className="grid items-start gap-3 md:grid-cols-2">
                   {(["left", "right"] as const).map((column) => (
                     <div key={column} className="grid gap-3">
