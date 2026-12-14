@@ -46,9 +46,9 @@ files inside comments, copying comments on duplicate or paste.
   does not verify authors. Viewers get no Reply, Edit, Delete, or comment box.
 - Text that derives empty Markdown is refused; the API answers 400.
 - API exposes `createdBy`, `replyToId`, and `editedAt`; not `createdByAgent`.
-- The web client does not preload `comments`. They load in their own
-  component, and the side panel reads them only for the item the pointer or
-  focus has reached, as for the mindmaps row.
+- The web client does not preload `comments`. They load as soon as the
+  details open, in their own component, so the rest of the details never
+  waits for them.
 
 ## Open questions
 

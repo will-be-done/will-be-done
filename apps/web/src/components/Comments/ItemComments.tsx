@@ -28,7 +28,6 @@ import {
   type RichTextEditorHandle,
 } from "@/components/RichText/LazyRichTextEditor";
 import { useDetailsVariant } from "@/components/ItemDetails/detailsVariant";
-import { useStorageReadsAllowed } from "@/components/ItemDetails/storageReads";
 import { useCreatorLabel } from "@/components/ItemDetails/useCreatorLabel";
 import { useCanEditSpace } from "@/components/spaceRoleContext";
 
@@ -356,21 +355,17 @@ function CommentList({ canEdit, ...item }: Item & { canEdit: boolean }) {
 
 export function ItemComments({ parentType, parentId }: Item) {
   const canEdit = useCanEditSpace();
-  // Comments are read from storage, so they load on their own and never hold
-  // up the rest of the details.
-  const canRead = useStorageReadsAllowed(parentId);
-
   return (
     <div data-testid="item-comments" className="space-y-3">
-      {canRead && (
-        <Suspense fallback={null}>
-          <CommentList
-            parentType={parentType}
-            parentId={parentId}
-            canEdit={canEdit}
-          />
-        </Suspense>
-      )}
+      {/* Comments are read from storage; they load on their own and never
+          hold up the rest of the details. */}
+      <Suspense fallback={null}>
+        <CommentList
+          parentType={parentType}
+          parentId={parentId}
+          canEdit={canEdit}
+        />
+      </Suspense>
       {canEdit && (
         <CommentComposer
           key={`${parentType}:${parentId}`}

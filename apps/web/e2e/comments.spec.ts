@@ -5,6 +5,7 @@ import {
   openSpace,
   openTaskDetails,
   signupUser,
+  taskItem,
   uniqueE2EName,
   waitForSpaceOnServer,
 } from "./helpers";
@@ -67,7 +68,8 @@ test("adds, edits, replies to, and deletes a task's comments", async ({
   await page.screenshot({ path: test.info().outputPath("comments.png") });
 
   await page.reload();
-  await openTaskDetails(page, taskTitle);
+  // Comments show as soon as the task is selected, without visiting the panel.
+  await taskItem(page, taskTitle).click();
   await expect(rows).toHaveCount(4);
   await expect(firstThread).toHaveCount(3);
   await expect(threads.nth(1)).toContainText("Second remark edited");
