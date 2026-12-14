@@ -27,3 +27,34 @@ export const useProjectsViewSize = create<ProjectsViewSize>()(
     },
   ),
 );
+
+export type ProjectViewMode = "board" | "list";
+
+type ProjectViewModes = {
+  // Only non-default modes are stored; a missing project shows the board.
+  modes: Record<string, "list">;
+  setProjectViewMode: (projectId: string, mode: ProjectViewMode) => void;
+};
+
+export const useProjectViewModes = create<ProjectViewModes>()(
+  persist(
+    (set) => ({
+      modes: {},
+      setProjectViewMode: (projectId, mode) => {
+        set(({ modes }) => {
+          const { [projectId]: _, ...rest } = modes;
+          return {
+            modes: mode === "list" ? { ...rest, [projectId]: mode } : rest,
+          };
+        });
+      },
+    }),
+    {
+      name: "project-view-modes",
+      storage: createJSONStorage(() => localStorage),
+    },
+  ),
+);
+
+export const useProjectViewMode = (projectId: string): ProjectViewMode =>
+  useProjectViewModes((state) => state.modes[projectId] ?? "board");

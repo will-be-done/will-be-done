@@ -30,7 +30,13 @@ import { useStashDesktopOffset } from "@/components/Stash/useStashDesktopOffset.
 import { ProjectIcon } from "@/components/ui/emoji";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useUndoToast } from "@/store/undo";
-import { Palette } from "lucide-react";
+import { Columns3, List, Palette } from "lucide-react";
+import { cn } from "@/lib/utils.ts";
+import {
+  type ProjectViewMode,
+  useProjectViewMode,
+  useProjectViewModes,
+} from "@/components/ProjectView/ProjectsViewStore.ts";
 import { ProjectAppearance } from "@/components/ProjectView/ProjectAppearance.tsx";
 import { SurfaceBackground } from "@/components/Background/Background.tsx";
 import {
@@ -71,6 +77,40 @@ function useIsSmallScreen() {
   }, []);
   return isSmall;
 }
+
+const ViewModeToggle = ({
+  mode,
+  onChange,
+}: {
+  mode: ProjectViewMode;
+  onChange: (mode: ProjectViewMode) => void;
+}) => (
+  <div className="flex items-center rounded-md bg-content/5 p-0.5">
+    {(
+      [
+        { value: "board", label: "Board view", Icon: Columns3 },
+        { value: "list", label: "List view", Icon: List },
+      ] as const
+    ).map(({ value, label, Icon }) => (
+      <button
+        key={value}
+        type="button"
+        title={label}
+        aria-label={label}
+        aria-pressed={mode === value}
+        onClick={() => onChange(value)}
+        className={cn(
+          "flex size-6 cursor-pointer items-center justify-center rounded transition-colors",
+          mode === value
+            ? "bg-panel text-content shadow-sm"
+            : "text-content-tinted hover:text-content",
+        )}
+      >
+        <Icon className="size-3.5" />
+      </button>
+    ))}
+  </div>
+);
 
 const ProjectDetailContent = ({
   projectId,
@@ -113,6 +153,11 @@ const ProjectDetailContent = ({
 
   const isSmallScreen = useIsSmallScreen();
   const canEdit = useCanEditSpace();
+  const viewMode = useProjectViewMode(projectId);
+  const setProjectViewMode = useProjectViewModes(
+    (state) => state.setProjectViewMode,
+  );
+  const isList = isSmallScreen || viewMode === "list";
 
   if (!project) return null;
 
@@ -120,7 +165,7 @@ const ProjectDetailContent = ({
     <ScrollArea
       data-scroll-restoration-id={scrollRestorationId}
       rootClassName="h-full"
-      className="flex flex-col sm:overflow-y-hidden"
+      className={cn("flex flex-col", !isList && "sm:overflow-y-hidden")}
       id="main-scrollable-area"
     >
       <div className="pointer-events-none absolute top-0 left-0 right-0 z-0 h-4" />
@@ -174,42 +219,50 @@ const ProjectDetailContent = ({
                 </h1>
               </button>
 
-              {canEdit && (
-                <div className="flex flex-shrink-0 items-center gap-3 self-center pl-1">
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <button
-                        type="button"
-                        title="Customize project"
-                        aria-label="Customize project"
-                        className="cursor-pointer text-content-tinted hover:text-content transition-colors flex justify-center items-center"
-                      >
-                        <Palette className="size-4" />
-                      </button>
-                    </PopoverTrigger>
-                    <PopoverContent align="end" className="z-50 w-fit p-3">
-                      <ProjectAppearance
-                        project={project}
-                        background={background}
-                      />
-                    </PopoverContent>
-                  </Popover>
-                  <button
-                    onClick={handleDeleteClick}
-                    type="button"
-                    className="cursor-pointer text-content-tinted hover:text-notice transition-colors flex justify-center items-center"
-                  >
-                    <DeleteIcon />
-                  </button>
-                </div>
-              )}
+              <div className="flex flex-shrink-0 items-center gap-3 self-center pl-1">
+                {!isSmallScreen && (
+                  <ViewModeToggle
+                    mode={viewMode}
+                    onChange={(mode) => setProjectViewMode(project.id, mode)}
+                  />
+                )}
+                {canEdit && (
+                  <>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          title="Customize project"
+                          aria-label="Customize project"
+                          className="cursor-pointer text-content-tinted hover:text-content transition-colors flex justify-center items-center"
+                        >
+                          <Palette className="size-4" />
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent align="end" className="z-50 w-fit p-3">
+                        <ProjectAppearance
+                          project={project}
+                          background={background}
+                        />
+                      </PopoverContent>
+                    </Popover>
+                    <button
+                      onClick={handleDeleteClick}
+                      type="button"
+                      className="cursor-pointer text-content-tinted hover:text-notice transition-colors flex justify-center items-center"
+                    >
+                      <DeleteIcon />
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      {isSmallScreen ? (
-        <div className="w-full">
+      {isList ? (
+        <div className="w-full sm:pr-(--details-inset)">
           <div className="max-w-lg mx-auto px-4 pb-4">
             <ProjectTaskPanel projectId={projectId} embedded />
           </div>
