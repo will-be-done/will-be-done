@@ -5,7 +5,7 @@ change to sync behavior, storage, merge rules, clocks, transport, backup, or
 database hooks must preserve the invariants below. If an invariant must change,
 update this document and the recovery/consistency tests in the same change.
 
-The current sync version is 13, carried over the v4 transport routes. Version 5
+The current sync version is 14, carried over the v4 transport routes. Version 5
 added restore clocks; a v4 client would treat a restored entity as still deleted.
 Version 6 added the server-owned external calendar tables, which a v5 client
 cannot apply. Version 7 added the creation clock set (`rivalCreations`), which a
@@ -27,7 +27,7 @@ folders table or preserve a Project's parent. Version 13 added the
 `createdBy` and `createdByAgent` fields to Tasks, TaskTemplates, Notes,
 Projects, ProjectSections, ChecklistItems, mindmaps, mindmap nodes, and
 attachments, which a v12 client cannot preserve when it writes those rows, and
-the server-owned `member_profiles` table.
+the server-owned `member_profiles` table. Version 14 added the comments table.
 
 ## Required Server-Backup Recovery Guarantee
 

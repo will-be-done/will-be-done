@@ -37,6 +37,7 @@ import {
   trashedTasksTable,
   attachmentsTable,
   itemAttachmentsTable,
+  commentsTable,
   mindmapNodesTable,
   type Project,
   type ProjectSection,
@@ -307,6 +308,7 @@ function setUpDatabases() {
       trashedTasksTable,
       attachmentsTable,
       itemAttachmentsTable,
+      commentsTable,
       mindmapNodesTable,
     ]),
   );
