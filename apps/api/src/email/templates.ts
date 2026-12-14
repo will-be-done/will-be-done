@@ -10,8 +10,9 @@ export interface EmailPayload {
   from: string;
   to: string;
   subject: string;
-  html: string;
+  html?: string;
   text: string;
+  replyTo?: string;
 }
 
 function escapeHtml(value: string): string {

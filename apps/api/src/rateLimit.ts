@@ -12,6 +12,7 @@ export type RateLimitPolicy =
   | "calendarRefresh"
   | "accountEmailSend"
   | "accountEmailConsume"
+  | "feedback"
   | "spaceInvite"
   | "spaceInviteConsume"
   | "spacePublicLinkOpen";
@@ -30,6 +31,7 @@ const defaultPolicies: Record<RateLimitPolicy, PolicyConfig> = {
   googlePoll: { max: 120, timeWindow: "1 minute", identity: "ip" },
   accountEmailSend: { max: 10, timeWindow: "5 minutes", identity: "ip" },
   accountEmailConsume: { max: 10, timeWindow: "5 minutes", identity: "ip" },
+  feedback: { max: 5, timeWindow: "1 hour", identity: "user" },
   spaceInvite: { max: 30, timeWindow: "1 hour", identity: "user" },
   spaceInviteConsume: { max: 20, timeWindow: "5 minutes", identity: "ip" },
   spacePublicLinkOpen: { max: 60, timeWindow: "5 minutes", identity: "ip" },
