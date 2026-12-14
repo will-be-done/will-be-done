@@ -11,6 +11,11 @@ import { getCaptchaConfig } from "./captcha/types";
 import { MainDatabase } from "./db/mainDatabase";
 import { parseEmailConfig } from "./email/config";
 import {
+  createFeedbackService,
+  parseFeedbackEmail,
+  type FeedbackService,
+} from "./email/feedback";
+import {
   createAccountEmailService,
   createEmailWorker,
   createResendSender,
@@ -73,18 +78,25 @@ export class AccountEmail extends Context.Service<
   | {
       readonly service: ReturnType<typeof createAccountEmailService>;
       readonly worker: ReturnType<typeof createEmailWorker>;
+      readonly feedback?: FeedbackService;
     }
   | undefined
 >()("@will-be-done/api/AccountEmail") {
   static readonly layer = Layer.effect(
     AccountEmail,
     Effect.gen(function* () {
-      const config = parseEmailConfig(yield* AppEnv);
+      const env = yield* AppEnv;
+      const config = parseEmailConfig(env);
       if (!config) return undefined;
       const mainDB = yield* MainDatabase;
+      const sender = createResendSender(config.apiKey);
+      const feedbackTo = parseFeedbackEmail(env);
       return {
         service: createAccountEmailService(mainDB, config),
-        worker: createEmailWorker(mainDB, createResendSender(config.apiKey)),
+        worker: createEmailWorker(mainDB, sender),
+        feedback: feedbackTo
+          ? createFeedbackService(sender, { from: config.from, to: feedbackTo })
+          : undefined,
       };
     }),
   );
@@ -131,6 +143,7 @@ export class ApiServer extends Context.Service<
               mainDB,
               captchaConfig: getCaptchaConfig(),
               accountEmail: accountEmail?.service,
+              feedback: accountEmail?.feedback,
               analytics,
               calendars,
               dailyBackgroundEnabled: Boolean(env.WBD_UNSPLASH_ACCESS_KEY),

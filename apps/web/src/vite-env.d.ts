@@ -11,6 +11,7 @@ declare global {
     readonly VITE_POSTHOG_HOST?: string;
     readonly VITE_POSTHOG_UI_HOST?: string;
     readonly VITE_DEMO_MODE?: string;
+    readonly VITE_FEEDBACK_EMAIL?: string;
   }
 
   interface ImportMeta {
