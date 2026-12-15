@@ -118,23 +118,27 @@ const checklistItemsOfParents = selector({
 // The first todo tasks of the stash in its order, reading entries page by page
 // so a large stash is not read whole. hasMore says whether more todo tasks may
 // follow.
-const stashTodoPage = selector({
+export const stashTodoPage = selector({
   name: "mcpStashTodoPage",
   args: { limit: v.number() },
   handler: function* ({ limit }) {
     const pageSize = 200;
     const found: Task[] = [];
-    let after: string | null = null;
+    // Entries can share an orderToken, so the next page starts at the last
+    // token again and skips the entries already read there.
+    let cursor: string | null = null;
+    let readAtCursor = new Set<string>();
     for (;;) {
-      const cursor: string | null = after;
-      const entries: StashEntry[] =
-        cursor === null
-          ? yield* selectFrom(stashEntriesTable, "byTokenOrdered").limit(
-              pageSize,
-            )
-          : yield* selectFrom(stashEntriesTable, "byTokenOrdered")
-              .where((q) => q.gt("orderToken", cursor))
-              .limit(pageSize);
+      const token: string | null = cursor;
+      const query = selectFrom(stashEntriesTable, "byTokenOrdered");
+      const requested = pageSize + readAtCursor.size;
+      const page: StashEntry[] =
+        token === null
+          ? yield* query.limit(requested)
+          : yield* query
+              .where((q) => q.gte("orderToken", token))
+              .limit(requested);
+      const entries = page.filter((entry) => !readAtCursor.has(entry.id));
       if (entries.length === 0) return { tasks: found, hasMore: false };
       const tasks = yield* selectFrom(tasksTable, "byId").where((q) =>
         entries.map((entry) => q.eq("id", entry.taskId)),
@@ -146,8 +150,13 @@ const stashTodoPage = selector({
         if (found.length === limit) return { tasks: found, hasMore: true };
         found.push(task);
       }
-      if (entries.length < pageSize) return { tasks: found, hasMore: false };
-      after = entries.at(-1)!.orderToken;
+      if (page.length < requested) return { tasks: found, hasMore: false };
+      const last = entries.at(-1)!.orderToken;
+      if (last !== cursor) readAtCursor = new Set();
+      for (const entry of entries) {
+        if (entry.orderToken === last) readAtCursor.add(entry.id);
+      }
+      cursor = last;
     }
   },
 });

@@ -33,8 +33,7 @@ mindmaps through MCP, MCP prompts and resources. See Next.
 - One HyperDB action per write batch: a bad entry rolls back the whole batch.
 - `spaceId` is optional; with several spaces the error lists them.
 - MCP follows space roles like v1: viewers only read, calls record the member
-  profile, recurring generation skips viewers. Today a viewer can write
-  through MCP; fix that first.
+  profile, recurring generation skips viewers.
 - `agents` (id, userId, name, createdAt, deletedAt) lives in the main DB, so
   the server alone decides who exists. Each MCP call writes a server-owned
   `agent_profiles` row into the space, like `member_profiles`, so devices name
