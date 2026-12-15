@@ -445,6 +445,10 @@ describe("comments", () => {
     comment(db, "t1", "Both ![f2.png](wbd-attachment:f2) and more");
     syncDispatch(db, deleteAttachments({ ids: ["f2"] }));
     expect(commentsOf(db, "t1").join()).not.toContain("wbd-attachment");
+    const stripped = allComments(db).find(
+      (c) => c.id === "Both ![f2.png](wbd-attachment:f2) and more",
+    );
+    expect(stripped?.editedAt).toBeTypeOf("number");
 
     // Deleting a comment, or its item, unlinks its files.
     syncDispatch(

@@ -867,6 +867,7 @@ function* removeInlineReferences(
           comment.contentDoc ?? seedRichTextDoc(comment.content, "content"),
           ids,
         ),
+        editedAt: Date.now(),
       }),
     ]);
     return;

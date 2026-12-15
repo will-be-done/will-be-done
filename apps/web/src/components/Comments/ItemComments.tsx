@@ -218,6 +218,16 @@ function CommentComposer({
     key: 0,
   });
   const isReply = replyToId !== undefined;
+  // A file enters the text only once it is stored; posting before that would
+  // reset the editor and drop it.
+  const [storingFiles, setStoringFiles] = useState(0);
+  const attachFiles = useCallback(
+    (files: File[]) => {
+      setStoringFiles((n) => n + 1);
+      return addFiles(files).finally(() => setStoringFiles((n) => n - 1));
+    },
+    [addFiles],
+  );
 
   const saveDraft = useCallback((doc: string) => {
     draftRef.current = doc;
@@ -234,7 +244,14 @@ function CommentComposer({
   const post = () => {
     editorRef.current?.flush();
     const contentDoc = draftRef.current;
-    if (postingRef.current || !contentDoc || isBlank(contentDoc)) return;
+    if (
+      postingRef.current ||
+      storingFiles > 0 ||
+      !contentDoc ||
+      isBlank(contentDoc)
+    ) {
+      return;
+    }
     // The comment box empties at once and gets the draft back on failure. A
     // reply box keeps its draft until the reply is saved, then closes.
     if (isReply) postingRef.current = true;
@@ -275,7 +292,7 @@ function CommentComposer({
             else editorRef.current?.blur();
           }}
           autoFocus={isReply}
-          attachFiles={addFiles}
+          attachFiles={attachFiles}
           placeholder={isReply ? "Reply" : "Add a comment"}
           ariaLabel={isReply ? "New reply" : "New comment"}
           className="min-h-[1.5rem]"
@@ -306,7 +323,7 @@ function CommentComposer({
           onClick={post}
           className={cn(
             "cursor-pointer rounded-md border border-border px-2 py-0.5 text-xs font-medium text-content-tinted transition-colors hover:bg-task-panel-hover hover:text-content",
-            isEmpty && "opacity-50",
+            (isEmpty || storingFiles > 0) && "opacity-50",
           )}
         >
           {isReply ? "Reply" : "Comment"}

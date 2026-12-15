@@ -141,9 +141,12 @@ test("comments show their files, which stay out of the item's files", async ({
 
   const row = comments.getByTestId("item-comment");
   const image = row.locator('img[alt="shot.png"]');
-  await expect
-    .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
-    .toBe(160);
+  expect(
+    await image.evaluate(async (img: HTMLImageElement) => {
+      await img.decode();
+      return img.naturalWidth;
+    }),
+  ).toBe(160);
   await expect(row.getByRole("button", { name: "notes.txt" })).toBeVisible();
   await comments.screenshot({
     path: test.info().outputPath("comment-files.png"),
