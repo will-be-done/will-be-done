@@ -110,7 +110,7 @@ session lives in the process and any instance can answer. `GET`/`DELETE`
 return 405.
 
 Only an **agent's** token works here. An agent is a row in the main DB's
-`agents` table, created under Settings → API tokens → AI assistants, with a
+`agents` table, created under Settings → API tokens and MCP → AI assistants, with a
 token whose `agentId` points to it. A plain API token gets a 401 that says
 where to create one. This is what lets every MCP write record its agent:
 `openSpace` adds the agent to the `currentUser` trait, so new rows get

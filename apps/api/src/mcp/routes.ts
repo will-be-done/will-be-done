@@ -63,7 +63,7 @@ export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (
     if (!agent || agent.deletedAt !== undefined) {
       return unauthorized(
         reply,
-        "This token is not an AI assistant's. Create one under Settings → API tokens → AI assistants.",
+        "This token is not an AI assistant's. Create one under Settings → API tokens and MCP → AI assistants.",
       );
     }
 

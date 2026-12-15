@@ -62,7 +62,7 @@ test("syncs API token writes and rejects the token after revocation", async ({
 
   const { spaceId } = await waitForSpaceOnServer(page);
 
-  const settings = await openSpaceSettings(page, "API tokens");
+  const settings = await openSpaceSettings(page, "API tokens and MCP");
   await settings.getByRole("button", { name: "Create token" }).click();
 
   const revealedToken = settings.locator("code[title]");
@@ -110,7 +110,7 @@ test("syncs API token writes and rejects the token after revocation", async ({
 
   await expect(taskItem(page, taskTitle)).toBeVisible();
 
-  const reopenedSettings = await openSpaceSettings(page, "API tokens");
+  const reopenedSettings = await openSpaceSettings(page, "API tokens and MCP");
   const tokenCode = reopenedSettings
     .locator("code")
     .filter({ hasText: token!.slice(-8) });
@@ -372,7 +372,7 @@ test("does not show the prior user's cached tokens after account switching", asy
     localStorage.getItem("auth_token"),
   );
   expect(firstToken).toBeTruthy();
-  let settings = await openSpaceSettings(page, "API tokens");
+  let settings = await openSpaceSettings(page, "API tokens and MCP");
   await expect(
     settings.locator("code").filter({ hasText: firstToken!.slice(-8) }),
   ).toBeVisible();
@@ -389,7 +389,7 @@ test("does not show the prior user's cached tokens after account switching", asy
   );
   expect(secondToken).toBeTruthy();
 
-  settings = await openSpaceSettings(page, "API tokens");
+  settings = await openSpaceSettings(page, "API tokens and MCP");
   await expect(
     settings.locator("code").filter({ hasText: secondToken!.slice(-8) }),
   ).toBeVisible();
