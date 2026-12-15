@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { Bot, Check, Copy, LoaderCircle, Plus, Trash2 } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useTRPC } from "@/lib/trpc";
 import { SettingsGroup, SettingsRow, settingsButtonClass } from "./SettingsUI";
 
@@ -79,9 +80,11 @@ function CopyBlock({ label, value }: { label: string; value: string }) {
           )}
         </button>
       </div>
-      <pre className="overflow-x-auto rounded-lg bg-black/30 px-3 py-2 font-mono text-[11px] leading-relaxed text-content select-all">
-        {value}
-      </pre>
+      <ScrollArea rootClassName="rounded-lg bg-black/30" className="px-3 py-2">
+        <pre className="w-max font-mono text-[11px] leading-relaxed text-content select-all">
+          {value}
+        </pre>
+      </ScrollArea>
       {failed && (
         <p className="text-[12px] text-red-400">
           Could not copy. Select the text and copy it manually.
@@ -95,6 +98,7 @@ export function AgentSection() {
   const trpc = useTRPC();
   const [name, setName] = useState("");
   const [created, setCreated] = useState<{
+    id: string;
     name: string;
     token: string;
   } | null>(null);
@@ -104,7 +108,7 @@ export function AgentSection() {
   const createMutation = useMutation(
     trpc.createAgent.mutationOptions({
       onSuccess: async (agent) => {
-        setCreated({ name: agent.name, token: agent.token });
+        setCreated({ id: agent.id, name: agent.name, token: agent.token });
         setName("");
         await agentsQuery.refetch();
       },
@@ -113,7 +117,8 @@ export function AgentSection() {
 
   const deleteMutation = useMutation(
     trpc.deleteAgent.mutationOptions({
-      onSuccess: async () => {
+      onSuccess: async (_, { agentId }) => {
+        setCreated((current) => (current?.id === agentId ? null : current));
         await agentsQuery.refetch();
       },
     }),

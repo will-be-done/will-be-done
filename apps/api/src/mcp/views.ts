@@ -443,16 +443,26 @@ export async function renderProjects(db: SpaceDatabase) {
   return lines.join("\n");
 }
 
-export async function renderProject(db: SpaceDatabase, projectId: string) {
+// A page continues one section of a project view cut by its item cap.
+export async function renderProject(
+  db: SpaceDatabase,
+  projectId: string,
+  page?: { sectionId: string; offset: number },
+) {
   const project = await selectAsync(db, {
     selector: projectById,
     args: { id: projectId },
   });
   if (!project) throw new ResourceNotFoundError("Project");
-  const sections = await selectAsync(db, {
-    selector: projectSectionsByProjectIds,
-    args: { projectIds: [projectId] },
-  });
+  const sections = (
+    await selectAsync(db, {
+      selector: projectSectionsByProjectIds,
+      args: { projectIds: [projectId] },
+    })
+  ).filter((section) => !page || section.id === page.sectionId);
+  if (page && sections.length === 0) {
+    throw new ResourceNotFoundError("Section");
+  }
   const { tasks, templates, notes } = await selectAsync(db, {
     selector: todoItemsOfSections,
     args: { ids: sections.map((section) => section.id) },
@@ -502,10 +512,16 @@ export async function renderProject(db: SpaceDatabase, projectId: string) {
       a.orderToken < b.orderToken ? -1 : a.orderToken > b.orderToken ? 1 : 0,
     );
     lines.push(`## ${section.title} (${section.id}) · ${rows.length} items`);
-    const shown = rows.slice(0, Math.max(budget, 0));
+    const start = page?.offset ?? 0;
+    const shown = rows.slice(start, start + Math.max(budget, 0));
     budget -= shown.length;
     lines.push(...shown.map((row) => row.line));
-    lines.push(...moreLine(rows.length - shown.length, "use search"));
+    lines.push(
+      ...moreLine(
+        rows.length - start - shown.length,
+        `get_project with sectionId ${section.id} and offset ${start + shown.length}`,
+      ),
+    );
   }
   return lines.join("\n");
 }

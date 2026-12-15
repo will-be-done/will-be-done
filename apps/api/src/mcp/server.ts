@@ -161,12 +161,25 @@ export function createMcpServer(caller: McpCaller) {
     {
       title: "Get project",
       description:
-        "One project with every section and its todo tasks, notes and recurring templates, in display order.",
-      inputSchema: { ...spaceIdField, projectId: z.string() },
+        "One project with every section and its todo tasks, notes and recurring templates, in display order. A long project is cut off; sectionId with offset continues one section where it says.",
+      inputSchema: {
+        ...spaceIdField,
+        projectId: z.string(),
+        sectionId: z.string().optional(),
+        offset: z.number().int().min(0).optional(),
+      },
       annotations: readOnly,
     },
-    ({ spaceId, projectId }) =>
-      run(spaceId, (db) => renderProject(db, projectId)),
+    ({ spaceId, projectId, sectionId, offset }) =>
+      run(spaceId, (db) =>
+        renderProject(
+          db,
+          projectId,
+          sectionId === undefined
+            ? undefined
+            : { sectionId, offset: offset ?? 0 },
+        ),
+      ),
   );
 
   server.registerTool(

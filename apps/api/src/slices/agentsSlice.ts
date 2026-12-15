@@ -32,6 +32,9 @@ export const listUserAgents = selector({
     )) as Token[];
 
     const lastUsedAt = new Map<string, string>();
+    // A password reset revokes every token but keeps agents for attribution;
+    // an agent without a token is no longer connected.
+    const connected = new Set(tokens.flatMap((token) => token.agentId ?? []));
     for (const token of tokens) {
       if (token.agentId === undefined || token.lastUsedAt === undefined) {
         continue;
@@ -43,7 +46,9 @@ export const listUserAgents = selector({
     }
 
     return agents
-      .filter((agent) => agent.deletedAt === undefined)
+      .filter(
+        (agent) => agent.deletedAt === undefined && connected.has(agent.id),
+      )
       .sort(
         (a, b) =>
           b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id),
@@ -63,8 +68,10 @@ export const createAgent = action({
   handler: function* createAgent({ userId, name }) {
     const createdAt = new Date().toISOString();
     const agent: Agent = { id: uuidv7(), userId, name, createdAt };
+    // Not uuidv7: in the same millisecond it would share the public agent ID's
+    // timestamp and counter, leaving only 32 random bits.
     const token: Token = {
-      id: uuidv7(),
+      id: crypto.randomUUID(),
       userId,
       createdAt,
       agentId: agent.id,

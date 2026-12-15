@@ -505,7 +505,7 @@ must never expose a partially applied logical sync response.
   never create a DailyList tombstone.
 - Server-owned tables have a server writer and no client action that writes
   them: the calendar fetcher for `external_calendars` and `external_events`,
-  sync session creation and v1 requests for `member_profiles`, which
+  sync session creation, v1 requests, and MCP calls for `member_profiles`, which
   record the caller's current email, and MCP calls for `agent_profiles`. The server still merges uploaded rows for them, because server
   backup recovery resends canonical rows clients received, and the next fetch
   corrects anything stale. Backup load and export skip them, so a restore

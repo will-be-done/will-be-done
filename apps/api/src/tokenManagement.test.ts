@@ -9,6 +9,7 @@ import { authenticateBearerToken } from "./services/authentication";
 import {
   getTokenById,
   register,
+  revokeAllUserTokens,
   tokensTable,
   usersTable,
 } from "./slices/authSlice";
@@ -116,6 +117,11 @@ describe("token management", () => {
       name: "Claude",
       deletedAt: expect.any(String),
     });
+
+    // A password reset revokes every token; the assistant is no longer listed.
+    await firstCaller.createAgent({ name: "Cursor" });
+    syncDispatch(mainDB, revokeAllUserTokens({ userId: first.userId }));
+    expect(await firstCaller.listAgents()).toEqual([]);
   });
 
   test("does not allow deleting another user's token", async () => {

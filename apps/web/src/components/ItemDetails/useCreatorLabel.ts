@@ -25,7 +25,7 @@ export function useAgentLabel(createdByAgent: string | undefined) {
     args: {},
     defaultValue: [],
   });
-  if (!createdByAgent || agents.length === 0) return null;
+  if (!createdByAgent) return null;
   return (
     agents.find((agent) => agent.id === createdByAgent)?.name ?? "AI assistant"
   );

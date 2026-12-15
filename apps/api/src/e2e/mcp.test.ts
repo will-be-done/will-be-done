@@ -226,6 +226,14 @@ test("plans a day through bulk tools and reads it back", async () => {
   expect(projectView.text).toContain(
     `## ${projectSection.title} (${projectSection.id}) · 1 items\n- [ ] Inbox thought (${thoughtId}) · stash`,
   );
+  // A cut-off section continues from an offset.
+  const rest = await call(client, "get_project", {
+    projectId: project.id,
+    sectionId: projectSection.id,
+    offset: 1,
+  });
+  expect(rest.text).toContain(`(${projectSection.id}) · 1 items`);
+  expect(rest.text).not.toContain(thoughtId);
 
   const items = await call(client, "get_items", { ids: [specId, "missing"] });
   expect(items.text).toContain("checklist:\n- [ ] Outline");
