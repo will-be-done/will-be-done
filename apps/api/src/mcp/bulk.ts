@@ -24,7 +24,6 @@ import {
   projectFolderById,
   projectSectionsByProjectIds,
   projectSectionById,
-  projectSectionItems,
   projectSectionsByProjectId,
   removeFromDailyList,
   removeFromStash,
@@ -53,9 +52,15 @@ import { replaceTask } from "../services/tasks";
 
 // Each tool dispatches one action for its whole batch, so a failing entry
 // rolls back every entry before it.
+// An entry is its index in the batch, or a path such as "project #2, section
+// #1, task #3" inside a nested create.
+type Entry = number | string;
+
 export class BatchEntryError extends BadRequestError {
-  constructor(index: number, message: string) {
-    super(`Nothing was applied. Entry #${index + 1}: ${message}`);
+  constructor(entry: Entry, message: string) {
+    super(
+      `Nothing was applied. ${typeof entry === "number" ? `Entry #${entry + 1}` : entry}: ${message}`,
+    );
   }
 }
 
@@ -139,7 +144,7 @@ function* requireTask(index: number, id: string): ActionGenerator<Task> {
   return task;
 }
 
-function* createOneTask(index: number, draft: NewTask): ActionGenerator<Task> {
+function* createOneTask(index: Entry, draft: NewTask): ActionGenerator<Task> {
   const sectionId = draft.sectionId ?? (yield* inboxProjectSectionId({}));
   if (!(yield* projectSectionById({ id: sectionId }))) {
     throw new BatchEntryError(index, `section ${sectionId} not found`);
@@ -276,6 +281,36 @@ export const changeSchedules = action({
   },
 });
 
+// The section's last item without reading the section: the last two rows of
+// each item table, in case one of them is the task being moved.
+function* lastOrderTokenOfSection(sectionId: string, movingId: string) {
+  const lastOf = <T extends { id: string; orderToken: string }>(rows: T[]) =>
+    rows.find((row) => row.id !== movingId)?.orderToken;
+  const tokens = [
+    lastOf(
+      yield* selectFrom(tasksTable, "byProjectSectionIdOrderStates")
+        .where((q) => q.eq("projectSectionId", sectionId).eq("state", "todo"))
+        .order("desc")
+        .limit(2),
+    ),
+    lastOf(
+      yield* selectFrom(taskTemplatesTable, "byProjectSectionIdOrderStates")
+        .where((q) => q.eq("projectSectionId", sectionId))
+        .order("desc")
+        .limit(2),
+    ),
+    lastOf(
+      yield* selectFrom(notesTable, "byProjectSectionIdOrder")
+        .where((q) => q.eq("projectSectionId", sectionId))
+        .order("desc")
+        .limit(2),
+    ),
+  ].filter((token) => token !== undefined);
+  return tokens.length === 0
+    ? null
+    : tokens.reduce((max, token) => (token > max ? token : max));
+}
+
 export const moveTasks = action({
   name: "mcpMoveTasks",
   args: { moves: v.array(v.pass<TaskMove>()) },
@@ -288,17 +323,12 @@ export const moveTasks = action({
       if (!(yield* projectSectionById({ id: move.sectionId }))) {
         throw new BatchEntryError(index, `section ${move.sectionId} not found`);
       }
-      const last = (yield* projectSectionItems({
-        projectSectionId: move.sectionId,
-      }))
-        .filter((item) => item.id !== task.id)
-        .at(-1);
       yield* updateTask({
         id: task.id,
         task: {
           projectSectionId: move.sectionId,
           orderToken: generateJitteredKeyBetween(
-            last?.orderToken ?? null,
+            yield* lastOrderTokenOfSection(move.sectionId, task.id),
             null,
           ),
         },
@@ -318,7 +348,7 @@ export const deleteTasks = action({
 
 // Folders and projects both hold children in the sidebar tree; the inbox
 // stays out of it.
-function* requireTreeParent(index: number, parentId: string) {
+function* requireTreeParent(index: Entry, parentId: string) {
   const project = yield* projectById({ id: parentId });
   if (project && !project.isInbox) return;
   if (yield* projectFolderById({ id: parentId })) return;
@@ -342,7 +372,7 @@ function* moveInTree(index: number, id: string, parentId: string | null) {
 }
 
 function* createOneProject(
-  index: number,
+  index: Entry,
   draft: NewProject,
   position: "prepend" | "append",
 ): ActionGenerator<string> {
@@ -365,14 +395,17 @@ function* createOneProject(
   });
   yield* deleteProjectSections({ ids: defaults.map((s) => s.id) });
 
-  let taskIndex = 0;
-  for (const sectionDraft of draft.sections) {
+  const prefix = typeof index === "number" ? "" : `${index}, `;
+  for (const [sectionIndex, sectionDraft] of draft.sections.entries()) {
     const section = yield* createProjectSection({
       sectionDraft: { projectId: project.id, title: sectionDraft.title },
       position: "append",
     });
-    for (const task of sectionDraft.tasks ?? []) {
-      yield* createOneTask(taskIndex++, { ...task, sectionId: section.id });
+    for (const [taskIndex, task] of (sectionDraft.tasks ?? []).entries()) {
+      yield* createOneTask(
+        `${prefix}section #${sectionIndex + 1}, task #${taskIndex + 1}`,
+        { ...task, sectionId: section.id },
+      );
     }
   }
   return project.id;
@@ -400,7 +433,7 @@ export const createFolderWithProjects = action({
     // Appended, so the projects keep the order they were given in.
     for (const [index, project] of (draft.projects ?? []).entries()) {
       yield* createOneProject(
-        index,
+        `project #${index + 1}`,
         { ...project, parentId: folder.id },
         "append",
       );

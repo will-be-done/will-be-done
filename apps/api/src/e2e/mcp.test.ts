@@ -179,7 +179,7 @@ test("plans a day through bulk tools and reads it back", async () => {
   });
   expect(agenda.text).toContain("## 2026-12-03 Thu\n- [ ] Write spec");
   expect(agenda.text).toContain("## 2026-12-04 Fri · free");
-  expect(agenda.text).toContain("## Stash · 1\n- [ ] Buy milk");
+  expect(agenda.text).toContain("## Stash\n- [ ] Buy milk");
 
   const scheduled = await call(client, "schedule_tasks", {
     changes: [
@@ -339,6 +339,28 @@ test("organizes projects into folders and deletes into the trash", async () => {
   const { space, project, projectSection, options } =
     await createSectionFixture(authorization);
   const { client } = await connectAgent(authorization);
+
+  expect(
+    await call(client, "create_folder", {
+      title: "Broken",
+      projects: [
+        { title: "Fine" },
+        {
+          title: "Bad",
+          sections: [
+            { title: "A" },
+            {
+              title: "B",
+              tasks: [{ title: "Ok" }, { title: "T", time: "09:00" }],
+            },
+          ],
+        },
+      ],
+    }),
+  ).toEqual({
+    isError: true,
+    text: "Nothing was applied. project #2, section #2, task #2: time needs a date",
+  });
 
   const folder = await call(client, "create_folder", {
     title: "Work",

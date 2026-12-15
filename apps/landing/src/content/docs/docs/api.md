@@ -175,6 +175,8 @@ Every self-hosted server serves MCP at `/api/mcp`, with no extra setup.
 3. Check that the server answers with the assistant's token:
 
    ```sh
+   WBD_SERVER_URL="http://localhost:3000"
+   WBD_API_TOKEN="THE_ASSISTANT_TOKEN"
    curl --fail-with-body \
    	-X POST \
    	-H "Authorization: Bearer $WBD_API_TOKEN" \

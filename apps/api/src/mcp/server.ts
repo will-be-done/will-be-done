@@ -86,6 +86,22 @@ function text(value: string): CallToolResult {
   return { content: [{ type: "text", text: value }] };
 }
 
+// The write has committed by the time its result is read back. A failed read
+// must not look like a failed write, or the assistant would repeat a create.
+async function readBack(
+  done: string,
+  render: () => Promise<string>,
+  ids: string[] = [],
+) {
+  try {
+    return `${done}:\n${await render()}`;
+  } catch (error) {
+    console.error("MCP read-back failed", error);
+    const created = ids.length ? ` (${ids.join(", ")})` : "";
+    return `${done}${created}. The change is saved, but reading it back failed; do not repeat the call.`;
+  }
+}
+
 function toolError(error: unknown): CallToolResult {
   if (
     error instanceof BadRequestError ||
@@ -241,7 +257,11 @@ export function createMcpServer(caller: McpCaller) {
         spaceId,
         async (db) => {
           const ids = await asyncDispatch(db, createTasks({ tasks }));
-          return `Created ${ids.length} tasks:\n${await renderTasks(db, ids)}`;
+          return readBack(
+            `Created ${ids.length} tasks`,
+            () => renderTasks(db, ids),
+            ids,
+          );
         },
         writeCall,
       ),
@@ -276,10 +296,12 @@ export function createMcpServer(caller: McpCaller) {
         spaceId,
         async (db) => {
           await asyncDispatch(db, updateTasks({ updates }));
-          return `Updated ${updates.length} tasks:\n${await renderTasks(
-            db,
-            updates.map((update) => update.id),
-          )}`;
+          return readBack(`Updated ${updates.length} tasks`, () =>
+            renderTasks(
+              db,
+              updates.map((update) => update.id),
+            ),
+          );
         },
         writeCall,
       ),
@@ -312,10 +334,12 @@ export function createMcpServer(caller: McpCaller) {
         spaceId,
         async (db) => {
           await asyncDispatch(db, changeSchedules({ changes }));
-          return `Changed ${changes.length} tasks:\n${await renderTasks(
-            db,
-            changes.map((change) => change.id),
-          )}`;
+          return readBack(`Changed ${changes.length} tasks`, () =>
+            renderTasks(
+              db,
+              changes.map((change) => change.id),
+            ),
+          );
         },
         writeCall,
       ),
@@ -341,10 +365,12 @@ export function createMcpServer(caller: McpCaller) {
         spaceId,
         async (db) => {
           await asyncDispatch(db, moveTasks({ moves }));
-          return `Moved ${moves.length} tasks:\n${await renderTasks(
-            db,
-            moves.map((move) => move.id),
-          )}`;
+          return readBack(`Moved ${moves.length} tasks`, () =>
+            renderTasks(
+              db,
+              moves.map((move) => move.id),
+            ),
+          );
         },
         writeCall,
       ),
@@ -500,7 +526,11 @@ export function createMcpServer(caller: McpCaller) {
             db,
             createProjectWithTasks({ project }),
           );
-          return `Created project:\n${await renderProject(db, projectId)}`;
+          return readBack(
+            `Created project`,
+            () => renderProject(db, projectId),
+            [projectId],
+          );
         },
         writeCall,
       ),
@@ -524,8 +554,13 @@ export function createMcpServer(caller: McpCaller) {
       run(
         spaceId,
         async (db) => {
-          await asyncDispatch(db, createFolderWithProjects({ folder }));
-          return `Created folder:\n${await renderProjects(db)}`;
+          const folderId = await asyncDispatch(
+            db,
+            createFolderWithProjects({ folder }),
+          );
+          return readBack(`Created folder`, () => renderProjects(db), [
+            folderId,
+          ]);
         },
         writeCall,
       ),
@@ -566,7 +601,9 @@ export function createMcpServer(caller: McpCaller) {
         spaceId,
         async (db) => {
           await asyncDispatch(db, updateProjects({ updates }));
-          return `Updated ${updates.length} projects:\n${await renderProjects(db)}`;
+          return readBack(`Updated ${updates.length} projects`, () =>
+            renderProjects(db),
+          );
         },
         writeCall,
       ),
@@ -597,7 +634,9 @@ export function createMcpServer(caller: McpCaller) {
         spaceId,
         async (db) => {
           await asyncDispatch(db, updateFolders({ updates }));
-          return `Updated ${updates.length} folders:\n${await renderProjects(db)}`;
+          return readBack(`Updated ${updates.length} folders`, () =>
+            renderProjects(db),
+          );
         },
         writeCall,
       ),

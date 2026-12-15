@@ -21,7 +21,6 @@ import {
   projectTreeNodeOf,
   searchSpace,
   stashEntriesTable,
-  stashTasksByState,
   taskTemplatesTable,
   taskTemplateType,
   taskType,
@@ -31,6 +30,7 @@ import {
   type Comment,
   type CommentParentType,
   type ProjectTreeNode,
+  type StashEntry,
   type Task,
 } from "@will-be-done/slices/space";
 import { getCurrentUser, type Creator } from "@will-be-done/slices/traits";
@@ -99,14 +99,56 @@ const todoItemsOfSections = selector({
   },
 });
 
-const checklistItemsOfTasks = selector({
-  name: "mcpChecklistItemsOfTasks",
-  args: idsArg,
-  handler: function* ({ ids }) {
-    if (ids.length === 0) return [];
-    return yield* selectFrom(checklistItemsTable, "byParentOrder").where((q) =>
-      ids.map((id) => q.eq("parentType", taskType).eq("parentId", id)),
+const checklistItemsOfParents = selector({
+  name: "mcpChecklistItemsOfParents",
+  args: { taskIds: v.array(v.string()), templateIds: v.array(v.string()) },
+  handler: function* ({ taskIds, templateIds }) {
+    if (taskIds.length + templateIds.length === 0) return [];
+    return yield* selectFrom(checklistItemsTable, "byParentOrder").where(
+      (q) => [
+        ...taskIds.map((id) => q.eq("parentType", taskType).eq("parentId", id)),
+        ...templateIds.map((id) =>
+          q.eq("parentType", taskTemplateType).eq("parentId", id),
+        ),
+      ],
     );
+  },
+});
+
+// The first todo tasks of the stash in its order, reading entries page by page
+// so a large stash is not read whole. hasMore says whether more todo tasks may
+// follow.
+const stashTodoPage = selector({
+  name: "mcpStashTodoPage",
+  args: { limit: v.number() },
+  handler: function* ({ limit }) {
+    const pageSize = 200;
+    const found: Task[] = [];
+    let after: string | null = null;
+    for (;;) {
+      const cursor: string | null = after;
+      const entries: StashEntry[] =
+        cursor === null
+          ? yield* selectFrom(stashEntriesTable, "byTokenOrdered").limit(
+              pageSize,
+            )
+          : yield* selectFrom(stashEntriesTable, "byTokenOrdered")
+              .where((q) => q.gt("orderToken", cursor))
+              .limit(pageSize);
+      if (entries.length === 0) return { tasks: found, hasMore: false };
+      const tasks = yield* selectFrom(tasksTable, "byId").where((q) =>
+        entries.map((entry) => q.eq("id", entry.taskId)),
+      );
+      const byId = new Map(tasks.map((task) => [task.id, task]));
+      for (const entry of entries) {
+        const task = byId.get(entry.taskId);
+        if (task?.state !== "todo") continue;
+        if (found.length === limit) return { tasks: found, hasMore: true };
+        found.push(task);
+      }
+      if (entries.length < pageSize) return { tasks: found, hasMore: false };
+      after = entries.at(-1)!.orderToken;
+    }
   },
 });
 
@@ -267,7 +309,10 @@ async function loadTaskContext(
   const [schedules, stashed, checklistItems, creators] = await Promise.all([
     getTaskSchedules(db, ids),
     selectAsync(db, { selector: stashedTaskIds, args: { ids } }),
-    selectAsync(db, { selector: checklistItemsOfTasks, args: { ids } }),
+    selectAsync(db, {
+      selector: checklistItemsOfParents,
+      args: { taskIds: ids, templateIds: [] },
+    }),
     loadCreators(db),
   ]);
 
@@ -416,11 +461,11 @@ export async function renderProject(db: SpaceDatabase, projectId: string) {
 
   type Row = { orderToken: string; line: string };
   const rowsBySection = new Map<string, Row[]>();
-  const push = (sectionId: string, row: Row) =>
-    rowsBySection.set(sectionId, [
-      ...(rowsBySection.get(sectionId) ?? []),
-      row,
-    ]);
+  const push = (sectionId: string, row: Row) => {
+    const rows = rowsBySection.get(sectionId);
+    if (rows) rows.push(row);
+    else rowsBySection.set(sectionId, [row]);
+  };
   for (const task of tasks) {
     push(task.projectSectionId, {
       orderToken: task.orderToken,
@@ -516,12 +561,12 @@ export async function renderAgenda(
     : { items: [], nextCursor: null };
   const stash = includeStash
     ? await selectAsync(db, {
-        selector: stashTasksByState,
-        args: { state: "todo" },
+        selector: stashTodoPage,
+        args: { limit: agendaListLimit },
       })
-    : [];
+    : { tasks: [], hasMore: false };
 
-  const shownStash = stash.slice(0, agendaListLimit);
+  const shownStash = stash.tasks;
   const overdueTasks = overdue.items.map((row) => row.task);
   const context = await loadTaskContext(
     db,
@@ -533,7 +578,11 @@ export async function renderAgenda(
   if (includeOverdue) {
     lines.push(`## Overdue (scheduled before ${from})`);
     lines.push(...overdueTasks.map((task) => taskLine(task, context)));
-    if (overdue.nextCursor) lines.push("- …more overdue tasks not shown");
+    if (overdue.nextCursor) {
+      lines.push(
+        `- …more overdue tasks (call again with a later \`from\` or reschedule these to see the rest)`,
+      );
+    }
     if (overdueTasks.length === 0) lines.push("- none");
   }
 
@@ -556,9 +605,14 @@ export async function renderAgenda(
   }
 
   if (includeStash) {
-    lines.push(`## Stash · ${stash.length}`);
+    lines.push("## Stash");
     lines.push(...shownStash.map((task) => taskLine(task, context)));
-    lines.push(...moreLine(stash.length - shownStash.length, "not shown"));
+    if (stash.hasMore) {
+      lines.push(
+        `- …more stash tasks after the first ${agendaListLimit} (use search to find one)`,
+      );
+    }
+    if (shownStash.length === 0) lines.push("- none");
   }
   return lines.join("\n");
 }
@@ -581,7 +635,7 @@ export async function renderSearch(
     ),
   );
   if (hits.length === 0) return "No matches.";
-  return hits
+  const lines = hits
     .map((hit) => {
       if (hit.type === "task") return taskLine(hit.task, context);
       if (hit.type === "note") {
@@ -595,6 +649,10 @@ export async function renderSearch(
       return `- mindmap topic: ${oneLine(hit.node.title)} (${hit.node.id}) · mindmap ${hit.node.mindmapId}`;
     })
     .join("\n");
+  // Search keeps only the best matches, so a full page may hide more.
+  return hits.length < limit
+    ? lines
+    : `${lines}\n- …there may be more matches (raise limit, at most 50, or narrow the query)`;
 }
 
 function checklistLines(items: ChecklistItem[]) {
@@ -657,8 +715,11 @@ export async function renderItems(db: SpaceDatabase, ids: string[]) {
   });
   const context = await loadTaskContext(db, tasks, { withLocations: true });
   const checklistItems = await selectAsync(db, {
-    selector: checklistItemsOfTasks,
-    args: { ids: tasks.map((task) => task.id) },
+    selector: checklistItemsOfParents,
+    args: {
+      taskIds: tasks.map((task) => task.id),
+      templateIds: templates.map((template) => template.id),
+    },
   });
   const locations = await loadLocations(db, [
     ...new Set([...templates, ...notes].map((item) => item.projectSectionId)),
@@ -707,6 +768,9 @@ export async function renderItems(db: SpaceDatabase, ids: string[]) {
           context.creators,
         ),
         ...contentLines(template.content),
+        ...checklistLines(
+          checklistItems.filter((item) => item.parentId === template.id),
+        ),
         ...commentsOf(taskTemplateType, template.id),
       ].join("\n"),
     );
