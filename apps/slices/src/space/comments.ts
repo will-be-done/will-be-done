@@ -8,7 +8,11 @@ import {
 import { uuidv7 } from "uuidv7";
 import { action, selector } from "../builders";
 import { createdByField } from "../traits";
-import { attachmentParentExists } from "./attachments";
+import {
+  attachmentParentExists,
+  deleteItemAttachmentLinks,
+  syncCommentAttachmentLinks,
+} from "./attachments";
 import { syncCommentRichText } from "./richTextItems";
 import {
   type Comment,
@@ -112,6 +116,7 @@ export const createComment = action({
     });
     assertNotEmpty(comment);
     yield* insert(commentsTable, [comment]);
+    yield* syncCommentAttachmentLinks(comment.id, comment.content);
     return comment;
   },
 });
@@ -129,9 +134,13 @@ export const updateComment = action({
     if (!current) throw new Error("Comment not found");
     const synced = syncCommentRichText(current, { ...current, ...comment });
     assertNotEmpty(synced);
-    if (synced.content === current.content) return current;
-    const next = { ...synced, editedAt: Date.now() };
+    const textChanged = synced.content !== current.content;
+    if (!textChanged && synced.contentDoc === current.contentDoc) {
+      return current;
+    }
+    const next = textChanged ? { ...synced, editedAt: Date.now() } : synced;
     yield* upsert(commentsTable, [next]);
+    yield* syncCommentAttachmentLinks(next.id, next.content);
     return next;
   },
 });
@@ -161,6 +170,8 @@ export const deleteComments = action({
         }
       }
     }
+    // In the same undo step, so undo lists the comment's files again.
+    yield* deleteItemAttachmentLinks(commentType, [...deleted]);
     yield* deleteRows(commentsTable, [...deleted]);
   },
 });
@@ -182,10 +193,9 @@ export function* deleteItemComments(
 ) {
   const comments = yield* commentsOfParents(parentType, parentIds);
   if (comments.length === 0) return;
-  yield* deleteRows(
-    commentsTable,
-    comments.map((comment) => comment.id),
-  );
+  const ids = comments.map((comment) => comment.id);
+  yield* deleteItemAttachmentLinks(commentType, ids);
+  yield* deleteRows(commentsTable, ids);
 }
 
 // For conversions that replace an item with a new ID.

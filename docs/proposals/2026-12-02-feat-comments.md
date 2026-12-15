@@ -11,10 +11,11 @@ and in a shared space no record of who said what.
   included): add, edit, delete with undo, one level of replies, oldest first.
 - Each comment shows its author ("You" or the member's email), its date, and
   "edited" once changed.
+- Files in comments: inline images and file chips, as in descriptions.
 - Details panel and item page; v1 API list/create/update/delete with E2E tests.
 
 Out of scope: search, comment counts on cards, mentions and notifications,
-files inside comments, copying comments on duplicate or paste.
+copying comments on duplicate or paste.
 
 ## Decisions
 
@@ -49,6 +50,25 @@ files inside comments, copying comments on duplicate or paste.
 - The web client does not preload `comments`. They load as soon as the
   details open, in their own component, so the rest of the details never
   waits for them.
+- A comment owns its files: `item_attachments` links with parent type
+  `comment`, kept equal to the files its text references. Removing a file
+  from the text unlinks it; deleting a comment unlinks its files. They never
+  appear in the item's Files list, cover, or card. Reason: a comment is a
+  stable owner (its ID survives conversions and cuts), so no item hook moves
+  its links. Version 14 is unreleased, so the new parent type needs no bump.
+- Images render inline and other files as a named chip, as in descriptions.
+  Attach by paste, drop, or a paperclip in the comment box and while editing.
+  A comment's image never becomes the card cover.
+- Settings' "used in" names a comment's item. Deleting a file strips it from
+  comments. The server sweep deletes links of deleted comments, as for
+  topics; trashed items keep their comments and so their files. Backups keep
+  comment links whose comment is kept. The API links files referenced in
+  comment text; attachment routes stay item-only.
+- Known gap: one device removing a file from a comment while another, offline,
+  re-adds the same file there can leave the text referencing an unlinked file.
+- Unlinking never deletes the file: the server deletes it once nothing has
+  listed it for 30 days, as for any file. Reason: another replica may list it
+  meanwhile; Settings can delete it at once.
 
 ## Open questions
 

@@ -3,8 +3,10 @@ import {
   createSpace,
   createTodayTask,
   openSpace,
+  openSpaceSettingsMenu,
   openTaskDetails,
   signupUser,
+  solidPng,
   taskItem,
   uniqueE2EName,
   waitForSpaceOnServer,
@@ -97,6 +99,80 @@ test("adds, edits, replies to, and deletes a task's comments", async ({
   await expect(firstThread).toHaveCount(3);
 });
 
+test("comments show their files, which stay out of the item's files", async ({
+  page,
+}) => {
+  const spaceName = uniqueE2EName("Comment files");
+  const taskTitle = uniqueE2EName("Task with comment files");
+  await signupUser(page);
+  await createSpace(page, spaceName);
+  await openSpace(page, spaceName);
+  await createTodayTask(page, taskTitle);
+  await openTaskDetails(page, taskTitle);
+
+  const comments = page.getByTestId("item-comments");
+  const composer = comments.getByLabel("New comment");
+  await composer.click();
+  await page.keyboard.type("Look ");
+  await composer.evaluate(
+    (element, bytes) => {
+      const data = new DataTransfer();
+      data.items.add(
+        new File([new Uint8Array(bytes)], "shot.png", { type: "image/png" }),
+      );
+      element.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData: data, bubbles: true }),
+      );
+    },
+    [...solidPng(160, 100)],
+  );
+  const pick = async (scope: typeof comments, name: string) => {
+    const chooser = page.waitForEvent("filechooser");
+    await scope.getByRole("button", { name: "Attach file" }).click();
+    await (
+      await chooser
+    ).setFiles({ name, mimeType: "text/plain", buffer: Buffer.from(name) });
+  };
+  await pick(comments, "notes.txt");
+  await expect(
+    composer.getByRole("button", { name: "notes.txt" }),
+  ).toBeVisible();
+  await comments.getByRole("button", { name: "Comment", exact: true }).click();
+
+  const row = comments.getByTestId("item-comment");
+  const image = row.locator('img[alt="shot.png"]');
+  await expect
+    .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBe(160);
+  await expect(row.getByRole("button", { name: "notes.txt" })).toBeVisible();
+  await comments.screenshot({
+    path: test.info().outputPath("comment-files.png"),
+  });
+  await expect(
+    page.getByRole("button", { name: /Open (shot|notes)/ }),
+  ).toHaveCount(0);
+  await expect(page.getByTestId("item-cover")).toHaveCount(0);
+
+  // Edit mode has its own paperclip.
+  const text = row.getByLabel("Comment text");
+  await row.hover();
+  await row.getByRole("button", { name: "Edit comment" }).click();
+  await pick(row, "later.txt");
+  await expect(text.getByRole("button", { name: "later.txt" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(text).toHaveAttribute("contenteditable", "false");
+
+  // Removing the files from the text removes them from the comment.
+  await row.hover();
+  await row.getByRole("button", { name: "Edit comment" }).click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("No files");
+  await page.keyboard.press("Escape");
+  await expect(text).toHaveAttribute("contenteditable", "false");
+  await expect(text).toHaveText("No files");
+  await expect(row.locator("img, [data-rich-text-atom]")).toHaveCount(0);
+});
+
 test("a viewer reads comments but cannot add, reply, edit, or delete", async ({
   browser,
 }) => {
@@ -115,8 +191,7 @@ test("a viewer reads comments but cannot add, reply, edit, or delete", async ({
   await expect(ownerComments.getByTestId("item-comment")).toHaveCount(1);
   await waitForSpaceOnServer(owner);
 
-  await owner.getByRole("button", { name: "Space menu" }).click();
-  await owner.getByRole("menuitem", { name: "Settings" }).click();
+  await openSpaceSettingsMenu(owner);
   await owner
     .getByRole("navigation", { name: "Settings" })
     .getByRole("link", { name: "Members", exact: true })

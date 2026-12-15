@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   createAction,
   createSelector,
@@ -12,7 +12,11 @@ import {
 } from "@will-be-done/hyperdb";
 import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
 import { currentUserTrait, dbIdTrait } from "../traits";
-import { richTextDocToMarkdown, seedRichTextDoc } from "../common/richText";
+import {
+  replaceRichTextDocMarkdown,
+  richTextDocToMarkdown,
+  seedRichTextDoc,
+} from "../common/richText";
 import { registeredSpaceSyncableTables } from "./syncMap";
 import {
   type CommentParentType,
@@ -40,6 +44,12 @@ import { createTaskTemplateFromTask, taskTemplateById } from "./taskTemplates";
 import { emptyTrash, restoreTrashedTasks } from "./trash";
 import { deleteItemsByIds } from "./items";
 import { getSpaceBackup, loadSpaceBackup } from "./backup";
+import {
+  attachmentUsages,
+  createAttachment,
+  deleteAttachments,
+  unlinkedAttachmentIds,
+} from "./attachments";
 import {
   convertMindmapNodeToTask,
   createMindmap,
@@ -144,6 +154,15 @@ const allComments = (db: HyperDB) =>
   selectSync(db, { selector: allCommentRows, args: {} });
 
 describe("comments", () => {
+  // Test IDs sort unlike creation order, so creation times must differ.
+  beforeEach(() => {
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => ++now);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   test("keep markdown and doc in step and list oldest first", () => {
     const db = createDB();
     const fromText = comment(db, "t1", "first *one*");
@@ -360,11 +379,84 @@ describe("comments", () => {
       updateComment({ id: "draft", comment: { content: "draft" } }),
     );
     expect(same.editedAt).toBeUndefined();
+    // A doc edit that ends on the same text is kept, or later merges into
+    // the editor would replay over the old doc.
+    const retyped = ["dra", "draft"].reduce(
+      (doc, text) => replaceRichTextDocMarkdown(doc, text, "content"),
+      same.contentDoc!,
+    );
+    const kept = syncDispatch(
+      db,
+      updateComment({ id: "draft", comment: { contentDoc: retyped } }),
+    );
+    expect(kept.contentDoc).toBe(retyped);
+    expect(kept.editedAt).toBeUndefined();
     const edited = syncDispatch(
       db,
       updateComment({ id: "draft", comment: { content: "final" } }),
     );
     expect(edited.editedAt).toBeTypeOf("number");
+  });
+
+  test("a comment lists the files its text references", () => {
+    const db = createDB();
+    for (const id of ["f1", "f2"]) {
+      syncDispatch(
+        db,
+        createAttachment({
+          attachment: {
+            id,
+            name: `${id}.png`,
+            mimeType: "image/png",
+            size: 3,
+            sha256: "a".repeat(64),
+          },
+        }),
+      );
+    }
+    const unlinked = () =>
+      selectSync(db, {
+        selector: unlinkedAttachmentIds,
+        args: { ids: ["f1", "f2"] },
+      });
+    const usages = (id: string) =>
+      selectSync(db, {
+        selector: attachmentUsages,
+        args: { attachmentIds: [id] },
+      })[id]!.map((usage) => `${usage.parentType}:${usage.parentId}`);
+
+    comment(db, "t1", "See ![f1.png](wbd-attachment:f1)");
+    const id = "See ![f1.png](wbd-attachment:f1)";
+    expect(unlinked()).toEqual(["f2"]);
+    // Shown as used by the comment's item, not as an item file.
+    expect(usages("f1")).toEqual(["task:t1"]);
+
+    // Swapping the file in the text swaps the link.
+    syncDispatch(
+      db,
+      updateComment({
+        id,
+        comment: { content: "Now ![f2.png](wbd-attachment:f2)" },
+      }),
+    );
+    expect(unlinked()).toEqual(["f1"]);
+
+    // Deleting the file strips it from the comment.
+    comment(db, "t1", "Both ![f2.png](wbd-attachment:f2) and more");
+    syncDispatch(db, deleteAttachments({ ids: ["f2"] }));
+    expect(commentsOf(db, "t1").join()).not.toContain("wbd-attachment");
+
+    // Deleting a comment, or its item, unlinks its files.
+    syncDispatch(
+      db,
+      updateComment({
+        id,
+        comment: { content: "Again ![f1.png](wbd-attachment:f1)" },
+      }),
+    );
+    expect(unlinked()).toEqual(["f2"]);
+    syncDispatch(db, deleteItemsByIds({ ids: ["t1"] }));
+    expect(unlinked()).toEqual(["f1", "f2"]);
   });
 
   test("backups carry comments, including those of trashed items", () => {
@@ -381,6 +473,8 @@ describe("comments", () => {
         replyToId: "**live**",
       }),
     );
+    syncDispatch(db, createMindmap({ id: "map" }));
+    comment(db, "map", "on center", mindmapNodeType);
     syncDispatch(db, trashTasks({ ids: ["t2"] }));
     const backup = selectSync(db, { selector: getSpaceBackup, args: {} });
     expect(backup.comments?.[0]).not.toHaveProperty("contentDoc");
@@ -391,6 +485,8 @@ describe("comments", () => {
       loadSpaceBackup({
         backup: {
           ...backup,
+          // A central topic whose row never synced still takes comments.
+          mindmapNodes: backup.mindmapNodes?.filter(({ id }) => id !== "map"),
           comments: [
             ...backup.comments!,
             {
@@ -408,6 +504,14 @@ describe("comments", () => {
               createdAt: 0,
               replyToId: "missing",
             },
+            {
+              id: "cross reply",
+              parentType: taskType,
+              parentId: "t2",
+              content: "replies on another item",
+              createdAt: 0,
+              replyToId: "**live**",
+            },
           ],
         },
       }),
@@ -416,11 +520,17 @@ describe("comments", () => {
 
     expect(commentsOf(restored, "t1")).toEqual(["**live**", "reply"]);
     expect(commentsOf(restored, "t2")).toEqual(["trashed"]);
+    expect(commentsOf(restored, "map", mindmapNodeType)).toEqual(["on center"]);
     expect(
       Object.fromEntries(
         allComments(restored).map((c) => [c.content, c.createdBy]),
       ),
-    ).toEqual({ "**live**": "alice", reply: "importer", trashed: "importer" });
+    ).toEqual({
+      "**live**": "alice",
+      reply: "importer",
+      trashed: "importer",
+      "on center": "importer",
+    });
     expect(allComments(restored).find((c) => c.id === "reply")?.replyToId).toBe(
       "**live**",
     );

@@ -237,7 +237,9 @@ item changes that checklist row.
 Tasks, notes, repeating tasks, and mindmap topics take comments: remarks
 listed oldest first under the item's details, each with its author and date.
 Type in **Add a comment** and select **Comment** or press `Shift+Enter`;
-comments take the same formatting as descriptions. Hover a comment to reply to
+comments take the same formatting as descriptions. Paste or drop files into a
+comment, or use the paperclip: images show in the comment and other files as
+named chips. A comment's files stay out of the item's **Files** list. Hover a comment to reply to
 it, edit it, or delete it. Replies show under the comment they answer, an
 edited comment is marked **edited**, and deleting a comment deletes its
 replies too. Deleting shows **Undo**. Comments stay with an item when it turns into a note, a task, or

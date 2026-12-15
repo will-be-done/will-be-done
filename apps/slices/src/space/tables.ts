@@ -483,7 +483,9 @@ export const attachmentParentType = v.union(
 // `<model>:<id>` such as `project:<id>`, or a view name such as `timeline`.
 // See docs/attachments.md.
 export const attachmentBackgroundType = "background";
-// Lists an Attachment under an Item. One file can be linked from several
+export const commentType = "comment";
+// Lists an Attachment under an Item. A comment's links are the files its text
+// references (see comments.ts). One file can be linked from several
 // items, such as a template and the tasks generated from it.
 export const itemAttachmentsTable = defineTable("item_attachments", {
   type: v.literal(itemAttachmentType),
@@ -493,6 +495,7 @@ export const itemAttachmentsTable = defineTable("item_attachments", {
   parentType: v.union(
     attachmentParentType,
     v.literal(attachmentBackgroundType),
+    v.literal(commentType),
   ),
   orderToken: v.string(),
   createdAt: v.number(),
@@ -510,9 +513,8 @@ export type AttachmentParentType = Infer<typeof attachmentParentType>;
 export const isAttachmentParentType = (
   parentType: ItemAttachment["parentType"],
 ): parentType is AttachmentParentType =>
-  parentType !== attachmentBackgroundType;
+  parentType !== attachmentBackgroundType && parentType !== commentType;
 
-export const commentType = "comment";
 // Comments go wherever files do; a mindmapNode must be a topic.
 export const commentParentType = attachmentParentType;
 // A dated remark left on an item, oldest first. Comments are rows of their

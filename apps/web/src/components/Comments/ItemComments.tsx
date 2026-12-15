@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { format } from "date-fns";
-import { Pencil, Reply, Trash2 } from "lucide-react";
+import { Paperclip, Pencil, Reply, Trash2 } from "lucide-react";
 import {
   useAsyncDispatch,
   useSuspenseSelector,
@@ -27,6 +27,7 @@ import {
   RichTextEditor,
   type RichTextEditorHandle,
 } from "@/components/RichText/LazyRichTextEditor";
+import { useAddFiles } from "@/components/Attachments/attachmentFiles";
 import { useDetailsVariant } from "@/components/ItemDetails/detailsVariant";
 import { useCreatorLabel } from "@/components/ItemDetails/useCreatorLabel";
 import { useCanEditSpace } from "@/components/spaceRoleContext";
@@ -51,10 +52,12 @@ type Item = { parentType: CommentParentType; parentId: string };
 function CommentAction({
   label,
   onClick,
+  shown = false,
   children,
 }: {
   label: string;
   onClick: () => void;
+  shown?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -62,8 +65,14 @@ function CommentAction({
       type="button"
       title={label}
       aria-label={label}
+      // Keeps the focus in an editor the action works on.
+      onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className="cursor-pointer rounded p-0.5 text-content-tinted opacity-0 transition-opacity hover:bg-task-panel-hover hover:text-content focus-visible:opacity-100 group-hover/comment:opacity-100 [@media(hover:none)]:opacity-100"
+      className={cn(
+        "cursor-pointer rounded p-0.5 text-content-tinted transition-opacity hover:bg-task-panel-hover hover:text-content",
+        !shown &&
+          "opacity-0 focus-visible:opacity-100 group-hover/comment:opacity-100 [@media(hover:none)]:opacity-100",
+      )}
     >
       {children}
     </button>
@@ -82,9 +91,12 @@ function CommentRow({
   const dispatch = useAsyncDispatch();
   const withUndo = useUndoToast();
   const variant = useDetailsVariant();
+  const addFiles = useAddFiles();
   const editorRef = useRef<RichTextEditorHandle | null>(null);
   const author = useCreatorLabel(comment.createdBy);
   const [isEditing, setIsEditing] = useState(false);
+  // Losing edit rights mid-edit ends the edit.
+  if (isEditing && !canEdit) setIsEditing(false);
   const emptiedRef = useRef(false);
   const { id } = comment;
   const remove = () =>
@@ -134,7 +146,16 @@ function CommentRow({
             </span>
           )}
         </div>
-        {canEdit && (
+        {canEdit && isEditing && (
+          <CommentAction
+            label="Attach file"
+            onClick={() => editorRef.current?.pickFiles()}
+            shown
+          >
+            <Paperclip className="h-3 w-3" />
+          </CommentAction>
+        )}
+        {canEdit && !isEditing && (
           <div className="flex shrink-0 items-center gap-0.5">
             <CommentAction label="Reply to comment" onClick={onReply}>
               <Reply className="h-3 w-3" />
@@ -171,6 +192,7 @@ function CommentRow({
             if (emptiedRef.current) remove();
           }}
           editable={isEditing}
+          attachFiles={addFiles}
           ariaLabel="Comment text"
         />
       </div>
@@ -186,6 +208,7 @@ function CommentComposer({
 }: Item & { replyToId?: string; onClose?: () => void }) {
   const dispatch = useAsyncDispatch();
   const variant = useDetailsVariant();
+  const addFiles = useAddFiles();
   const editorRef = useRef<RichTextEditorHandle | null>(null);
   const draftRef = useRef<string | null>(null);
   const [isEmpty, setIsEmpty] = useState(true);
@@ -207,12 +230,15 @@ function CommentComposer({
     setDraft(({ key }) => ({ key: key + 1, ...(doc ? { doc } : {}) }));
   };
 
+  const postingRef = useRef(false);
   const post = () => {
     editorRef.current?.flush();
     const contentDoc = draftRef.current;
-    if (!contentDoc || isBlank(contentDoc)) return;
-    resetTo(null);
-    onClose?.();
+    if (postingRef.current || !contentDoc || isBlank(contentDoc)) return;
+    // The comment box empties at once and gets the draft back on failure. A
+    // reply box keeps its draft until the reply is saved, then closes.
+    if (isReply) postingRef.current = true;
+    else resetTo(null);
     dispatch(
       createComment({
         parentType,
@@ -220,10 +246,14 @@ function CommentComposer({
         contentDoc,
         ...(isReply ? { replyToId } : {}),
       }),
-    ).catch((error: unknown) => {
-      console.error("Failed to post comment", error);
-      resetTo(contentDoc);
-    });
+    ).then(
+      () => onClose?.(),
+      (error: unknown) => {
+        console.error("Failed to post comment", error);
+        postingRef.current = false;
+        if (!isReply) resetTo(contentDoc);
+      },
+    );
   };
 
   return (
@@ -245,12 +275,22 @@ function CommentComposer({
             else editorRef.current?.blur();
           }}
           autoFocus={isReply}
+          attachFiles={addFiles}
           placeholder={isReply ? "Reply" : "Add a comment"}
           ariaLabel={isReply ? "New reply" : "New comment"}
           className="min-h-[1.5rem]"
         />
       </div>
       <div className="flex items-center justify-end gap-2">
+        <span className="mr-auto flex">
+          <CommentAction
+            label="Attach file"
+            onClick={() => editorRef.current?.pickFiles()}
+            shown
+          >
+            <Paperclip className="h-3 w-3" />
+          </CommentAction>
+        </span>
         <span className="text-[10px] text-content-tinted">Shift+Enter</span>
         {isReply && (
           <button
@@ -288,6 +328,7 @@ function CommentThread({
   item: Item;
 }) {
   const [isReplying, setIsReplying] = useState(false);
+  if (isReplying && !canEdit) setIsReplying(false);
   const reply = () => setIsReplying(true);
 
   return (

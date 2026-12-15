@@ -22,6 +22,9 @@ import {
   attachmentsTable,
   type ItemAttachment,
   attachmentType,
+  type Comment,
+  commentsTable,
+  commentType,
   itemAttachmentsTable,
   itemAttachmentType,
   mindmapNodesTable,
@@ -30,6 +33,10 @@ import {
   mindmapType,
   projectsTable,
   registeredSpaceSyncableTables,
+  tasksTable,
+  taskType,
+  trashedTasksTable,
+  trashedTaskType,
 } from "@will-be-done/slices/space";
 import { Effect } from "effect";
 import {
@@ -166,9 +173,9 @@ const addDeletedOwnerBackgrounds = action({
   },
 });
 
-// "unlisted" on a deleted topic and on the center of a deleted map that never
-// had its row; "live" on a topic not synced yet and on the center of a live
-// map whose row was tombstoned.
+// "unlisted" on a deleted topic, a deleted comment, and the center of a
+// deleted map that never had its row; "live" on a topic and a comment not
+// synced yet and on the center of a live map whose row was tombstoned.
 const addTopicLinks = action({
   name: "addTopicLinksAttachmentCleanupTest",
   args: {},
@@ -185,6 +192,33 @@ const addTopicLinks = action({
         id: "link-gone-map",
         parentType: mindmapNodeType,
         parentId: "old-map",
+      },
+      {
+        ...link("unlisted"),
+        id: "link-gone-comment",
+        parentType: commentType,
+        parentId: "gone-comment",
+      },
+      ...(
+        [
+          ["unlisted", "orphan-comment"],
+          ["unlisted", "orphan-reply"],
+          ["live", "trashed-comment"],
+          ["live", "center-comment"],
+        ] as const
+      ).map(
+        ([file, comment]): ItemAttachment => ({
+          ...link(file),
+          id: `link-${comment}`,
+          parentType: commentType,
+          parentId: comment,
+        }),
+      ),
+      {
+        ...link("live"),
+        id: "link-pending-comment",
+        parentType: commentType,
+        parentId: "pending-comment",
       },
       {
         ...link("live"),
@@ -208,7 +242,57 @@ const addTopicLinks = action({
         createdAt: now,
       },
     ]);
+    // An item deleted elsewhere, a trashed one, a reply to a deleted
+    // comment, and the center of a live map whose row was tombstoned.
+    const onItem = (
+      id: string,
+      parentType: Comment["parentType"],
+      parentId: string,
+      replyToId?: string,
+    ): Comment => ({
+      type: commentType,
+      id,
+      parentType,
+      parentId,
+      content: id,
+      createdAt: now,
+      ...(replyToId ? { replyToId } : {}),
+    });
+    yield* insert(commentsTable, [
+      onItem("orphan-comment", taskType, "gone-task"),
+      onItem("orphan-reply", taskType, "pending-task", "gone-comment"),
+      onItem("trashed-comment", taskType, "trashed-task"),
+      onItem("center-comment", mindmapNodeType, "live-map"),
+    ]);
+    yield* insert(trashedTasksTable, [
+      {
+        type: trashedTaskType,
+        id: "trashed-task",
+        trashedAt: now,
+        snapshot: "{}",
+      },
+    ]);
     yield* insert(changesTable, [
+      ...["gone-task", "trashed-task"].map((entityId) => ({
+        id: changeId(tasksTable.tableName, entityId),
+        entityId,
+        tableName: tasksTable.tableName,
+        createdAt: hlc(now - 1000),
+        updatedAt: hlc(now - 500),
+        deletedAt: hlc(now - 500),
+        clientId: "client",
+        changes: {},
+      })),
+      {
+        id: changeId(commentsTable.tableName, "gone-comment"),
+        entityId: "gone-comment",
+        tableName: commentsTable.tableName,
+        createdAt: hlc(now - 1000),
+        updatedAt: hlc(now - 500),
+        deletedAt: hlc(now - 500),
+        clientId: "client",
+        changes: {},
+      },
       {
         id: changeId(mindmapNodesTable.tableName, "gone"),
         entityId: "gone",
@@ -349,15 +433,18 @@ describe("attachment storage cleanup", () => {
     expect(await stored()).toEqual([revived!]);
   });
 
-  test("unlists files from deleted topics, not from topics yet to arrive", async () => {
+  test("unlists files from deleted topics and comments, not from ones yet to arrive", async () => {
     const { db, sweep } = await setup([]);
     syncDispatch(db, setLink({ attachmentId: "live", linked: false }));
     syncDispatch(db, addTopicLinks({}));
 
     await sweep(now);
     expect(syncDispatch(db, linkIds({})).sort()).toEqual([
+      "link-center-comment",
       "link-live-map",
+      "link-pending-comment",
       "link-pending-topic",
+      "link-trashed-comment",
     ]);
 
     await sweep(now + UNLINKED_ATTACHMENT_GRACE_MS);

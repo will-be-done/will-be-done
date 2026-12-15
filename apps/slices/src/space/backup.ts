@@ -516,6 +516,7 @@ const backupSchema = v.object({
         parentType: v.union(
           attachmentParentType,
           v.literal(attachmentBackgroundType),
+          v.literal(commentType),
         ),
         orderToken: v.string(),
         createdAt: v.number(),
@@ -1102,6 +1103,8 @@ const getNewModels = action({
         )
         .map(({ type, id }) => `${type}:${id}`),
       ...mindmapNodes.map(({ id }) => `${mindmapNodeType}:${id}`),
+      // A central topic shares its map's ID and may have no row.
+      ...mindmaps.map(({ id }) => `${mindmapNodeType}:${id}`),
       ...trashedParents,
     ]);
     for (const parentId of [
@@ -1113,6 +1116,40 @@ const getNewModels = action({
     ]) {
       parentIds.add(`${attachmentBackgroundType}:${parentId}`);
     }
+    const comments: Comment[] = [];
+    const backupComments = (backup.comments || []).filter((comment) => {
+      if (parentIds.has(`${comment.parentType}:${comment.parentId}`)) {
+        return true;
+      }
+      console.warn(`Comment ${comment.id} omitted: item not found`);
+      return false;
+    });
+    const itemOf = (c: { parentType: string; parentId: string }) =>
+      `${c.parentType}:${c.parentId}`;
+    const topLevel = new Map(
+      backupComments
+        .filter((c) => c.replyToId === undefined)
+        .map((c) => [c.id, itemOf(c)]),
+    );
+    for (const comment of backupComments) {
+      if (
+        comment.replyToId !== undefined &&
+        topLevel.get(comment.replyToId) !== itemOf(comment)
+      ) {
+        console.warn(
+          `Comment ${comment.id} omitted: replied comment not found`,
+        );
+        continue;
+      }
+      comments.push({
+        type: commentType,
+        ...withoutCreator(comment),
+        ...creatorOf(comment),
+      });
+    }
+    for (const comment of comments)
+      parentIds.add(`${commentType}:${comment.id}`);
+
     const backupInboxBackground =
       inboxProjectIdInBackup &&
       projectBackgroundParentId(inboxProjectIdInBackup);
@@ -1142,31 +1179,6 @@ const getNewModels = action({
       }
       itemAttachments.push({ type: itemAttachmentType, ...link });
     }
-    const comments: Comment[] = [];
-    const backupComments = (backup.comments || []).filter((comment) => {
-      if (parentIds.has(`${comment.parentType}:${comment.parentId}`)) {
-        return true;
-      }
-      console.warn(`Comment ${comment.id} omitted: item not found`);
-      return false;
-    });
-    const topLevel = new Set(
-      backupComments.filter((c) => c.replyToId === undefined).map((c) => c.id),
-    );
-    for (const comment of backupComments) {
-      if (comment.replyToId !== undefined && !topLevel.has(comment.replyToId)) {
-        console.warn(
-          `Comment ${comment.id} omitted: replied comment not found`,
-        );
-        continue;
-      }
-      comments.push({
-        type: commentType,
-        ...withoutCreator(comment),
-        ...creatorOf(comment),
-      });
-    }
-
     return {
       models,
       projectFolders,

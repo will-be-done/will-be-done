@@ -311,6 +311,15 @@ export function useAttachFiles(
   );
 }
 
+// For text that lists its files itself, such as a comment.
+export function useAddFiles() {
+  const transfers = useAttachmentTransfers();
+  return useCallback(
+    (files: File[]) => addAttachmentFiles(transfers, files),
+    [transfers],
+  );
+}
+
 export const attachFilesToItem = (
   transfers: ReturnType<typeof useAttachmentTransfers>,
   parentType: AttachmentParentType,

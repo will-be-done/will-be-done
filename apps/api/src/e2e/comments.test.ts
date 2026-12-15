@@ -1,11 +1,14 @@
 import { expect, test } from "bun:test";
 import {
   convertTaskToNote,
+  createAttachment,
   createComment,
   createMindmap,
   createMindmapNode,
   deleteComment,
+  getAttachment,
   listComments,
+  listItemAttachments,
   updateComment,
 } from "../generated/v1-client";
 import {
@@ -210,4 +213,43 @@ test("replies join one thread and go with their comment", async () => {
     expectResponseStatus(await listComments(space.id, onTask, options), 200)
       .data.comments,
   ).toEqual([]);
+});
+
+test("a comment's files are used by its item, not listed on it", async () => {
+  const { space, task, options } = await createTaskFixture(
+    await createAuthorization(),
+  );
+  const onTask = { parentType: "task", parentId: task.id } as const;
+  const file = expectResponseStatus(
+    await createAttachment(
+      space.id,
+      new Blob([new TextEncoder().encode("hello")]),
+      { name: "hello.txt", mimeType: "text/plain" },
+      options,
+    ),
+    201,
+  ).data.attachment;
+  const usedBy = async () =>
+    expectResponseStatus(await getAttachment(space.id, file.id, options), 200)
+      .data.attachment.usages;
+
+  const comment = expectResponseStatus(
+    await createComment(
+      space.id,
+      { ...onTask, content: `See [hello.txt](wbd-attachment:${file.id})` },
+      options,
+    ),
+    201,
+  ).data.comment;
+  expect(await usedBy()).toMatchObject([onTask]);
+  expect(
+    expectResponseStatus(await listItemAttachments(space.id, onTask, options), 200)
+      .data.itemAttachments,
+  ).toEqual([]);
+
+  expectResponseStatus(
+    await updateComment(space.id, comment.id, { content: "No file" }, options),
+    200,
+  );
+  expect(await usedBy()).toEqual([]);
 });
