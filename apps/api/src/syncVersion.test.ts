@@ -62,8 +62,8 @@ describe("sync version enforcement", () => {
     expect(body.error.data.syncVersion).toEqual({
       code: SYNC_VERSION_UNSUPPORTED,
       received: 1,
-      minimum: 14,
-      maximum: 14,
+      minimum: 15,
+      maximum: 15,
     });
   });
 });

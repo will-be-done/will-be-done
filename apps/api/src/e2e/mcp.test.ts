@@ -6,6 +6,7 @@ import { trashedTasks } from "@will-be-done/slices/space";
 import { spaceDBConfig } from "../db/configs";
 import { getHyperDB, getMainHyperDB } from "../db/db";
 import {
+  createComment,
   createSpace,
   createTaskTemplate,
   getTask,
@@ -19,6 +20,7 @@ import {
   createAgentAuthorization,
   createAuthorization,
   createSectionFixture,
+  createTaskFixture,
   expectResponseStatus,
   joinAs,
   requestOptions,
@@ -115,6 +117,9 @@ test("plans a day through bulk tools and reads it back", async () => {
     "schedule_tasks",
     "move_tasks",
     "delete_tasks",
+    "add_comments",
+    "update_comments",
+    "delete_comments",
     "create_project",
     "create_folder",
     "update_projects",
@@ -428,5 +433,77 @@ test("organizes projects into folders and deletes into the trash", async () => {
       ["Launch", null],
     ]),
   );
+  await client.close();
+});
+
+test("comments on items, replies, edits and deletes in batches", async () => {
+  const authorization = await createAuthorization();
+  const { space, task, options } = await createTaskFixture(authorization);
+  const { client } = await connectAgent(authorization);
+  const commentId = (text: string) => {
+    const id = /comment \(([0-9a-f-]{36})\)/.exec(text)?.[1];
+    if (!id) throw new Error(`No comment in:\n${text}`);
+    return id;
+  };
+  const details = async () =>
+    (await call(client, "get_items", { ids: [task.id] })).text;
+
+  expect(
+    await call(client, "add_comments", {
+      comments: [
+        { itemId: task.id, text: "Lost" },
+        { itemId: "missing", text: "Nope" },
+      ],
+    }),
+  ).toEqual({
+    isError: true,
+    text: "Nothing was applied. Entry #2: item missing not found",
+  });
+  expect(await details()).not.toContain("comments:");
+
+  // The user's own comment from the app carries no marker; the assistant's do.
+  expectResponseStatus(
+    await createComment(
+      space.id,
+      { parentType: "task", parentId: task.id, content: "From the app" },
+      options,
+    ),
+    201,
+  );
+  const added = await call(client, "add_comments", {
+    comments: [{ itemId: task.id, text: "Needs **a budget**" }],
+  });
+  expect(added.isError).toBe(false);
+  const parentId = commentId(added.text);
+  const reply = await call(client, "add_comments", {
+    comments: [{ itemId: task.id, text: "Budget is 5k", replyToId: parentId }],
+  });
+  const replyId = commentId(reply.text);
+
+  const edited = await call(client, "update_comments", {
+    updates: [{ id: replyId, text: "Budget is 6k" }],
+  });
+  expect(edited.isError).toBe(false);
+  const lines = (await details()).split("\n");
+  const at = lines.indexOf("comments:");
+  expect(lines.slice(at + 1)).toEqual([
+    expect.stringMatching(/^- comment \(.+\) · \d{4}-\d\d-\d\d \d\d:\d\d UTC$/),
+    "  From the app",
+    expect.stringMatching(
+      new RegExp(`^- comment \\(${parentId}\\) · .+ UTC · via you$`),
+    ),
+    "  Needs **a budget**",
+    expect.stringMatching(
+      new RegExp(`^  - reply \\(${replyId}\\) · .+ UTC · via you · edited$`),
+    ),
+    "    Budget is 6k",
+  ]);
+
+  const deleted = await call(client, "delete_comments", { ids: [parentId] });
+  expect(deleted.isError).toBe(false);
+  const after = await details();
+  expect(after).toContain("From the app");
+  expect(after).not.toContain(parentId);
+  expect(after).not.toContain(replyId);
   await client.close();
 });

@@ -1,6 +1,9 @@
 import { selectFrom, v, type ActionGenerator } from "@will-be-done/hyperdb";
 import {
   addToStash,
+  attachmentParentExists,
+  commentById,
+  createComment,
   createItem,
   createProject,
   createProjectFolder,
@@ -11,8 +14,11 @@ import {
   deleteProjectFolders,
   deleteProjects as deleteProjectRows,
   deleteProjectSections,
+  deleteComments as deleteCommentRows,
+  EmptyCommentError,
   inboxProjectSectionId,
   moveProjectTreeNode,
+  noteType,
   notesTable,
   projectById,
   projectFolderById,
@@ -29,12 +35,15 @@ import {
   taskById,
   tasksTable,
   taskTemplatesTable,
+  taskTemplateType,
   taskType,
   trashNotes,
   trashTasks,
   updateProject,
+  updateComment,
   updateProjectFolder,
   updateTask,
+  type Comment,
   type Task,
 } from "@will-be-done/slices/space";
 import { generateJitteredKeyBetween } from "fractional-indexing-jittered";
@@ -111,6 +120,17 @@ export interface FolderUpdate {
   id: string;
   title?: string;
   parentId?: string | null;
+}
+
+export interface NewComment {
+  itemId: string;
+  text: string;
+  replyToId?: string;
+}
+
+export interface CommentUpdate {
+  id: string;
+  text: string;
 }
 
 function* requireTask(index: number, id: string): ActionGenerator<Task> {
@@ -508,5 +528,94 @@ export const deleteFolders = action({
       }
     }
     yield* deleteProjectFolders({ ids });
+  },
+});
+
+// MCP reaches tasks, templates and notes; mindmap topics are not exposed.
+function* commentParentOf(index: number, itemId: string) {
+  for (const parentType of [taskType, taskTemplateType, noteType] as const) {
+    const parent = { parentType, parentId: itemId };
+    if (yield* attachmentParentExists(parent)) return parent;
+  }
+  throw new BatchEntryError(index, `item ${itemId} not found`);
+}
+
+function* requireComment(index: number, id: string): ActionGenerator<Comment> {
+  const comment = yield* commentById({ id });
+  if (!comment) throw new BatchEntryError(index, `comment ${id} not found`);
+  return comment;
+}
+
+function* rejectEmptyComment<T>(
+  index: number,
+  write: ActionGenerator<T>,
+): ActionGenerator<T> {
+  try {
+    return yield* write;
+  } catch (error) {
+    if (error instanceof EmptyCommentError) {
+      throw new BatchEntryError(index, "comment text is empty");
+    }
+    throw error;
+  }
+}
+
+export const addComments = action({
+  name: "mcpAddComments",
+  args: { comments: v.array(v.pass<NewComment>()) },
+  handler: function* ({ comments }): ActionGenerator<Comment[]> {
+    const created: Comment[] = [];
+    for (const [index, draft] of comments.entries()) {
+      const parent = yield* commentParentOf(index, draft.itemId);
+      if (draft.replyToId !== undefined) {
+        const target = yield* requireComment(index, draft.replyToId);
+        if (target.parentId !== parent.parentId) {
+          throw new BatchEntryError(
+            index,
+            `comment ${draft.replyToId} is on another item`,
+          );
+        }
+      }
+      created.push(
+        yield* rejectEmptyComment(
+          index,
+          createComment({
+            ...parent,
+            content: draft.text,
+            ...(draft.replyToId === undefined
+              ? {}
+              : { replyToId: draft.replyToId }),
+          }),
+        ),
+      );
+    }
+    return created;
+  },
+});
+
+export const updateComments = action({
+  name: "mcpUpdateComments",
+  args: { updates: v.array(v.pass<CommentUpdate>()) },
+  handler: function* ({ updates }): ActionGenerator<Comment[]> {
+    const updated: Comment[] = [];
+    for (const [index, update] of updates.entries()) {
+      yield* requireComment(index, update.id);
+      updated.push(
+        yield* rejectEmptyComment(
+          index,
+          updateComment({ id: update.id, comment: { content: update.text } }),
+        ),
+      );
+    }
+    return updated;
+  },
+});
+
+export const deleteComments = action({
+  name: "mcpDeleteComments",
+  args: { ids: v.array(v.string()) },
+  handler: function* ({ ids }): ActionGenerator<void> {
+    for (const [index, id] of ids.entries()) yield* requireComment(index, id);
+    yield* deleteCommentRows({ ids });
   },
 });

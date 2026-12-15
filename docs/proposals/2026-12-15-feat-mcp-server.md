@@ -10,9 +10,10 @@ my week" would take dozens. Shared spaces record `createdBy` and reserve
 ## Scope
 
 - `POST /api/mcp`, stateless, authenticated with a registered agent's token
-  (design in `docs/mcp.md`). 16 tools: reads `list_projects`, `get_project`,
+  (design in `docs/mcp.md`). 19 tools: reads `list_projects`, `get_project`,
   `get_agenda`, `search`, `get_items`; task writes `create_tasks`,
-  `update_tasks`, `schedule_tasks`, `move_tasks`, `delete_tasks`; tree writes
+  `update_tasks`, `schedule_tasks`, `move_tasks`, `delete_tasks`; comment
+  writes `add_comments`, `update_comments`, `delete_comments`; tree writes
   `create_project`, `create_folder`, `update_projects`, `update_folders`,
   `delete_projects`, `delete_folders`.
 - Agents: an `agents` table; `createdByAgent` is set on every row MCP creates
@@ -23,7 +24,7 @@ my week" would take dozens. Shared spaces record `createdBy` and reserve
 Out of scope: OAuth connectors (added later as another way to register an
 agent), attributing edits and deletes, read-only agents and rate limits,
 renaming agents, colors and backgrounds, templates, notes, checklists and
-mindmaps through MCP, MCP prompts and resources.
+mindmaps through MCP, MCP prompts and resources. See Next.
 
 ## Decisions
 
@@ -37,8 +38,8 @@ mindmaps through MCP, MCP prompts and resources.
 - `agents` (id, userId, name, createdAt, deletedAt) lives in the main DB, so
   the server alone decides who exists. Each MCP call writes a server-owned
   `agent_profiles` row into the space, like `member_profiles`, so devices name
-  agents offline. New synced table: sync version 13 -> 14; backups skip it
-  and public-link guests don't get it.
+  agents offline. New synced table: sync version 14 -> 15 (comments took 14
+  on main first); backups skip it and public-link guests don't get it.
 - `tokens.agentId` is optional; an agent may have several tokens (OAuth
   refresh later), settings creates one. `/api/mcp` refuses a token without an
   agent (401 pointing to settings), so every MCP write has an agent; v1
@@ -56,6 +57,14 @@ mindmaps through MCP, MCP prompts and resources.
   call. New and moved items go to the top of their parent,
   like the app; moving a folder into itself is an entry error.
 - Separate update and delete tools for projects and folders: clearer schemas.
+- Comments on tasks, notes and templates: `get_items` lists them with
+  replies; `add_comments` (with `replyToId`), `update_comments` and
+  `delete_comments` take arrays like every write. Reason: the app's comment
+  actions already set the creator and agent, so MCP only resolves the item.
+- Comments show `via you` on the calling assistant's own, unlike items.
+  Reason: in a thread, "did I already answer?" depends on it.
+- `delete_comments` deletes for good, with replies, and is marked
+  destructive. Reason: comments have no trash; the client asks first.
 - `delete_projects` trashes tasks and notes first (restores land in the
   inbox) and refuses the inbox or a project that still has templates, which
   can't be trashed. `delete_folders` lifts children to the parent, like the
@@ -65,7 +74,36 @@ mindmaps through MCP, MCP prompts and resources.
 
 - v1: `createdByAgent` on every response with `createdBy`.
 - Web and desktop: creator line, AI assistants settings.
-- Sync: `agent_profiles` (version 14).
+- Sync: `agent_profiles` (version 15).
 - Reverse states: unschedule, unstash, reopen, trash restore, move back,
   delete agent.
 - Docs: `docs/mcp.md`, `docs/sharing.md`, `docs/sync.md`, public API docs.
+- MCP comments: tasks, notes, templates; viewers can't add them.
+
+## Next
+
+Gaps worth closing, roughly in order of how often an assistant would hit them:
+
+- OAuth connectors (Claude custom connectors, ChatGPT): dynamic client
+  registration and consent, creating an agent and its tokens. Needs a public
+  server URL.
+- Notes and templates: create, edit and delete them; today MCP only reads
+  them.
+- Sections in existing projects: add, rename, reorder, delete. Today they are
+  made only with `create_project`.
+- Checklists after creation: add, check, uncheck, remove items.
+- Trash: list it and restore from it, so an assistant can undo its own
+  deletes.
+- Ordering: put a task at a position in a section, the daily list or the stash,
+  not only at the end.
+- Comment counts in `get_project` and `get_agenda` lines, and comments in
+  `search` (the search index skips them today).
+- Mindmaps: read a map as an outline, add topics, place tasks and notes,
+  comment on topics.
+- Calendar events in `get_agenda`, so planning sees meetings.
+- Files: list an item's attachments; attach text or images an assistant
+  produces.
+- Agents: rename, limit to some spaces or to reading, rate limits, and an
+  activity list of what an agent changed (edits and deletes are not attributed
+  today).
+- MCP prompts such as "plan my week" or "weekly review".

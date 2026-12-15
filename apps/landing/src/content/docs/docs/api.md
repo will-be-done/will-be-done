@@ -109,7 +109,8 @@ that range are kept, along with edits made to them at the same time.
 
 The server also speaks the Model Context Protocol at `/api/mcp`, so assistants
 such as Claude can read your projects, schedule, and Stash, create, complete,
-schedule, move, or delete tasks, and organize projects and folders for you.
+schedule, move, or delete tasks, read and write comments, and organize
+projects and folders for you.
 Ask for several changes at once, such as "plan my week", and the assistant
 applies them in one step. If one change is invalid, none of them are applied.
 

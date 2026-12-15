@@ -31,8 +31,8 @@ describe("sync protocol version", () => {
     expect(error.data).toEqual({
       code: SYNC_VERSION_UNSUPPORTED,
       received: null,
-      minimum: 14,
-      maximum: 14,
+      minimum: 15,
+      maximum: 15,
     });
   });
 });

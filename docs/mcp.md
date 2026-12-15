@@ -63,6 +63,12 @@ Tools return an indented outline, not JSON, at roughly a third of the tokens:
 - Creators show only when they differ from the caller: `by <email>` for another
   member, `via <agent>` for another assistant. What the calling assistant made
   itself carries no marker, so a one-person space pays nothing for them.
+  Comments are the exception: there the calling assistant's own show
+  `via you`, because in a thread it matters whether the user or the assistant
+  answered.
+- Comments appear only in `get_items`, under their item, with replies
+  indented. Views don't count them; reading every comment of a project view
+  would cost more than it saves.
 - Write tools answer with the current lines of the tasks they touched, so the
   model sees the result without another read.
 - Caps are explicit. A view that hits its cap says `…N more` and how to get

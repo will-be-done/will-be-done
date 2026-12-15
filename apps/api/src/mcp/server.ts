@@ -13,14 +13,17 @@ import {
   ResourceNotFoundError,
 } from "../services/errors";
 import {
+  addComments,
   changeSchedules,
   createFolderWithProjects,
   createProjectWithTasks,
   createTasks,
+  deleteComments,
   deleteFolders,
   deleteProjects,
   deleteTasks,
   moveTasks,
+  updateComments,
   updateFolders,
   updateProjects,
   updateTasks,
@@ -44,6 +47,7 @@ const instructions = `Will Be Done is a task manager.
 - Section: contains tasks, notes and recurring templates.
 - Daily list: the tasks scheduled for a date (YYYY-MM-DD), optionally at a time (HH:mm, no time zone).
 - Stash: unscheduled tasks the user keeps at hand.
+- Comment: a dated remark on a task, note or template, with one level of replies. get_items shows them.
 Read with list_projects, get_project, get_agenda, search and get_items; every line carries IDs you can pass to write tools.
 Write tools take arrays: put every change of one request into a single call. A batch is all or nothing.
 Dates are the user's local dates; resolve "today" and "next week" yourself before calling.`;
@@ -202,7 +206,7 @@ export function createMcpServer(caller: McpCaller) {
     {
       title: "Get items",
       description:
-        "Full details of tasks, notes or recurring templates by ID: description and checklist items.",
+        "Full details of tasks, notes or recurring templates by ID: description, checklist items and comments.",
       inputSchema: {
         ...spaceIdField,
         ids: z.array(z.string()).min(1).max(50),
@@ -364,6 +368,91 @@ export function createMcpServer(caller: McpCaller) {
         async (db) => {
           await asyncDispatch(db, deleteTasks({ ids }));
           return `Moved ${ids.length} tasks to the trash.`;
+        },
+        writeCall,
+      ),
+  );
+
+  const CommentTextSchema = z.string().trim().min(1).describe("Markdown");
+  const commentRefs = (comments: { id: string; parentId: string }[]) =>
+    comments.map((c) => `- comment (${c.id}) on ${c.parentId}`).join("\n");
+
+  server.registerTool(
+    "add_comments",
+    {
+      title: "Add comments",
+      description:
+        "Comment on up to 100 tasks, notes or recurring templates in one call. replyToId answers a comment on the same item; replies are one level deep.",
+      inputSchema: {
+        ...spaceIdField,
+        comments: z
+          .array(
+            z.object({
+              itemId: z.string(),
+              text: CommentTextSchema,
+              replyToId: z.string().optional(),
+            }),
+          )
+          .min(1)
+          .max(maxBatch),
+      },
+      annotations: write,
+    },
+    ({ spaceId, comments }) =>
+      run(
+        spaceId,
+        async (db) => {
+          const created = await asyncDispatch(db, addComments({ comments }));
+          return `Added ${created.length} comments:\n${commentRefs(created)}`;
+        },
+        writeCall,
+      ),
+  );
+
+  server.registerTool(
+    "update_comments",
+    {
+      title: "Update comments",
+      description:
+        "Replace the text of up to 100 comments in one call. They show as edited.",
+      inputSchema: {
+        ...spaceIdField,
+        updates: z
+          .array(z.object({ id: z.string(), text: CommentTextSchema }))
+          .min(1)
+          .max(maxBatch),
+      },
+      annotations: { ...write, idempotentHint: true },
+    },
+    ({ spaceId, updates }) =>
+      run(
+        spaceId,
+        async (db) => {
+          const updated = await asyncDispatch(db, updateComments({ updates }));
+          return `Updated ${updated.length} comments:\n${commentRefs(updated)}`;
+        },
+        writeCall,
+      ),
+  );
+
+  server.registerTool(
+    "delete_comments",
+    {
+      title: "Delete comments",
+      description:
+        "Delete up to 100 comments for good, with their replies. There is no trash for comments.",
+      inputSchema: {
+        ...spaceIdField,
+        ids: z.array(z.string()).min(1).max(maxBatch),
+      },
+      annotations: { ...write, destructiveHint: true },
+    },
+    ({ spaceId, ids }) =>
+      run(
+        spaceId,
+        async (db) => {
+          await asyncDispatch(db, deleteComments({ ids }));
+          return `Deleted ${ids.length} comments and their replies.`;
         },
         writeCall,
       ),

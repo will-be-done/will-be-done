@@ -3,11 +3,14 @@ import {
   agentProfiles,
   allProjects,
   checklistItemsTable,
+  commentParentType,
+  commentsTable,
   dailyDateFormat,
   dailyEntriesByDailyListIds,
   dailyListsInDateRange,
   listScheduledTasks,
   memberProfiles,
+  noteType,
   notesTable,
   projectById,
   projectSectionTaskStatsTable,
@@ -20,10 +23,13 @@ import {
   stashEntriesTable,
   stashTasksByState,
   taskTemplatesTable,
+  taskTemplateType,
   taskType,
   tasksByIds,
   tasksTable,
   type ChecklistItem,
+  type Comment,
+  type CommentParentType,
   type ProjectTreeNode,
   type Task,
 } from "@will-be-done/slices/space";
@@ -134,6 +140,34 @@ const itemsByIds = selector({
   },
 });
 
+// Every comment of a bounded set of items, oldest first per item. A reply whose
+// comment is gone is left out, as in the apps.
+const commentsOfItems = selector({
+  name: "mcpCommentsOfItems",
+  args: {
+    items: v.array(
+      v.object({ parentType: commentParentType, parentId: v.string() }),
+    ),
+  },
+  handler: function* ({ items }) {
+    if (items.length === 0) return [];
+    const comments = yield* selectFrom(
+      commentsTable,
+      "byParentCreatedAt",
+    ).where((q) =>
+      items.map((item) =>
+        q.eq("parentType", item.parentType).eq("parentId", item.parentId),
+      ),
+    );
+    const topLevel = new Set(
+      comments.filter((c) => c.replyToId === undefined).map((c) => c.id),
+    );
+    return comments.filter(
+      (c) => c.replyToId === undefined || topLevel.has(c.replyToId),
+    );
+  },
+});
+
 // Who made each item, for shared spaces. Both profile tables hold one row per
 // member or agent, so they are small.
 const creatorNames = selector({
@@ -184,6 +218,18 @@ function creatorParts(row: Creator, creators: Creators) {
     parts.push(
       `via ${creators.agents.get(row.createdByAgent) ?? "an AI assistant"}`,
     );
+  }
+  return parts;
+}
+
+// In a thread it matters who answered, so the calling assistant is named too.
+function commentAuthorParts(comment: Comment, creators: Creators) {
+  const parts = creatorParts(comment, creators);
+  if (
+    comment.createdByAgent !== undefined &&
+    comment.createdByAgent === creators.callerAgentId
+  ) {
+    parts.push("via you");
   }
   return parts;
 }
@@ -562,6 +608,44 @@ function checklistLines(items: ChecklistItem[]) {
   ];
 }
 
+function utcMinute(timestamp: number) {
+  return `${new Date(timestamp).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+}
+
+function indent(text: string, by: string) {
+  return text
+    .trim()
+    .split("\n")
+    .map((line) => (line ? by + line : line));
+}
+
+function commentLines(comments: Comment[], creators: Creators) {
+  if (comments.length === 0) return [];
+  const head = (comment: Comment, label: string) =>
+    [
+      `${label} (${comment.id})`,
+      utcMinute(comment.createdAt),
+      ...commentAuthorParts(comment, creators),
+      ...(comment.editedAt === undefined ? [] : ["edited"]),
+    ].join(" · ");
+  const lines = ["comments:"];
+  for (const comment of comments) {
+    if (comment.replyToId !== undefined) continue;
+    lines.push(
+      `- ${head(comment, "comment")}`,
+      ...indent(comment.content, "  "),
+    );
+    for (const reply of comments) {
+      if (reply.replyToId !== comment.id) continue;
+      lines.push(
+        `  - ${head(reply, "reply")}`,
+        ...indent(reply.content, "    "),
+      );
+    }
+  }
+  return lines;
+}
+
 function contentLines(content: string | undefined) {
   return content?.trim() ? ["content:", content.trim()] : [];
 }
@@ -579,6 +663,23 @@ export async function renderItems(db: SpaceDatabase, ids: string[]) {
   const locations = await loadLocations(db, [
     ...new Set([...templates, ...notes].map((item) => item.projectSectionId)),
   ]);
+  const parentOf =
+    (parentType: CommentParentType) =>
+    ({ id }: { id: string }) => ({ parentType, parentId: id });
+  const commented = [
+    ...tasks.map(parentOf(taskType)),
+    ...templates.map(parentOf(taskTemplateType)),
+    ...notes.map(parentOf(noteType)),
+  ];
+  const comments = await selectAsync(db, {
+    selector: commentsOfItems,
+    args: { items: commented },
+  });
+  const commentsOf = (type: CommentParentType, id: string) =>
+    commentLines(
+      comments.filter((c) => c.parentType === type && c.parentId === id),
+      context.creators,
+    );
 
   const blocks = new Map<string, string>();
   for (const task of tasks) {
@@ -591,6 +692,7 @@ export async function renderItems(db: SpaceDatabase, ids: string[]) {
         ...checklistLines(
           checklistItems.filter((item) => item.parentId === task.id),
         ),
+        ...commentsOf(taskType, task.id),
       ].join("\n"),
     );
   }
@@ -605,6 +707,7 @@ export async function renderItems(db: SpaceDatabase, ids: string[]) {
           context.creators,
         ),
         ...contentLines(template.content),
+        ...commentsOf(taskTemplateType, template.id),
       ].join("\n"),
     );
   }
@@ -619,6 +722,7 @@ export async function renderItems(db: SpaceDatabase, ids: string[]) {
           context.creators,
         ),
         ...contentLines(note.content),
+        ...commentsOf(noteType, note.id),
       ].join("\n"),
     );
   }
