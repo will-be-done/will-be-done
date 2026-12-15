@@ -86,6 +86,21 @@ Gaps worth closing, roughly in order of how often an assistant would hit them:
 - OAuth connectors (Claude custom connectors, ChatGPT): dynamic client
   registration and consent, creating an agent and its tokens. Needs a public
   server URL.
+- Plain-text titles in every view. Titles are stored as Markdown, so lines
+  show escapes such as `https\://www\.` and `&#x20;`; send
+  `richTextMarkdownToPlainText`, show `[image]` for an image-only title, and
+  say in tool descriptions that written titles are Markdown.
+- Dates on task lines: `created` from `createdAt` and `done` from
+  `lastToggledAt`. An "edited" date would come from the newest field clock in
+  the change record, a bounded extra read per view; add it if staleness
+  reviews need it.
+- Done tasks in `get_project` (`includeDone`): the most recently completed
+  per section through `byProjectSectionIdStatesToggledAt`, with `…N more`.
+  Today an assistant can't tell an open task from one already done.
+- Markers that say when `get_items` is worth a call: `· notes` for a
+  description and `· N comments` on `get_project` and `get_agenda` lines
+  (checklist counts already show). Comments in `search` too; the search index
+  skips them today.
 - Notes and templates: create, edit and delete them; today MCP only reads
   them.
 - Sections in existing projects: add, rename, reorder, delete. Today they are
@@ -95,8 +110,6 @@ Gaps worth closing, roughly in order of how often an assistant would hit them:
   deletes.
 - Ordering: put a task at a position in a section, the daily list or the stash,
   not only at the end.
-- Comment counts in `get_project` and `get_agenda` lines, and comments in
-  `search` (the search index skips them today).
 - Mindmaps: read a map as an outline, add topics, place tasks and notes,
   comment on topics.
 - Calendar events in `get_agenda`, so planning sees meetings.
