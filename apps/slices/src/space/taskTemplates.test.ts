@@ -36,6 +36,7 @@ import {
   notesTable,
   attachmentsTable,
   itemAttachmentsTable,
+  commentsTable,
 } from "./tables";
 
 const action = createAction();
@@ -75,6 +76,7 @@ function createDB(timezoneOffsetMinutes: number) {
       mindmapNodesTable,
       attachmentsTable,
       itemAttachmentsTable,
+      commentsTable,
     ]),
   );
   return db;

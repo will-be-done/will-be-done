@@ -56,6 +56,12 @@ the rules that keep the two halves consistent.
   description (see [rich-text.md](rich-text.md)). An inline reference always
   has a link: item writes call `ensureInlineAttachmentLinks`, so "used in"
   never parses Markdown. A new writer of `title` or `content` must do the same.
+- **Comments** own the files their text references: links with the
+  `comment` owner type, which the comment actions keep equal to those
+  references (`syncCommentAttachmentLinks`), so removing a reference unlinks
+  the file. They never show in the item's files or covers; "used in" reports
+  the comment's item. A comment keeps its ID through conversions and cuts, so
+  no item hook moves these links.
 - **Card covers** are nullable attachment IDs on Tasks, TaskTemplates, Notes,
   and mindmap nodes, where only topics use them. A task or note node shows its
   item's files and cover, so attaching to one is refused. The first inline image becomes the cover unless the item already had
@@ -115,9 +121,11 @@ and a device with a wrong clock must not shorten the wait.
   every replica. Relisting the file in the meantime restarts the wait, even
   when no sweep saw it listed: a hook clears the mark whenever the file or a
   link to it is written.
-- Links to deleted topics and backgrounds of deleted projects and mindmaps
-  are deleted first, so their files count as unlisted. Only a tombstoned
-  owner counts: one that has not arrived yet keeps its links.
+- Links to deleted topics and comments, and backgrounds of deleted projects
+  and mindmaps, are deleted first, so their files count as unlisted. A comment
+  also counts as deleted when its item is (and not in the trash) or the
+  comment it replies to is. Only a tombstoned owner counts: one that has not
+  arrived yet keeps its links.
 - Bytes whose row has been tombstoned for 7 days are deleted, so offline
   replicas that still hold the row can settle.
 - Bytes whose row never arrived are deleted after 30 days. A server

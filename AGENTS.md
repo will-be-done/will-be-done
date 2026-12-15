@@ -114,9 +114,9 @@ to work with it at @.guides/hyperdb.md
 User actions and the selectors views render must run in memory. A memory-only command finishes
 synchronously, with no frame of delay. One that reads storage awaits it, and inside a transaction
 it holds the HybridDB write lock, so every other write waits too. Tables preloaded in
-`apps/web/src/store/configs.ts` read from memory; the rest (mindmaps, the search index, sync
-change records) read from storage. A read of a table that isn't preloaded belongs off the path of
-a tap, for example loaded lazily in a component that is not on screen yet.
+`apps/web/src/store/configs.ts` read from memory; the rest (mindmaps, comments, the search index,
+sync change records) read from storage. A read of a table that isn't preloaded belongs off the path
+of a tap, for example loaded lazily in a component that is not on screen yet.
 
 HyperDB records this per trace: `sync` (nothing awaited, including lock waits and the commit),
 `inMem` (every select came from memory), and `awaited` (the first thing it waited on). In dev, or

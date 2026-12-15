@@ -74,7 +74,28 @@ export const attachAt = (
       add: [key, range],
     } satisfies PendingMeta),
   );
-  void attachFiles(files).then((added) => insertAttachments(view, key, added));
+  const inserted = attachFiles(files).then((added) =>
+    insertAttachments(view, key, added),
+  );
+  const pending = inserting.get(view) ?? new Set();
+  inserting.set(view, pending);
+  pending.add(inserted);
+  const settle = () => pending.delete(inserted);
+  inserted.then(settle, settle);
+};
+
+const inserting = new WeakMap<EditorView, Set<Promise<void>>>();
+
+// Settles once every file pasted, dropped, or picked so far is in the text,
+// or was dropped because storing it failed.
+export const filesInserted = async (view: EditorView) => {
+  for (
+    let pending = inserting.get(view);
+    pending && pending.size > 0;
+    pending = inserting.get(view)
+  ) {
+    await Promise.allSettled(pending);
+  }
 };
 
 // Picked files go where the cursor is, or at the end when the editor is not

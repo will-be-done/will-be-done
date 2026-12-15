@@ -29,6 +29,7 @@ import {
   moveItemAttachments,
   withAutoCoverAttachment,
 } from "./attachments";
+import { moveItemComments } from "./comments";
 import { generateKeyPositionedBetween } from "./utils";
 import {
   isDailyEntry,
@@ -232,6 +233,10 @@ export const convertTaskToNote = action({
       { parentType: taskType, parentId: task.id },
       { parentType: noteType, parentId: id },
     );
+    yield* moveItemComments(
+      { parentType: taskType, parentId: task.id },
+      { parentType: noteType, parentId: id },
+    );
     yield* deleteTasks({ ids: [task.id] });
 
     const note: Note = {
@@ -261,6 +266,10 @@ export const convertNoteToTask = action({
       to: { type: "task", id },
     });
     yield* moveItemAttachments(
+      { parentType: noteType, parentId: note.id },
+      { parentType: taskType, parentId: id },
+    );
+    yield* moveItemComments(
       { parentType: noteType, parentId: note.id },
       { parentType: taskType, parentId: id },
     );

@@ -30,6 +30,7 @@ export * from "./trash";
 export * from "./attachments";
 export * from "./presetBackgrounds";
 export * from "./defaultBackgrounds";
+export * from "./comments";
 export * from "./externalEvents";
 export * from "./memberProfiles";
 export * from "./mindmaps";

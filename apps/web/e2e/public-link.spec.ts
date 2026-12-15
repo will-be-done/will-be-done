@@ -4,6 +4,7 @@ import {
   createSpace,
   createTodayTask,
   openSpace,
+  openSpaceSettingsMenu,
   signupUser,
   taskItem,
   uniqueE2EName,
@@ -11,7 +12,7 @@ import {
 } from "./helpers";
 
 const openMembers = async (page: Page) => {
-  await page.getByRole("link", { name: "Space settings" }).click();
+  await openSpaceSettingsMenu(page);
   await page
     .getByRole("navigation", { name: "Settings" })
     .getByRole("link", { name: "Members", exact: true })
@@ -45,9 +46,11 @@ test("anyone with the public link views the space live, without an account", asy
   await expect(guest).toHaveURL(/\/spaces\/[^/]+\/dates/);
   await expect(taskItem(guest, "Shared before")).toBeVisible();
   await expect(guest.getByText("View only")).toBeVisible();
-  await expect(guest.getByRole("link", { name: "Space settings" })).toHaveCount(
+  await guest.getByRole("button", { name: "Space menu" }).click();
+  await expect(guest.getByRole("menuitem", { name: "Settings" })).toHaveCount(
     0,
   );
+  await guest.keyboard.press("Escape");
   await expect(guest.getByRole("link", { name: "Sign in" })).toBeVisible();
 
   // Changes reach the guest without a reload.

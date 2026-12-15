@@ -62,7 +62,8 @@ root missing a coordinate sits at 0 on that axis.
 A node is exactly one kind:
 
 - **topic**: neither `taskId` nor `noteId`; it owns its title, description,
-  files (`item_attachments` with parent type `mindmapNode`), and cover;
+  files (`item_attachments` with parent type `mindmapNode`), cover, and
+  comments;
 - **task**: `taskId` set; it shows and edits the Task's title and state, and
   shows its selected cover image;
 - **note**: `noteId` set; it shows and edits the Note's title and shows its
@@ -169,14 +170,15 @@ section (`sectionForNewItem`).
 
 - `createMindmapTask` / `createMindmapNote` create an empty item and place it;
 - `convertMindmapNodeToTask` / `convertMindmapNodeToNote` turn a topic into an
-  item with the topic's title, description, files, and cover, and clear them
-  from the node;
+  item with the topic's title, description, files, cover, and comments, and
+  clear them from the node;
   only topics convert. The files move before the item is written, so its cover
   is already linked;
 - `convertMindmapNodeToTopic` unlinks a task or note node into a topic with the
   item's current title, description, files, and cover; the item stays and
-  keeps its files. Descriptions carry over as Markdown, without their docs,
-  as titles do: the new row seeds its own doc on the first edit;
+  keeps its files and comments; comments are not copied to the topic.
+  Descriptions carry over as Markdown, without their docs, as titles do: the
+  new row seeds its own doc on the first edit;
 - `convertMindmapNodes` makes every node of a selection one kind, through the
   actions above and the Task <-> Note conversions below. It skips roots, goes
   backwards so prepended items keep map order, and re-reads each node because
@@ -405,8 +407,8 @@ Popovers and dialogs (the date picker, the move dialog) portal out of the
 viewport, but React still bubbles their key events to it. The move dialog runs
 with `keepsFocus`, because the node stays on the map after its item moves.
 
-A topic left with no title, description, cover, files, or children is
-discarded when editing ends (`discardEmptyMindmapTopic`, which checks in the
+A topic left with no title, description, cover, files, comments, or children
+is discarded when editing ends (`discardEmptyMindmapTopic`, which checks in the
 write so content synced in meanwhile keeps it); an empty task or note is kept,
 as in project lists. Removing nodes focuses the nearest
 surviving ancestor.
@@ -453,10 +455,10 @@ would land in that task's project.
   arrived. Map nodes paste with `pasteMindmapNodes`: a cut within the map
   moves the nodes; otherwise they are rebuilt linked to the same tasks and
   notes, rebuilt topics keep their description and list the same files with
-  the same cover, and a cut
-  deletes the originals. A copy rebuilds only the nodes it
-  stored, so pasting into the copied node again does not also copy the
-  earlier paste; titles are read at paste time. A copy never duplicates
+  the same cover, and a cut moves the topics' comments to the rebuilt ones
+  and deletes the originals. A copy leaves comments behind. It rebuilds only
+  the nodes it stored, so pasting into the copied node again does not also
+  copy the earlier paste; titles are read at paste time. A copy never duplicates
   items.
 - Items copied or cut in a list are placed on the map, linked, not copied
   (`placeMindmapItems`); a cut leaves them in their list.

@@ -16,14 +16,24 @@ import {
   allAttachments,
   attachmentBackgroundType,
   attachmentRowStates,
+  type Comment,
+  commentsTable,
+  commentType,
   deleteAttachments,
   itemAttachmentsTable,
   mindmapNodesTable,
   mindmapNodeType,
   mindmapBackgroundParentId,
   mindmapsTable,
+  notesTable,
+  noteType,
   projectBackgroundParentId,
   projectsTable,
+  tasksTable,
+  taskTemplatesTable,
+  taskTemplateType,
+  taskType,
+  trashedTasksTable,
   unlinkedAttachmentIds,
 } from "@will-be-done/slices/space";
 import { Clock, Effect, Schedule } from "effect";
@@ -119,6 +129,98 @@ export const deleteRemovedTopicLinks = action({
   },
 });
 
+// Deleting a comment or its item deletes the comment's links, but a comment
+// edited or added meanwhile on another device survives the merge, as with
+// topics above. Its comment, its item, or the comment it replies to is then
+// tombstoned. Trashing also tombstones the item, but trashed items keep their
+// comments and files.
+const commentItemTables = {
+  [taskType]: tasksTable,
+  [taskTemplateType]: taskTemplatesTable,
+  [noteType]: notesTable,
+  [mindmapNodeType]: mindmapNodesTable,
+};
+
+export const deleteRemovedCommentLinks = action({
+  name: "deleteRemovedCommentLinks",
+  args: {},
+  handler: function* deleteRemovedCommentLinks() {
+    const links = yield* selectFrom(
+      itemAttachmentsTable,
+      "byParentOrder",
+    ).where((q) => q.eq("parentType", commentType));
+    const commentIds = [...new Set(links.map((link) => link.parentId))];
+    if (commentIds.length === 0) return [];
+    const comments = yield* selectFrom(commentsTable, "byId").where((q) =>
+      commentIds.map((id) => q.eq("id", id)),
+    );
+    const commentChange = (id: string) => changeId(commentsTable.tableName, id);
+    // A central topic may have no row; deleting its map tombstones only the map.
+    const itemChanges = (comment: Comment) => [
+      changeId(
+        commentItemTables[comment.parentType].tableName,
+        comment.parentId,
+      ),
+      ...(comment.parentType === mindmapNodeType
+        ? [changeId(mindmapsTable.tableName, comment.parentId)]
+        : []),
+    ];
+    const changeIds = [
+      ...commentIds.map(commentChange),
+      ...comments.flatMap(itemChanges),
+      ...comments.flatMap((comment) =>
+        comment.replyToId === undefined
+          ? []
+          : [commentChange(comment.replyToId)],
+      ),
+    ];
+    const deleted = new Set(
+      (yield* selectFrom(changesTable, "byId").where((q) =>
+        [...new Set(changeIds)].map((id) => q.eq("id", id)),
+      ))
+        .filter(isDeletedChange)
+        .map((change) => change.id),
+    );
+    const itemDeleted = (comment: Comment) =>
+      itemChanges(comment).some((id) => deleted.has(id));
+    const deletedItemIds = [
+      ...new Set(
+        comments.filter(itemDeleted).map((comment) => comment.parentId),
+      ),
+    ];
+    // A central topic shares its map's ID and lives with its map.
+    const keptItems = new Set(
+      deletedItemIds.length === 0
+        ? []
+        : [
+            ...(yield* selectFrom(trashedTasksTable, "byId").where((q) =>
+              deletedItemIds.map((id) => q.eq("id", id)),
+            )),
+            ...(yield* selectFrom(mindmapsTable, "byId").where((q) =>
+              deletedItemIds.map((id) => q.eq("id", id)),
+            )),
+          ].map(({ id }) => id),
+    );
+    const removed = new Set(
+      commentIds.filter((id) => deleted.has(commentChange(id))),
+    );
+    for (const comment of comments) {
+      if (
+        (itemDeleted(comment) && !keptItems.has(comment.parentId)) ||
+        (comment.replyToId !== undefined &&
+          deleted.has(commentChange(comment.replyToId)))
+      ) {
+        removed.add(comment.id);
+      }
+    }
+    const orphans = links
+      .filter((link) => removed.has(link.parentId))
+      .map((link) => link.id);
+    if (orphans.length > 0) yield* deleteRows(itemAttachmentsTable, orphans);
+    return orphans;
+  },
+});
+
 // Deleting a project or mindmap deletes its background links, but one set
 // meanwhile on another device survives the merge, as with topics above.
 export const deleteRemovedBackgroundLinks = action({
@@ -197,6 +299,9 @@ export const sweepSpaceAttachments = (
     };
 
     yield* Effect.promise(() => asyncDispatch(db, deleteRemovedTopicLinks({})));
+    yield* Effect.promise(() =>
+      asyncDispatch(db, deleteRemovedCommentLinks({})),
+    );
     yield* Effect.promise(() =>
       asyncDispatch(db, deleteRemovedBackgroundLinks({})),
     );

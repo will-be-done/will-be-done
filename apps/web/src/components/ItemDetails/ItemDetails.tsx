@@ -13,7 +13,7 @@ import { ItemPeek } from "@/components/ItemPage/ItemPopup.tsx";
 import { useItemPeek } from "@/components/ItemPage/useItemPeek.ts";
 import { Route as SpaceRoute } from "@/routes/spaces.$spaceId.tsx";
 import { useItemDetailsEditing } from "./useItemDetailsEditing.ts";
-import { MindmapsRowItemIdProvider } from "@/components/Mindmap/ItemMindmapsRow.tsx";
+import { StorageReadsItemIdProvider } from "./storageReads";
 import { useItemReplacement } from "./useItemReplacement.ts";
 import { cn } from "@/lib/utils";
 import { useAsyncSelector } from "@will-be-done/hyperdb/react";
@@ -157,17 +157,18 @@ export function ItemDetails() {
     ? "transition-colors"
     : "transition-[right,colors] duration-300 ease-out";
 
-  const [mindmapsRowItemId, setMindmapsRowItemId] = useState<string | null>(
+  const [storageReadsItemId, setStorageReadsItemId] = useState<string | null>(
     null,
   );
-  const loadMindmapsRow = () => setMindmapsRowItemId(focusedItem?.id ?? null);
+  const allowStorageReads = () =>
+    setStorageReadsItemId(focusedItem?.id ?? null);
 
   return (
     <div
       ref={rootRef}
       data-item-details
-      onPointerMove={loadMindmapsRow}
-      onFocusCapture={loadMindmapsRow}
+      onPointerMove={allowStorageReads}
+      onFocusCapture={allowStorageReads}
       className={cn(
         "relative h-full flex-shrink-0 z-1000",
         widthTransitionClass,
@@ -284,7 +285,7 @@ export function ItemDetails() {
 
                 <Suspense fallback={null}>
                   {focusedItem ? (
-                    <MindmapsRowItemIdProvider value={mindmapsRowItemId}>
+                    <StorageReadsItemIdProvider value={storageReadsItemId}>
                       <ItemDetailsBody
                         item={focusedItem}
                         isEditingTitle={isEditingTitle}
@@ -293,7 +294,7 @@ export function ItemDetails() {
                         setIsEditingDescription={setIsEditingDescription}
                         replaceItem={replaceItem}
                       />
-                    </MindmapsRowItemIdProvider>
+                    </StorageReadsItemIdProvider>
                   ) : focusedTopic ? (
                     <TopicBody
                       node={focusedTopic}

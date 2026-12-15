@@ -1,22 +1,16 @@
-import { createContext, Suspense, use } from "react";
+import { Suspense } from "react";
 import { Link } from "@tanstack/react-router";
 import { useSuspenseSelector } from "@will-be-done/hyperdb/react";
 import { mindmapsOfItem } from "@will-be-done/slices/space";
 import { Network } from "lucide-react";
 import { DetailRow } from "@/components/ItemDetails/shared.tsx";
+import { useStorageReadsAllowed } from "@/components/ItemDetails/storageReads.ts";
 import { Route } from "@/routes/spaces.$spaceId.tsx";
 import { mindmapTitle } from "./useCreateMindmap.ts";
 
-// Mindmap nodes live only in storage, and a storage read holds HybridDB's
-// write lock. The side panel names the item the pointer or focus has reached;
-// other items skip the read, so focusing a task and adding one stays instant.
-const MindmapsRowItemId = createContext<string | null | undefined>(undefined);
-export const MindmapsRowItemIdProvider = MindmapsRowItemId.Provider;
-
 // The mindmaps a task or note appears on.
 export function ItemMindmapsRow({ itemId }: { itemId: string }) {
-  const loadedItemId = use(MindmapsRowItemId);
-  if (loadedItemId !== undefined && loadedItemId !== itemId) return null;
+  if (!useStorageReadsAllowed(itemId)) return null;
 
   return (
     <Suspense fallback={null}>

@@ -197,6 +197,11 @@ export async function openTaskDetails(page: Page, title: string) {
   return { item, description };
 }
 
+export async function openSpaceSettingsMenu(page: Page) {
+  await page.getByRole("button", { name: "Space menu" }).click();
+  await page.getByRole("menuitem", { name: "Settings" }).click();
+}
+
 export async function openSpaceSettings(
   page: Page,
   section:
@@ -208,7 +213,7 @@ export async function openSpaceSettings(
     | "Backup"
     | "Import" = "General",
 ) {
-  await page.getByRole("link", { name: "Space settings" }).click();
+  await openSpaceSettingsMenu(page);
   await page
     .getByRole("navigation", { name: "Settings" })
     .getByRole("link", { name: section, exact: true })

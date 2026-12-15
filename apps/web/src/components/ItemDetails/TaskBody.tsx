@@ -48,6 +48,7 @@ import {
 } from "@/components/Task/useNoteConversion.ts";
 import { DetailsAction, ItemDetailsLayout } from "./layout.tsx";
 import { ItemAttachments } from "@/components/Attachments/ItemAttachments.tsx";
+import { ItemComments } from "@/components/Comments/ItemComments.tsx";
 
 export function TaskBody({
   task,
@@ -328,6 +329,7 @@ export function TaskBody({
           coverAttachmentId={task.coverAttachmentId}
         />
       }
+      comments={<ItemComments parentType="task" parentId={taskId} />}
       actions={
         <>
           {taskTemplateId ? (

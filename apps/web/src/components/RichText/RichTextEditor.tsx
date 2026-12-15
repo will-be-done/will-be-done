@@ -23,6 +23,7 @@ import { registerPendingDraftFlush } from "@/store/pendingDraftFlushes";
 import { useUnmount } from "@/utils";
 import { richTextExtensions } from "./extensions";
 import type { AttachFiles } from "./attachmentNode";
+import { attachPicked, filesInserted } from "./pendingInserts";
 import { RichTextToolbar } from "./RichTextToolbar";
 
 const SAVE_DELAY_MS = 200;
@@ -45,6 +46,10 @@ export type RichTextEditorHandle = {
   focusEnd: () => void;
   flush: () => void;
   blur: () => void;
+  // Opens the file picker; picked files go where the cursor is, or at the end.
+  pickFiles: () => void;
+  // Settles once files being stored are in the text.
+  filesInserted: () => Promise<void>;
 };
 
 export type RichTextExitKey = "Enter" | "Escape";
@@ -67,6 +72,7 @@ export function RichTextEditor({
   ariaLabel,
   className,
   attachFiles,
+  editable = true,
 }: {
   ref?: Ref<RichTextEditorHandle>;
   kind: RichTextKind;
@@ -88,6 +94,7 @@ export function RichTextEditor({
   ariaLabel: string;
   className?: string;
   attachFiles?: AttachFiles;
+  editable?: boolean;
 }) {
   const [initialDoc] = useState(() => doc ?? seedRichTextDoc(text, kind));
   const [ydoc] = useState(() => loadRichTextDoc(initialDoc));
@@ -103,6 +110,8 @@ export function RichTextEditor({
   // The editor's extensions are fixed at mount; descriptions are keyed by
   // item, so the item it attaches to never changes under it.
   const [mountedAttachFiles] = useState(() => attachFiles);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const focusedOnPickRef = useRef(false);
   useEffect(() => {
     onSaveRef.current = onSave;
     onExitRef.current = onExit;
@@ -163,6 +172,7 @@ export function RichTextEditor({
         ...(mountedAttachFiles ? { attachFiles: mountedAttachFiles } : {}),
       }),
       shouldRerenderOnTransaction: false,
+      editable,
       editorProps: {
         attributes: {
           class: cn("rich-text focus:outline-none", className),
@@ -216,6 +226,10 @@ export function RichTextEditor({
     [ydoc],
   );
 
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) editor.setEditable(editable);
+  }, [editor, editable]);
+
   // Tiptap's focus command waits a frame: keys typed meanwhile reach the
   // global task shortcuts, and the late caret jump undoes arrow presses.
   const focusEnd = useCallback(() => {
@@ -265,6 +279,15 @@ export function RichTextEditor({
       focusEnd,
       flush,
       blur: () => editor?.commands.blur(),
+      pickFiles: () => {
+        if (!editor || editor.isDestroyed) return;
+        focusedOnPickRef.current = editor.isFocused;
+        fileInputRef.current?.click();
+      },
+      filesInserted: () =>
+        editor && !editor.isDestroyed
+          ? filesInserted(editor.view)
+          : Promise.resolve(),
     }),
     [editor, flush, focusEnd],
   );
@@ -284,6 +307,26 @@ export function RichTextEditor({
         />
       )}
       <EditorContent editor={editor} />
+      {mountedAttachFiles && !toolbar && (
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={(event) => {
+            const files = Array.from(event.target.files ?? []);
+            event.target.value = "";
+            if (files.length === 0 || !editor || editor.isDestroyed) return;
+            attachPicked(
+              editor.view,
+              mountedAttachFiles,
+              files,
+              focusedOnPickRef.current,
+            );
+            editor.commands.focus();
+          }}
+        />
+      )}
     </div>
   );
 }

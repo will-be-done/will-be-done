@@ -66,21 +66,36 @@ export const syncItemRichText = <T extends RichTextItem>(
   return result;
 };
 
-// Checklist items are single-line, so their content follows title rules.
-export const syncChecklistItemRichText = <
+const syncContentRichText = <
   T extends { content: string; contentDoc?: string },
 >(
   current: T,
   next: T,
+  kind: RichTextKind,
 ): T => {
   const content = syncField(
     current.content,
     current.contentDoc,
     next.content,
     next.contentDoc,
-    "title",
+    kind,
   );
   return content
     ? { ...next, content: content.text, contentDoc: content.doc }
     : next;
 };
+
+// Checklist items are single-line, so their content follows title rules.
+export const syncChecklistItemRichText = <
+  T extends { content: string; contentDoc?: string },
+>(
+  current: T,
+  next: T,
+): T => syncContentRichText(current, next, "title");
+
+export const syncCommentRichText = <
+  T extends { content: string; contentDoc?: string },
+>(
+  current: T,
+  next: T,
+): T => syncContentRichText(current, next, "content");

@@ -1,7 +1,12 @@
 import { Schema } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
+import type { EditorView } from "@tiptap/pm/view";
+import { ATTACHMENT_NODE } from "@will-be-done/slices/common";
+import type { Attachment } from "@will-be-done/slices/space";
 import {
+  attachAt,
+  filesInserted,
   pendingInserts,
   pendingInsertsPlugin,
   type PendingMeta,
@@ -64,5 +69,58 @@ describe("pending attachment inserts", () => {
       state.tr.setMeta(pendingInserts, { remove: key } satisfies PendingMeta),
     );
     expect(rangeOf(state)).toBeUndefined();
+  });
+
+  it("report files inserted only once they are in the text", async () => {
+    const imageSchema = new Schema({
+      nodes: {
+        doc: { content: "paragraph+" },
+        paragraph: { content: "inline*" },
+        text: { group: "inline" },
+        [ATTACHMENT_NODE]: {
+          group: "inline",
+          inline: true,
+          attrs: { src: {}, alt: {} },
+        },
+      },
+    });
+    const view = {
+      isDestroyed: false,
+      state: EditorState.create({
+        schema: imageSchema,
+        plugins: [pendingInsertsPlugin],
+      }),
+      dispatch(tr: EditorState["tr"]) {
+        this.state = this.state.apply(tr);
+      },
+    };
+    const editorView = view as unknown as EditorView;
+    const images = () => {
+      let count = 0;
+      view.state.doc.descendants((node) => {
+        if (node.type.name === ATTACHMENT_NODE) count++;
+      });
+      return count;
+    };
+    let store!: (stored: Attachment[]) => void;
+    // Code waiting on storage alone runs before the file enters the text.
+    const imagesWhenStored: number[] = [];
+    attachAt(
+      editorView,
+      () =>
+        new Promise<Attachment[]>((resolve) => {
+          store = resolve;
+        }).finally(() => {
+          imagesWhenStored.push(images());
+        }),
+      [],
+      { from: 1, to: 1 },
+    );
+    const settled = filesInserted(editorView).then(images);
+
+    store([{ id: "f1", name: "f1.png" } as Attachment]);
+    expect(await settled).toBe(1);
+    expect(imagesWhenStored).toEqual([0]);
+    await expect(filesInserted(editorView)).resolves.toBeUndefined();
   });
 });

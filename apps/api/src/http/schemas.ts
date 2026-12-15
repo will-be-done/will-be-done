@@ -1132,3 +1132,69 @@ export const ItemAttachmentParamsSchema = z.object({
   spaceId: z.string().min(1).describe("Space identifier"),
   itemAttachmentId: z.string().min(1).describe("Item attachment identifier"),
 });
+
+const CommentParentTypeSchema = z
+  .enum(["task", "template", "note", "mindmapNode"])
+  .describe("Kind of item the comment is on; a mindmapNode must be a topic");
+
+export const CommentSchema = z.object({
+  id: z.string().describe("Comment identifier"),
+  parentType: CommentParentTypeSchema,
+  parentId: z.string(),
+  content: z.string().describe("Comment text as Markdown"),
+  replyToId: z
+    .string()
+    .nullable()
+    .describe("The top-level comment this replies to; null on a top-level one"),
+  createdBy: CreatedBySchema,
+  createdAt: z
+    .number()
+    .int()
+    .nonnegative()
+    .describe("Creation time as Unix milliseconds"),
+  editedAt: z
+    .number()
+    .int()
+    .nonnegative()
+    .nullable()
+    .describe("Last text change as Unix milliseconds; null if never edited"),
+});
+
+export const CommentParamsSchema = z.object({
+  spaceId: z.string().min(1).describe("Space identifier"),
+  commentId: z.string().min(1).describe("Comment identifier"),
+});
+
+export const ListCommentsQuerySchema = z
+  .object({
+    parentType: CommentParentTypeSchema,
+    parentId: z.string().min(1),
+  })
+  .strict();
+
+export const CommentsResponseSchema = z
+  .object({ comments: z.array(CommentSchema) })
+  .describe("An item's comments, oldest first");
+
+export const CommentResponseSchema = z.object({ comment: CommentSchema });
+
+export const CreateCommentBodySchema = z
+  .object({
+    parentType: CommentParentTypeSchema,
+    parentId: z.string().min(1),
+    content: z.string().trim().min(1).describe("Comment text as Markdown"),
+    replyToId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        "Comment on the same item to reply to; a reply to a reply joins its thread",
+      ),
+  })
+  .strict();
+
+export const UpdateCommentBodySchema = z
+  .object({
+    content: z.string().trim().min(1).describe("Comment text as Markdown"),
+  })
+  .strict();

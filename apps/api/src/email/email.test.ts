@@ -1471,7 +1471,7 @@ test("revoked sessions cannot receive further subscription notifications", async
   const stream = await caller.onChangesAvailable({
     dbId: user.userId,
     dbType: "user",
-    syncVersion: 13,
+    syncVersion: 14,
   });
   const iterator = stream[Symbol.asyncIterator]();
   try {

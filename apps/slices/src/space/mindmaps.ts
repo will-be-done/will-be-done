@@ -32,6 +32,12 @@ import {
   withAutoCoverAttachment,
 } from "./attachments";
 import {
+  deleteItemComments,
+  hasItemComments,
+  moveCommentsToCopies,
+  moveItemComments,
+} from "./comments";
+import {
   mindmapDisplayTitle,
   mindmapNodeOrRootById,
   mindmapRootNode,
@@ -624,10 +630,10 @@ export const deleteMindmap = action({
     const nodes = yield* mindmapNodes({ mindmapId: id });
     const nodeIds = nodes.map((node) => node.id);
     yield* deleteRows(mindmapNodesTable, nodeIds);
-    // The central topic can hold files before its row syncs.
-    yield* deleteItemAttachmentLinks(mindmapNodeType, [
-      ...new Set([id, ...nodeIds]),
-    ]);
+    // The central topic can hold files and comments before its row syncs.
+    const topicIds = [...new Set([id, ...nodeIds])];
+    yield* deleteItemAttachmentLinks(mindmapNodeType, topicIds);
+    yield* deleteItemComments(mindmapNodeType, topicIds);
     yield* deleteBackgroundLinks([mindmapBackgroundParentId(id)]);
     yield* deleteRows(mindmapsTable, [id]);
   },
@@ -839,6 +845,9 @@ export const discardEmptyMindmapTopic = action({
       parentId: id,
     });
     if (file) return false;
+    if (yield* hasItemComments({ parentType: mindmapNodeType, parentId: id })) {
+      return false;
+    }
     yield* deleteMindmapNodes({ ids: [id] });
     return true;
   },
@@ -869,6 +878,7 @@ export const deleteMindmapNodes = action({
     }
     yield* deleteRows(mindmapNodesTable, [...toDelete]);
     yield* deleteItemAttachmentLinks(mindmapNodeType, [...toDelete]);
+    yield* deleteItemComments(mindmapNodeType, [...toDelete]);
   },
 });
 
@@ -1084,6 +1094,7 @@ export const pasteMindmapNodes = action({
       copiedTopics.map((pair) => ({ ...pair, parentType: mindmapNodeType })),
     );
     if (mode === "cut") {
+      yield* moveCommentsToCopies(mindmapNodeType, copiedTopics);
       yield* deleteMindmapNodes({ ids: roots.map((node) => node.id) });
     }
     return pasted;
@@ -1227,14 +1238,19 @@ function* sectionForNewItem(
 // The project new tasks and notes go to; defaults to the inbox.
 const newItemProjectId = v.optional(v.string());
 
-// What a topic gives the item it becomes; its files move there first, so the
-// cover is linked when the item is written. A cover whose file or link a
-// concurrent edit removed is dropped rather than blocking the conversion.
+// What a topic gives the item it becomes; its files and comments move there
+// first, so the cover is linked when the item is written. A cover whose file
+// or link a concurrent edit removed is dropped rather than blocking the
+// conversion.
 function* topicItemAttrs(
   node: MindmapNode,
   item: { parentType: typeof taskType | typeof noteType; parentId: string },
 ) {
   yield* moveItemAttachments(
+    { parentType: mindmapNodeType, parentId: node.id },
+    item,
+  );
+  yield* moveItemComments(
     { parentType: mindmapNodeType, parentId: node.id },
     item,
   );

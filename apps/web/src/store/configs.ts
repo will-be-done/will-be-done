@@ -105,7 +105,8 @@ const syncTransferPreloads = [
   { table: clientSyncDownloadChunksTable, scanIndex: "byDownloadSequence" },
 ] as const;
 
-// Mindmap tables stay out so they load on demand when a mindmap is opened.
+// Mindmap and comments tables stay out; they load on demand when a mindmap or
+// an item's comments are opened.
 const spacePreloadedTables = [
   { table: tasksTable, scanIndex: "byIds", pageSize },
   { table: taskTemplatesTable, scanIndex: "byIds", pageSize },

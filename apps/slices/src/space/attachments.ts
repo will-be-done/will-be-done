@@ -17,7 +17,7 @@ import {
   seedRichTextDoc,
 } from "../common/richText";
 import { mindmapDisplayTitle, mindmapNodeOrRootById } from "./mindmapTopics";
-import { syncItemRichText } from "./richTextItems";
+import { syncCommentRichText, syncItemRichText } from "./richTextItems";
 import {
   presetBackgroundAttachmentId,
   presetBackgroundOf,
@@ -31,6 +31,8 @@ import {
   isAttachmentParentType,
   attachmentsTable,
   attachmentType,
+  commentsTable,
+  commentType,
   type ItemAttachment,
   itemAttachmentsTable,
   itemAttachmentType,
@@ -276,7 +278,7 @@ export const attachmentSiblings = selector({
 });
 
 export type AttachmentUsage = {
-  parentType: ItemAttachment["parentType"];
+  parentType: Exclude<ItemAttachment["parentType"], typeof commentType>;
   parentId: string;
   title: string;
   trashed: boolean;
@@ -292,7 +294,37 @@ export const attachmentUsages = selector({
   name: "attachmentUsages",
   args: { attachmentIds: v.array(v.string()) },
   handler: function* attachmentUsages({ attachmentIds }) {
-    const links = yield* linksOfAttachments(attachmentIds);
+    // A comment's file is shown as used by the comment's item.
+    const allLinks = yield* linksOfAttachments(attachmentIds);
+    const commentIds = [
+      ...new Set(
+        allLinks
+          .filter((link) => link.parentType === commentType)
+          .map((link) => link.parentId),
+      ),
+    ];
+    const commentItems = new Map(
+      (commentIds.length > 0
+        ? yield* selectFrom(commentsTable, "byId").where((q) =>
+            commentIds.map((id) => q.eq("id", id)),
+          )
+        : []
+      ).map((comment) => [comment.id, comment]),
+    );
+    const seen = new Set<string>();
+    const links = allLinks.flatMap((link) => {
+      const item =
+        link.parentType === commentType
+          ? commentItems.get(link.parentId)
+          : { parentType: link.parentType, parentId: link.parentId };
+      if (!item) return [];
+      const key = `${link.attachmentId}:${item.parentType}:${item.parentId}`;
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [
+        { ...link, parentType: item.parentType, parentId: item.parentId },
+      ];
+    });
     const idsOf = (type: AttachmentParentType) => [
       ...new Set(
         links
@@ -535,6 +567,49 @@ export function* ensureInlineAttachmentLinks(
   }
 }
 
+// A comment lists exactly the files its text references, so removing one
+// from the text unlinks it. Like any listing change, this is not an undo step.
+export function* syncCommentAttachmentLinks(
+  commentId: string,
+  content: string,
+) {
+  const links = yield* itemAttachmentLinksOfParents(commentType, [commentId]);
+  const referenced = new Set(attachmentIdsInMarkdown(content));
+  const stale = links.filter((link) => !referenced.has(link.attachmentId));
+  const linked = new Set(links.map((link) => link.attachmentId));
+  const missing = [...referenced].filter((id) => !linked.has(id));
+  const existing = new Set(
+    missing.length > 0
+      ? (yield* attachmentsByIds({ ids: missing })).map((file) => file.id)
+      : [],
+  );
+  const unlinked: Omit<ItemAttachment, "id">[] = [];
+  let orderToken = links[links.length - 1]?.orderToken ?? null;
+  for (const attachmentId of missing) {
+    if (!existing.has(attachmentId)) continue;
+    orderToken = generateJitteredKeyBetween(orderToken, null);
+    unlinked.push({
+      type: itemAttachmentType,
+      attachmentId,
+      parentType: commentType,
+      parentId: commentId,
+      orderToken,
+      createdAt: Date.now(),
+    });
+  }
+  const created = yield* withLinkIds(unlinked);
+  if (stale.length === 0 && created.length === 0) return;
+  yield* withoutUndo(function* () {
+    if (stale.length > 0) {
+      yield* deleteRows(
+        itemAttachmentsTable,
+        stale.map((link) => link.id),
+      );
+    }
+    if (created.length > 0) yield* upsert(itemAttachmentsTable, created);
+  });
+}
+
 export const createAttachment = action({
   name: "createAttachment",
   args: {
@@ -772,10 +847,31 @@ const withoutInlineReferences = <
 };
 
 function* removeInlineReferences(
-  parentType: AttachmentParentType,
+  parentType: LinkOwnerType,
   parentId: string,
   attachmentIds: readonly string[],
 ) {
+  if (parentType === commentType) {
+    const comment = yield* selectFrom(commentsTable, "byId")
+      .where((q) => q.eq("id", parentId))
+      .first();
+    if (!comment) return;
+    const ids = attachmentIdsInMarkdown(comment.content).filter((id) =>
+      attachmentIds.includes(id),
+    );
+    if (ids.length === 0) return;
+    yield* upsert(commentsTable, [
+      syncCommentRichText(comment, {
+        ...comment,
+        contentDoc: removeRichTextDocAttachments(
+          comment.contentDoc ?? seedRichTextDoc(comment.content, "content"),
+          ids,
+        ),
+        editedAt: Date.now(),
+      }),
+    ]);
+    return;
+  }
   if (parentType === taskTemplateType) {
     const next = withoutInlineReferences(
       yield* selectFrom(taskTemplatesTable, "byId")
@@ -852,6 +948,8 @@ export const removeItemAttachment = action({
         yield* clearItemCoverAttachment(link.parentType, link.parentId, [
           link.attachmentId,
         ]);
+      }
+      if (link.parentType !== attachmentBackgroundType) {
         yield* removeInlineReferences(link.parentType, link.parentId, [
           link.attachmentId,
         ]);
@@ -868,11 +966,11 @@ export const deleteAttachments = action({
     const links = yield* linksOfAttachments(ids);
     const parents = new Map<
       string,
-      { parentType: AttachmentParentType; parentId: string }
+      { parentType: LinkOwnerType; parentId: string }
     >();
     for (const { parentType, parentId } of links) {
       // A background's owner clears its own reference to the file.
-      if (isAttachmentParentType(parentType)) {
+      if (parentType !== attachmentBackgroundType) {
         parents.set(`${parentType}:${parentId}`, { parentType, parentId });
       }
     }
@@ -884,7 +982,9 @@ export const deleteAttachments = action({
         );
       }
       for (const { parentType, parentId } of parents.values()) {
-        yield* clearItemCoverAttachment(parentType, parentId, ids);
+        if (parentType !== commentType) {
+          yield* clearItemCoverAttachment(parentType, parentId, ids);
+        }
         yield* removeInlineReferences(parentType, parentId, ids);
       }
       yield* deleteRows(attachmentsTable, ids);
@@ -967,8 +1067,11 @@ export function* copyAttachmentsToItemCopies(
   );
 }
 
+// Items and comments own files; backgrounds are named by surface instead.
+type LinkOwnerType = AttachmentParentType | typeof commentType;
+
 export function* itemAttachmentLinksOfParents(
-  parentType: AttachmentParentType,
+  parentType: LinkOwnerType,
   parentIds: readonly string[],
 ) {
   if (parentIds.length === 0) return [];
@@ -978,7 +1081,7 @@ export function* itemAttachmentLinksOfParents(
 }
 
 export function* deleteItemAttachmentLinks(
-  parentType: AttachmentParentType,
+  parentType: LinkOwnerType,
   parentIds: readonly string[],
 ) {
   const links = yield* itemAttachmentLinksOfParents(parentType, parentIds);
