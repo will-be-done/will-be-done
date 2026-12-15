@@ -191,6 +191,14 @@ describe("comments", () => {
     expect(commentsOf(db, "t1")).toEqual(["edited"]);
   });
 
+  test("comments made at the same moment list by ID", () => {
+    const db = createDB();
+    vi.spyOn(Date, "now").mockReturnValue(1000);
+    comment(db, "t1", "b");
+    comment(db, "t1", "a");
+    expect(commentsOf(db, "t1")).toEqual(["a", "b"]);
+  });
+
   test("need text and an item that takes comments", () => {
     const db = createDB();
     syncDispatch(db, createMindmap({ id: "map" }));
