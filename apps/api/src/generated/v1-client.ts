@@ -603,6 +603,8 @@ export type ListProjects200ProjectsItem = {
   isInbox: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /** The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox */
   parentId: string | null;
   /**
@@ -791,6 +793,8 @@ export type CreateProject201Project = {
   isInbox: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /** The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox */
   parentId: string | null;
   /**
@@ -929,6 +933,8 @@ export type GetProject200Project = {
   isInbox: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /** The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox */
   parentId: string | null;
   /**
@@ -1088,6 +1094,8 @@ export type UpdateProject200Project = {
   isInbox: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /** The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox */
   parentId: string | null;
   /**
@@ -1400,6 +1408,8 @@ export type MoveProject200Project = {
   isInbox: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /** The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox */
   parentId: string | null;
   /**
@@ -2243,6 +2253,8 @@ export type ListProjectSections200SectionsItem = {
   title: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -2397,6 +2409,8 @@ export type CreateProjectSection201Section = {
   title: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -2540,6 +2554,8 @@ export type GetProjectSection200Section = {
   title: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -2668,6 +2684,8 @@ export type UpdateProjectSection200Section = {
   title: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -2965,6 +2983,8 @@ export type MoveProjectSection200Section = {
   title: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -3148,6 +3168,8 @@ export type ListTasks200TasksItem = {
   nature: ListTasks200TasksItemNature;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -3344,6 +3366,8 @@ export type ListScheduledTasks200TasksItem = {
   nature: ListScheduledTasks200TasksItemNature;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -3498,6 +3522,8 @@ export type ListSectionItems200ItemsItem =
       nature: "red" | "green" | "unknown";
       /** ID of the user who created it; null when unknown */
       createdBy: string | null;
+      /** ID of the AI assistant that created it for that user; null when a person did */
+      createdByAgent: string | null;
       /**
        * Creation time as Unix milliseconds
        * @minimum 0
@@ -3538,6 +3564,8 @@ export type ListSectionItems200ItemsItem =
       durationMinutes: number | null;
       /** ID of the user who created it; null when unknown */
       createdBy: string | null;
+      /** ID of the AI assistant that created it for that user; null when a person did */
+      createdByAgent: string | null;
       /**
        * @minimum 0
        * @maximum 9007199254740991
@@ -3559,6 +3587,8 @@ export type ListSectionItems200ItemsItem =
       projectSectionId: string;
       /** ID of the user who created it; null when unknown */
       createdBy: string | null;
+      /** ID of the AI assistant that created it for that user; null when a person did */
+      createdByAgent: string | null;
       /**
        * @minimum 0
        * @maximum 9007199254740991
@@ -3757,6 +3787,8 @@ export type CreateSectionTask201Task = {
   nature: CreateSectionTask201TaskNature;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -3941,6 +3973,8 @@ export type GetTask200Task = {
   nature: GetTask200TaskNature;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -4135,6 +4169,8 @@ export type UpdateTask200Task = {
   nature: UpdateTask200TaskNature;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -4558,6 +4594,8 @@ export type ScheduleTask200Task = {
   nature: ScheduleTask200TaskNature;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -4775,6 +4813,8 @@ export type MoveTask200Task = {
   nature: MoveTask200TaskNature;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -4988,6 +5028,8 @@ export type ListDailyLists200DailyListsItemItemsItem = {
   nature: ListDailyLists200DailyListsItemItemsItemNature;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -5171,6 +5213,8 @@ export type ListDailyListItems200ItemsItem = {
   nature: ListDailyListItems200ItemsItemNature;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -5390,6 +5434,8 @@ export type CreateTaskTemplate201Template = {
   durationMinutes: number | null;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -5562,6 +5608,8 @@ export type GetTaskTemplate200Template = {
   durationMinutes: number | null;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -5743,6 +5791,8 @@ export type UpdateTaskTemplate200Template = {
   durationMinutes: number | null;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -6029,6 +6079,8 @@ export type MoveTaskTemplate200Template = {
   durationMinutes: number | null;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -6230,6 +6282,8 @@ export type ConvertTaskToTemplate200Template = {
   durationMinutes: number | null;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -6382,6 +6436,8 @@ export type ConvertTaskTemplateToTask200Task = {
   nature: ConvertTaskTemplateToTask200TaskNature;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -6527,6 +6583,8 @@ export type GetNote200Note = {
   projectSectionId: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -6661,6 +6719,8 @@ export type UpdateNote200Note = {
   projectSectionId: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -6923,6 +6983,8 @@ export type MoveNote200Note = {
   projectSectionId: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -7071,6 +7133,8 @@ export type ConvertTaskToNote200Note = {
   projectSectionId: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -7218,6 +7282,8 @@ export type ConvertNoteToTask200Task = {
   nature: ConvertNoteToTask200TaskNature;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -7380,6 +7446,8 @@ export type ListTaskChecklistItems200ChecklistItemsItem = {
   content: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -7569,6 +7637,8 @@ export type CreateTaskChecklistItem201ChecklistItem = {
   content: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -7735,6 +7805,8 @@ export type ListTaskTemplateChecklistItems200ChecklistItemsItem = {
   content: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -7924,6 +7996,8 @@ export type CreateTaskTemplateChecklistItem201ChecklistItem = {
   content: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -8090,6 +8164,8 @@ export type GetChecklistItem200ChecklistItem = {
   content: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -8250,6 +8326,8 @@ export type UpdateChecklistItem200ChecklistItem = {
   content: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -8539,6 +8617,8 @@ export type MoveChecklistItem200ChecklistItem = {
   content: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -9298,6 +9378,8 @@ export type ListStashTasks200TasksItem = {
   nature: ListStashTasks200TasksItemNature;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -9513,6 +9595,8 @@ export type CreateStashTask201Task = {
   nature: CreateStashTask201TaskNature;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -9729,6 +9813,8 @@ export type PutTaskInStash200Task = {
   nature: PutTaskInStash200TaskNature;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -9992,6 +10078,8 @@ export type ListMindmaps200MindmapsItem = {
   title: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /** Image attachment, or built-in photo (`preset:<id>`), shown behind the map */
   backgroundAttachmentId: string | null;
   /**
@@ -10147,6 +10235,8 @@ export type CreateMindmap201Mindmap = {
   title: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /** Image attachment, or built-in photo (`preset:<id>`), shown behind the map */
   backgroundAttachmentId: string | null;
   /**
@@ -10295,6 +10385,8 @@ export type GetMindmap200Mindmap = {
   title: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /** Image attachment, or built-in photo (`preset:<id>`), shown behind the map */
   backgroundAttachmentId: string | null;
   /**
@@ -10366,6 +10458,8 @@ export type GetMindmap200NodesItem = {
   collapsed: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -10521,6 +10615,8 @@ export type UpdateMindmap200Mindmap = {
   title: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /** Image attachment, or built-in photo (`preset:<id>`), shown behind the map */
   backgroundAttachmentId: string | null;
   /**
@@ -10911,6 +11007,8 @@ export type CreateMindmapNode201Node = {
   collapsed: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -11130,6 +11228,8 @@ export type UpdateMindmapNode200Node = {
   collapsed: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -11503,6 +11603,8 @@ export type MoveMindmapNode200Node = {
   collapsed: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * @minimum 0
    * @maximum 9007199254740991
@@ -11661,6 +11763,8 @@ export type SearchSpace200ResultsItem =
       nature: "red" | "green" | "unknown";
       /** ID of the user who created it; null when unknown */
       createdBy: string | null;
+      /** ID of the AI assistant that created it for that user; null when a person did */
+      createdByAgent: string | null;
       /**
        * Creation time as Unix milliseconds
        * @minimum 0
@@ -11691,6 +11795,8 @@ export type SearchSpace200ResultsItem =
       projectSectionId: string;
       /** ID of the user who created it; null when unknown */
       createdBy: string | null;
+      /** ID of the AI assistant that created it for that user; null when a person did */
+      createdByAgent: string | null;
       /**
        * @minimum 0
        * @maximum 9007199254740991
@@ -11724,6 +11830,8 @@ export type SearchSpace200ResultsItem =
       collapsed: boolean;
       /** ID of the user who created it; null when unknown */
       createdBy: string | null;
+      /** ID of the AI assistant that created it for that user; null when a person did */
+      createdByAgent: string | null;
       /**
        * @minimum 0
        * @maximum 9007199254740991
@@ -11892,6 +12000,8 @@ export type ListAttachments200AttachmentsItem = {
   sha256: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -12069,6 +12179,8 @@ export type CreateAttachment201Attachment = {
   sha256: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -12258,6 +12370,8 @@ export type GetAttachment200Attachment = {
   sha256: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -12756,6 +12870,8 @@ export type ListItemAttachments200ItemAttachmentsItemAttachment = {
   sha256: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0
@@ -12950,6 +13066,8 @@ export type CreateItemAttachment201ItemAttachmentAttachment = {
   sha256: string;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
+  /** ID of the AI assistant that created it for that user; null when a person did */
+  createdByAgent: string | null;
   /**
    * Creation time as Unix milliseconds
    * @minimum 0

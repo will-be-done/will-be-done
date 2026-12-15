@@ -5,7 +5,7 @@ change to sync behavior, storage, merge rules, clocks, transport, backup, or
 database hooks must preserve the invariants below. If an invariant must change,
 update this document and the recovery/consistency tests in the same change.
 
-The current sync version is 14, carried over the v4 transport routes. Version 5
+The current sync version is 15, carried over the v4 transport routes. Version 5
 added restore clocks; a v4 client would treat a restored entity as still deleted.
 Version 6 added the server-owned external calendar tables, which a v5 client
 cannot apply. Version 7 added the creation clock set (`rivalCreations`), which a
@@ -27,7 +27,8 @@ folders table or preserve a Project's parent. Version 13 added the
 `createdBy` and `createdByAgent` fields to Tasks, TaskTemplates, Notes,
 Projects, ProjectSections, ChecklistItems, mindmaps, mindmap nodes, and
 attachments, which a v12 client cannot preserve when it writes those rows, and
-the server-owned `member_profiles` table. Version 14 added the comments table.
+the server-owned `member_profiles` table. Version 14 added the comments table. Version 15
+added the server-owned `agent_profiles` table, which a v14 client cannot apply.
 
 ## Required Server-Backup Recovery Guarantee
 
@@ -504,8 +505,8 @@ must never expose a partially applied logical sync response.
   never create a DailyList tombstone.
 - Server-owned tables have a server writer and no client action that writes
   them: the calendar fetcher for `external_calendars` and `external_events`,
-  and sync session creation and v1 requests for `member_profiles`, which
-  record the caller's current email. The server still merges uploaded rows for them, because server
+  sync session creation and v1 requests for `member_profiles`, which
+  record the caller's current email, and MCP calls for `agent_profiles`. The server still merges uploaded rows for them, because server
   backup recovery resends canonical rows clients received, and the next fetch
   corrects anything stale. Backup load and export skip them, so a restore
   cannot tombstone every event. The fetcher writes only rows whose content
@@ -640,8 +641,8 @@ authoritative.
 A guest of a public link ([sharing.md](sharing.md#public-links)) syncs a
 space through the same routes with its link token instead of a session. Its
 uploads must be empty, and its download is built from a table map without
-`member_profiles`, `external_calendars`, and `external_events`, so it never
-receives those rows or their tombstones. The guest's revision still advances
+`member_profiles`, `agent_profiles`, `external_calendars`, and
+`external_events`, so it never receives those rows or their tombstones. The guest's revision still advances
 past them, which is safe only because a guest never uploads them back.
 
 No direct "send changes and merge immediately" endpoint may coexist with v4.

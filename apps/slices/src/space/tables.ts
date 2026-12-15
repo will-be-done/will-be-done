@@ -624,6 +624,23 @@ registerSpaceSyncableTable(memberProfilesTable, memberProfileType, {
 });
 export type MemberProfile = ExtractSchema<typeof memberProfilesTable>;
 
+// The name of each AI assistant (agent) that has written in the space, so
+// clients can name `createdByAgent` offline. Agents live in the server's main
+// DB; the server writes this copy when an agent calls MCP in the space.
+export const agentProfileType = "agentProfile";
+export const agentProfilesTable = defineTable("agent_profiles", {
+  type: v.literal(agentProfileType),
+  // The agent's ID.
+  id: v.string(),
+  // The user the agent acts for.
+  userId: v.string(),
+  name: v.string(),
+}).index("byIds", ["id"]);
+registerSpaceSyncableTable(agentProfilesTable, agentProfileType, {
+  serverOwned: true,
+});
+export type AgentProfile = ExtractSchema<typeof agentProfilesTable>;
+
 export const taskTrashSnapshot = v.object({
   task: tasksTable.v(),
   checklistItems: v.array(checklistItemsTable.v()),
@@ -712,6 +729,7 @@ export type AnyTable =
   | typeof externalCalendarsTable
   | typeof externalEventsTable
   | typeof memberProfilesTable
+  | typeof agentProfilesTable
   | typeof mindmapsTable
   | typeof mindmapNodesTable
   | typeof attachmentsTable

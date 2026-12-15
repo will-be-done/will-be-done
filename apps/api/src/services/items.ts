@@ -22,6 +22,7 @@ export interface PublicTaskTemplate {
   time: string | null;
   durationMinutes: number | null;
   createdBy: string | null;
+  createdByAgent: string | null;
   createdAt: number;
   lastGeneratedAt: number;
 }
@@ -33,6 +34,7 @@ export interface PublicNote {
   content?: string;
   projectSectionId: string;
   createdBy: string | null;
+  createdByAgent: string | null;
   createdAt: number;
 }
 
@@ -46,6 +48,7 @@ export function toPublicNote(note: Note): PublicNote {
     ...(note.content === undefined ? {} : { content: note.content }),
     projectSectionId: note.projectSectionId,
     createdBy: note.createdBy ?? null,
+    createdByAgent: note.createdByAgent ?? null,
     createdAt: note.createdAt,
   };
 }
@@ -65,6 +68,7 @@ export function toPublicTaskTemplate(
     time: template.time ?? null,
     durationMinutes: template.durationMinutes ?? null,
     createdBy: template.createdBy ?? null,
+    createdByAgent: template.createdByAgent ?? null,
     createdAt: template.createdAt,
     lastGeneratedAt: template.lastGeneratedAt,
   };

@@ -179,14 +179,10 @@ export const validateToken = action({
   },
   handler: function* validateToken({ tokenId, usedAt, ip, userAgent }) {
     const token = yield* getTokenById({ id: tokenId });
-    if (!token) {
-      return null as User | null;
-    }
+    if (!token) return null;
 
     const user = yield* getUserById({ id: token.userId });
-    if (!user) {
-      return null as User | null;
-    }
+    if (!user) return null;
 
     const usageIsFresh =
       token.lastUsedAt !== undefined &&
@@ -203,11 +199,12 @@ export const validateToken = action({
           lastUsedAt: usedAt,
           ...(ip !== undefined ? { lastUsedIp: ip } : {}),
           ...(userAgent !== undefined ? { lastUsedUserAgent: userAgent } : {}),
+          ...(token.agentId !== undefined ? { agentId: token.agentId } : {}),
         },
       ]);
     }
 
-    return user;
+    return { user, agentId: token.agentId };
   },
 });
 

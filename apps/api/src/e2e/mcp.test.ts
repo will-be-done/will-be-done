@@ -1,19 +1,37 @@
 import { expect, test } from "bun:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { asyncDispatch, selectAsync } from "@will-be-done/hyperdb";
+import { trashedTasks } from "@will-be-done/slices/space";
+import { spaceDBConfig } from "../db/configs";
+import { getHyperDB, getMainHyperDB } from "../db/db";
 import {
   createSpace,
+  createTaskTemplate,
   getTask,
+  listProjectFolders,
+  listProjects,
   listSectionItems,
   listStashTasks,
 } from "../generated/v1-client";
+import { deleteAgent } from "../slices/agentsSlice";
 import {
+  createAgentAuthorization,
   createAuthorization,
   createSectionFixture,
   expectResponseStatus,
+  joinAs,
+  requestOptions,
+  userIdOf,
 } from "./harness";
 
 const mcpUrl = () => new URL("/api/mcp", process.env.WBD_API_BASE_URL);
+
+// MCP takes only an AI assistant's token; v1 calls use the user's own.
+async function connectAgent(authorization: string, name = "Claude") {
+  const agent = await createAgentAuthorization(authorization, name);
+  return { ...agent, client: await connect(agent.authorization) };
+}
 
 async function connect(authorization: string) {
   const client = new Client({ name: "e2e", version: "1.0.0" });
@@ -41,7 +59,7 @@ function idOf(text: string, title: string) {
   return id;
 }
 
-test("answers plain JSON-RPC requests and rejects missing tokens", async () => {
+test("answers plain JSON-RPC requests and takes only an assistant's token", async () => {
   const listTools = (headers: Record<string, string>) =>
     fetch(mcpUrl(), {
       method: "POST",
@@ -54,23 +72,37 @@ test("answers plain JSON-RPC requests and rejects missing tokens", async () => {
     });
 
   expect((await listTools({})).status).toBe(401);
+  const authorization = await createAuthorization();
+  const plain = await listTools({ Authorization: authorization });
+  expect(plain.status).toBe(401);
+  expect(await plain.text()).toContain("AI assistants");
 
+  const agent = await createAgentAuthorization(authorization);
   // The self-hosting docs use this request to check a server.
-  const response = await listTools({
-    Authorization: await createAuthorization(),
-  });
+  const response = await listTools({ Authorization: agent.authorization });
   expect(response.status).toBe(200);
   const body = (await response.json()) as {
     result: { tools: { name: string }[] };
   };
   expect(body.result.tools.map((tool) => tool.name)).toContain("get_agenda");
+
+  await asyncDispatch(
+    await getMainHyperDB(),
+    deleteAgent({
+      userId: await userIdOf(authorization),
+      agentId: agent.agentId,
+    }),
+  );
+  expect((await listTools({ Authorization: agent.authorization })).status).toBe(
+    401,
+  );
 });
 
 test("plans a day through bulk tools and reads it back", async () => {
   const authorization = await createAuthorization();
   const { space, project, projectSection, options } =
     await createSectionFixture(authorization);
-  const client = await connect(authorization);
+  const { client, agentId } = await connectAgent(authorization);
 
   expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual([
     "list_projects",
@@ -84,6 +116,11 @@ test("plans a day through bulk tools and reads it back", async () => {
     "move_tasks",
     "delete_tasks",
     "create_project",
+    "create_folder",
+    "update_projects",
+    "update_folders",
+    "delete_projects",
+    "delete_folders",
   ]);
 
   const projects = await call(client, "list_projects", {});
@@ -118,6 +155,13 @@ test("plans a day through bulk tools and reads it back", async () => {
     "2026-12-03",
     "09:30",
   ]);
+  // The user stays accountable; the agent is recorded as the writer.
+  expect([spec.createdBy, spec.createdByAgent]).toEqual([
+    await userIdOf(authorization),
+    agentId,
+  ]);
+  // The caller's own items carry no creator marker.
+  expect(created.text).not.toContain(" by ");
   const stash = expectResponseStatus(
     await listStashTasks(space.id, undefined, options),
     200,
@@ -196,7 +240,7 @@ test("a failing batch entry applies nothing", async () => {
   const authorization = await createAuthorization();
   const { space, projectSection, options } =
     await createSectionFixture(authorization);
-  const client = await connect(authorization);
+  const { client } = await connectAgent(authorization);
 
   const result = await call(client, "create_tasks", {
     tasks: [
@@ -220,7 +264,7 @@ test("a failing batch entry applies nothing", async () => {
 test("creates a project with its sections and tasks", async () => {
   const authorization = await createAuthorization();
   await createSectionFixture(authorization);
-  const client = await connect(authorization);
+  const { client } = await connectAgent(authorization);
 
   const result = await call(client, "create_project", {
     title: "Launch",
@@ -239,7 +283,7 @@ test("creates a project with its sections and tasks", async () => {
 test("asks for spaceId when the account has several spaces", async () => {
   const authorization = await createAuthorization();
   const { space, options } = await createSectionFixture(authorization);
-  const client = await connect(authorization);
+  const { client } = await connectAgent(authorization);
 
   expect((await call(client, "list_projects", {})).isError).toBe(false);
   expectResponseStatus(await createSpace({ name: "Second" }, options), 201);
@@ -249,5 +293,140 @@ test("asks for spaceId when the account has several spaces", async () => {
   expect(
     (await call(client, "list_projects", { spaceId: space.id })).isError,
   ).toBe(false);
+  await client.close();
+});
+
+test("viewers read but can't write, and see who made what", async () => {
+  const ownerAuthorization = await createAuthorization();
+  const { space, projectSection } =
+    await createSectionFixture(ownerAuthorization);
+  const owner = await connectAgent(ownerAuthorization, "Claude Desktop");
+  const made = await call(owner.client, "create_tasks", {
+    tasks: [{ title: "Book venue", sectionId: projectSection.id }],
+  });
+  expect(made.isError).toBe(false);
+
+  const viewerAuthorization = await joinAs(
+    space.id,
+    await userIdOf(ownerAuthorization),
+    "viewer",
+  );
+  const viewer = await connectAgent(viewerAuthorization);
+
+  const found = await call(viewer.client, "search", { query: "venue" });
+  expect(found.text).toMatch(
+    /Book venue \(.+\) · in .+ · by api-client-e2e-.+@example\.com · via Claude Desktop$/,
+  );
+
+  const refused = await call(viewer.client, "create_tasks", {
+    tasks: [{ title: "Sneaky" }],
+  });
+  expect(refused).toEqual({
+    isError: true,
+    text: "You have view-only access to this space",
+  });
+  await owner.client.close();
+  await viewer.client.close();
+});
+
+test("organizes projects into folders and deletes into the trash", async () => {
+  const authorization = await createAuthorization();
+  const { space, project, projectSection, options } =
+    await createSectionFixture(authorization);
+  const { client } = await connectAgent(authorization);
+
+  const folder = await call(client, "create_folder", {
+    title: "Work",
+    projects: [
+      {
+        title: "Hiring",
+        sections: [{ title: "Now", tasks: [{ title: "Post job" }] }],
+      },
+      { title: "Launch" },
+    ],
+  });
+  expect(folder.isError).toBe(false);
+  const workId = idOf(folder.text, "folder: Work");
+  const hiringId = idOf(folder.text, "Hiring");
+  expect(folder.text).toMatch(
+    /- folder: Work \(.+\)\n {2}- Hiring \(.+\) · 1 todo\n {4}- section: Now \(.+\) · 1\n {2}- Launch /,
+  );
+
+  // Moving the fixture project in puts it first; a folder can't go into itself.
+  expect(
+    (
+      await call(client, "update_projects", {
+        updates: [{ id: project.id, title: "Renamed", parentId: workId }],
+      })
+    ).text,
+  ).toMatch(/- folder: Work \(.+\)\n {2}- Renamed /);
+  expect(
+    await call(client, "update_folders", {
+      updates: [{ id: workId, parentId: hiringId }],
+    }),
+  ).toEqual({
+    isError: true,
+    text: "Nothing was applied. Entry #1: Cannot move a folder or project into itself",
+  });
+  const projects = expectResponseStatus(
+    await listProjects(space.id, options),
+    200,
+  ).data.projects;
+  expect(projects.find((p) => p.id === project.id)).toMatchObject({
+    title: "Renamed",
+    parentId: workId,
+  });
+
+  // Templates can't be trashed, so their project is kept.
+  expectResponseStatus(
+    await createTaskTemplate(
+      space.id,
+      projectSection.id,
+      { title: "Weekly", repeatRule: "FREQ=WEEKLY;INTERVAL=1" },
+      requestOptions(authorization),
+    ),
+    201,
+  );
+  const inboxId = projects.find((p) => p.isInbox)!.id;
+  expect(
+    (await call(client, "delete_projects", { ids: [hiringId, project.id] }))
+      .text,
+  ).toContain('Entry #2: project "Renamed" has recurring templates');
+  expect(
+    (await call(client, "delete_projects", { ids: [inboxId] })).text,
+  ).toContain("the inbox cannot be deleted");
+
+  const postJobId = idOf(
+    (await call(client, "search", { query: "post job" })).text,
+    "Post job",
+  );
+  expect(
+    (await call(client, "delete_projects", { ids: [hiringId] })).isError,
+  ).toBe(false);
+  expectResponseStatus(await getTask(space.id, postJobId, options), 404);
+  const trash = await selectAsync(
+    (await getHyperDB(spaceDBConfig(space.id))).db,
+    { selector: trashedTasks, args: {} },
+  );
+  expect(trash.map((row) => row.id)).toContain(postJobId);
+
+  // Deleting the folder keeps what was inside it.
+  expect(
+    (await call(client, "delete_folders", { ids: [workId] })).isError,
+  ).toBe(false);
+  expect(
+    expectResponseStatus(await listProjectFolders(space.id, options), 200).data
+      .folders,
+  ).toEqual([]);
+  expect(
+    expectResponseStatus(await listProjects(space.id, options), 200)
+      .data.projects.filter((p) => !p.isInbox)
+      .map((p) => [p.title, p.parentId]),
+  ).toEqual(
+    expect.arrayContaining([
+      ["Renamed", null],
+      ["Launch", null],
+    ]),
+  );
   await client.close();
 });

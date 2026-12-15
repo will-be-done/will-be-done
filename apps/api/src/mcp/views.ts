@@ -1,17 +1,21 @@
 import { selectAsync, selectFrom, v } from "@will-be-done/hyperdb";
 import {
+  agentProfiles,
   allProjects,
   checklistItemsTable,
   dailyDateFormat,
   dailyEntriesByDailyListIds,
   dailyListsInDateRange,
   listScheduledTasks,
+  memberProfiles,
   notesTable,
   projectById,
   projectSectionTaskStatsTable,
   projectSectionsByProjectIds,
   projectSectionsTable,
   projectsTable,
+  projectTree,
+  projectTreeNodeOf,
   searchSpace,
   stashEntriesTable,
   stashTasksByState,
@@ -20,8 +24,10 @@ import {
   tasksByIds,
   tasksTable,
   type ChecklistItem,
+  type ProjectTreeNode,
   type Task,
 } from "@will-be-done/slices/space";
+import { getCurrentUser, type Creator } from "@will-be-done/slices/traits";
 import { parse } from "date-fns";
 import { selector } from "../builders";
 import { getTaskSchedules, type TaskSchedule } from "../services/tasks";
@@ -128,6 +134,64 @@ const itemsByIds = selector({
   },
 });
 
+// Who made each item, for shared spaces. Both profile tables hold one row per
+// member or agent, so they are small.
+const creatorNames = selector({
+  name: "mcpCreatorNames",
+  args: {},
+  handler: function* () {
+    const caller = yield* getCurrentUser();
+    return {
+      callerId: caller?.userId,
+      callerAgentId: caller?.agentId,
+      members: yield* memberProfiles({}),
+      agents: yield* agentProfiles({}),
+    };
+  },
+});
+
+interface Creators {
+  callerId: string | undefined;
+  callerAgentId: string | undefined;
+  emails: Map<string, string>;
+  agents: Map<string, string>;
+}
+
+async function loadCreators(db: SpaceDatabase): Promise<Creators> {
+  const { callerId, callerAgentId, members, agents } = await selectAsync(db, {
+    selector: creatorNames,
+    args: {},
+  });
+  return {
+    callerId,
+    callerAgentId,
+    emails: new Map(members.map((member) => [member.id, member.email])),
+    agents: new Map(agents.map((agent) => [agent.id, agent.name])),
+  };
+}
+
+// The caller and its own agent are left out, so what the assistant made itself
+// costs no tokens.
+function creatorParts(row: Creator, creators: Creators) {
+  const parts: string[] = [];
+  if (row.createdBy !== undefined && row.createdBy !== creators.callerId) {
+    parts.push(`by ${creators.emails.get(row.createdBy) ?? "another member"}`);
+  }
+  if (
+    row.createdByAgent !== undefined &&
+    row.createdByAgent !== creators.callerAgentId
+  ) {
+    parts.push(
+      `via ${creators.agents.get(row.createdByAgent) ?? "an AI assistant"}`,
+    );
+  }
+  return parts;
+}
+
+function withCreator(line: string, row: Creator, creators: Creators) {
+  return [line, ...creatorParts(row, creators)].join(" · ");
+}
+
 function oneLine(text: string) {
   return text.replace(/\s+/g, " ").trim();
 }
@@ -145,6 +209,7 @@ interface TaskContext {
   stashed: Set<string>;
   checklist: Map<string, { done: number; total: number }>;
   locations: Map<string, string>;
+  creators: Creators;
 }
 
 async function loadTaskContext(
@@ -153,10 +218,11 @@ async function loadTaskContext(
   { withLocations }: { withLocations: boolean },
 ): Promise<TaskContext> {
   const ids = tasks.map((task) => task.id);
-  const [schedules, stashed, checklistItems] = await Promise.all([
+  const [schedules, stashed, checklistItems, creators] = await Promise.all([
     getTaskSchedules(db, ids),
     selectAsync(db, { selector: stashedTaskIds, args: { ids } }),
     selectAsync(db, { selector: checklistItemsOfTasks, args: { ids } }),
+    loadCreators(db),
   ]);
 
   const checklist = new Map<string, { done: number; total: number }>();
@@ -173,7 +239,13 @@ async function loadTaskContext(
       ])
     : new Map<string, string>();
 
-  return { schedules, stashed: new Set(stashed), checklist, locations };
+  return {
+    schedules,
+    stashed: new Set(stashed),
+    checklist,
+    locations,
+    creators,
+  };
 }
 
 async function loadLocations(db: SpaceDatabase, sectionIds: string[]) {
@@ -210,6 +282,7 @@ function taskLine(task: Task, context: TaskContext) {
   if (checklist) parts.push(`checklist ${checklist.done}/${checklist.total}`);
   const location = context.locations.get(task.projectSectionId);
   if (location) parts.push(`in ${location}`);
+  parts.push(...creatorParts(task, context.creators));
   return parts.join(" · ");
 }
 
@@ -229,7 +302,10 @@ export async function renderTasks(db: SpaceDatabase, taskIds: string[]) {
 }
 
 export async function renderProjects(db: SpaceDatabase) {
-  const projects = await selectAsync(db, { selector: allProjects, args: {} });
+  const [projects, tree] = await Promise.all([
+    selectAsync(db, { selector: allProjects, args: {} }),
+    selectAsync(db, { selector: projectTree, args: {} }),
+  ]);
   const sections = await selectAsync(db, {
     selector: projectSectionsByProjectIds,
     args: { projectIds: projects.map((project) => project.id) },
@@ -240,8 +316,8 @@ export async function renderProjects(db: SpaceDatabase) {
   });
   const todoBySection = new Map(stats.map((stat) => [stat.id, stat.todo]));
 
-  const lines = ["Projects (todo counts):"];
-  for (const project of projects) {
+  const lines = ["Folders and projects (todo counts):"];
+  const pushProject = (project: (typeof projects)[number], indent: string) => {
     const projectSections = sections.filter(
       (section) => section.projectId === project.id,
     );
@@ -250,14 +326,29 @@ export async function renderProjects(db: SpaceDatabase) {
       0,
     );
     lines.push(
-      `- ${project.title} (${project.id})${project.isInbox ? " [inbox]" : ""} · ${todo} todo`,
+      `${indent}- ${project.title} (${project.id})${project.isInbox ? " [inbox]" : ""} · ${todo} todo`,
     );
     for (const section of projectSections) {
       lines.push(
-        `  - ${section.title} (${section.id}) · ${todoBySection.get(section.id) ?? 0}`,
+        `${indent}  - section: ${section.title} (${section.id}) · ${todoBySection.get(section.id) ?? 0}`,
       );
     }
+  };
+  const pushNodes = (nodes: ProjectTreeNode[], indent: string) => {
+    for (const node of nodes) {
+      if (node.kind === "project") {
+        pushProject(node.project, indent);
+      } else {
+        const folder = projectTreeNodeOf(node);
+        lines.push(`${indent}- folder: ${folder.title} (${folder.id})`);
+      }
+      pushNodes(node.children, `${indent}  `);
+    }
+  };
+  for (const inbox of projects.filter((project) => project.isInbox)) {
+    pushProject(inbox, "");
   }
+  pushNodes(tree, "");
   return lines.join("\n");
 }
 
@@ -293,13 +384,21 @@ export async function renderProject(db: SpaceDatabase, projectId: string) {
   for (const template of templates) {
     push(template.projectSectionId, {
       orderToken: template.orderToken,
-      line: `- template: ${oneLine(template.title)} (${template.id}) · repeats ${template.repeatRule}`,
+      line: withCreator(
+        `- template: ${oneLine(template.title)} (${template.id}) · repeats ${template.repeatRule}`,
+        template,
+        context.creators,
+      ),
     });
   }
   for (const note of notes) {
     push(note.projectSectionId, {
       orderToken: note.orderToken,
-      line: `- note: ${oneLine(note.title)} (${note.id})`,
+      line: withCreator(
+        `- note: ${oneLine(note.title)} (${note.id})`,
+        note,
+        context.creators,
+      ),
     });
   }
 
@@ -441,7 +540,11 @@ export async function renderSearch(
       if (hit.type === "task") return taskLine(hit.task, context);
       if (hit.type === "note") {
         const location = noteLocations.get(hit.note.projectSectionId);
-        return `- note: ${oneLine(hit.note.title)} (${hit.note.id})${location ? ` · in ${location}` : ""}`;
+        return withCreator(
+          `- note: ${oneLine(hit.note.title)} (${hit.note.id})${location ? ` · in ${location}` : ""}`,
+          hit.note,
+          context.creators,
+        );
       }
       return `- mindmap topic: ${oneLine(hit.node.title)} (${hit.node.id}) · mindmap ${hit.node.mindmapId}`;
     })
@@ -496,7 +599,11 @@ export async function renderItems(db: SpaceDatabase, ids: string[]) {
       template.id,
       [
         `### Recurring template: ${oneLine(template.title)} (${template.id})`,
-        `repeats ${template.repeatRule}${template.time ? ` at ${template.time}` : ""} · in ${locations.get(template.projectSectionId) ?? "?"}`,
+        withCreator(
+          `repeats ${template.repeatRule}${template.time ? ` at ${template.time}` : ""} · in ${locations.get(template.projectSectionId) ?? "?"}`,
+          template,
+          context.creators,
+        ),
         ...contentLines(template.content),
       ].join("\n"),
     );
@@ -506,7 +613,11 @@ export async function renderItems(db: SpaceDatabase, ids: string[]) {
       note.id,
       [
         `### Note: ${oneLine(note.title)} (${note.id})`,
-        `in ${locations.get(note.projectSectionId) ?? "?"}`,
+        withCreator(
+          `in ${locations.get(note.projectSectionId) ?? "?"}`,
+          note,
+          context.creators,
+        ),
         ...contentLines(note.content),
       ].join("\n"),
     );

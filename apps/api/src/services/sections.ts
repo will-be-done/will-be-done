@@ -20,6 +20,7 @@ export interface PublicProjectSection {
   projectId: string;
   title: string;
   createdBy: string | null;
+  createdByAgent: string | null;
   createdAt: number;
 }
 
@@ -28,11 +29,20 @@ function toPublicProjectSection({
   projectId,
   title,
   createdBy,
+  createdByAgent,
   createdAt,
-}: Omit<PublicProjectSection, "createdBy"> & {
+}: Omit<PublicProjectSection, "createdBy" | "createdByAgent"> & {
   createdBy?: string;
+  createdByAgent?: string;
 }): PublicProjectSection {
-  return { id, projectId, title, createdBy: createdBy ?? null, createdAt };
+  return {
+    id,
+    projectId,
+    title,
+    createdBy: createdBy ?? null,
+    createdByAgent: createdByAgent ?? null,
+    createdAt,
+  };
 }
 
 export async function listProjectSections({

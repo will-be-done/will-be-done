@@ -17,6 +17,7 @@ import {
   register,
   revokeToken,
 } from "./slices/authSlice";
+import { createAgent, deleteAgent, listUserAgents } from "./slices/agentsSlice";
 import {
   subscriptionManager,
   type NotificationData,
@@ -268,18 +269,23 @@ export function createAppRouter({
         throw new TRPCError({ code: "UNAUTHORIZED" });
       }
 
+      // An assistant's tokens are listed and revoked with the assistant.
       return (
         await asyncDispatch(
           mainDB,
           getTokensByUserId({ userId: opts.ctx.user.id }),
         )
-      ).map(({ id, createdAt, lastUsedAt, lastUsedIp, lastUsedUserAgent }) => ({
-        id,
-        createdAt,
-        ...(lastUsedAt !== undefined ? { lastUsedAt } : {}),
-        ...(lastUsedIp !== undefined ? { lastUsedIp } : {}),
-        ...(lastUsedUserAgent !== undefined ? { lastUsedUserAgent } : {}),
-      }));
+      )
+        .filter((token) => token.agentId === undefined)
+        .map(
+          ({ id, createdAt, lastUsedAt, lastUsedIp, lastUsedUserAgent }) => ({
+            id,
+            createdAt,
+            ...(lastUsedAt !== undefined ? { lastUsedAt } : {}),
+            ...(lastUsedIp !== undefined ? { lastUsedIp } : {}),
+            ...(lastUsedUserAgent !== undefined ? { lastUsedUserAgent } : {}),
+          }),
+        );
     }),
 
     createToken: protectedProcedure.mutation(async (opts) => {
@@ -322,6 +328,55 @@ export function createAppRouter({
           });
         }
 
+        return { success: true };
+      }),
+
+    listAgents: protectedProcedure.query(async (opts) => {
+      if (!opts.ctx.user) {
+        throw new TRPCError({ code: "UNAUTHORIZED" });
+      }
+      return await asyncDispatch(
+        mainDB,
+        listUserAgents({ userId: opts.ctx.user.id }),
+      );
+    }),
+
+    createAgent: protectedProcedure
+      .input(z.object({ name: z.string().trim().min(1).max(100) }))
+      .mutation(async (opts) => {
+        if (!opts.ctx.user) {
+          throw new TRPCError({ code: "UNAUTHORIZED" });
+        }
+        const created = await asyncDispatch(
+          mainDB,
+          createAgent({ userId: opts.ctx.user.id, name: opts.input.name }),
+        );
+        analytics.capture({
+          name: "ai_agent_created",
+          distinctId: opts.ctx.user.id,
+        });
+        return created;
+      }),
+
+    deleteAgent: protectedProcedure
+      .input(z.object({ agentId: z.string() }))
+      .mutation(async (opts) => {
+        if (!opts.ctx.user) {
+          throw new TRPCError({ code: "UNAUTHORIZED" });
+        }
+        const deleted = await asyncDispatch(
+          mainDB,
+          deleteAgent({
+            userId: opts.ctx.user.id,
+            agentId: opts.input.agentId,
+          }),
+        );
+        if (!deleted) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Agent not found",
+          });
+        }
         return { success: true };
       }),
 

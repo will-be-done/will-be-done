@@ -1,6 +1,7 @@
 import { selectAsync, type DB } from "@will-be-done/hyperdb";
 import type { FastifyRequest } from "fastify";
 import {
+  agentProfilesTable,
   externalCalendarsTable,
   externalEventsTable,
   memberProfilesTable,
@@ -11,11 +12,15 @@ import { getPublicLinkByTokenHash } from "./actions";
 
 export const SHARE_TOKEN_HEADER = "x-share-token";
 
-// Members' emails and personal calendars stay private to members.
+// Members' emails, their agents, and personal calendars stay private to
+// members.
 export const guestHiddenTables = new Set(
-  [memberProfilesTable, externalCalendarsTable, externalEventsTable].map(
-    (table) => table.tableName,
-  ),
+  [
+    memberProfilesTable,
+    agentProfilesTable,
+    externalCalendarsTable,
+    externalEventsTable,
+  ].map((table) => table.tableName),
 );
 
 export type Guest = { spaceId: string; id: string };

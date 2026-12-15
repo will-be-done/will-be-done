@@ -341,6 +341,7 @@ describe("section and task services", () => {
         projectId: "project-1",
         title: "First",
         createdBy: "user-1",
+        createdByAgent: null,
         createdAt: 101,
       },
       {
@@ -348,6 +349,7 @@ describe("section and task services", () => {
         projectId: "project-1",
         title: "Second",
         createdBy: null,
+        createdByAgent: null,
         createdAt: 102,
       },
     ]);

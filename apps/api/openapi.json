@@ -945,6 +945,10 @@
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "ID of the user who created it; null when unknown"
                           },
+                          "createdByAgent": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the AI assistant that created it for that user; null when a person did"
+                          },
                           "parentId": {
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox"
@@ -964,6 +968,7 @@
                           "backgroundAttachmentId",
                           "isInbox",
                           "createdBy",
+                          "createdByAgent",
                           "parentId",
                           "createdAt"
                         ],
@@ -1283,6 +1288,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "parentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox"
@@ -1302,6 +1311,7 @@
                         "backgroundAttachmentId",
                         "isInbox",
                         "createdBy",
+                        "createdByAgent",
                         "parentId",
                         "createdAt"
                       ],
@@ -1528,6 +1538,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "parentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox"
@@ -1547,6 +1561,7 @@
                         "backgroundAttachmentId",
                         "isInbox",
                         "createdBy",
+                        "createdByAgent",
                         "parentId",
                         "createdAt"
                       ],
@@ -1824,6 +1839,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "parentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox"
@@ -1843,6 +1862,7 @@
                         "backgroundAttachmentId",
                         "isInbox",
                         "createdBy",
+                        "createdByAgent",
                         "parentId",
                         "createdAt"
                       ],
@@ -2351,6 +2371,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "parentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "The folder or project this is nested under in the sidebar, or null at the top level. Always null for the inbox"
@@ -2370,6 +2394,7 @@
                         "backgroundAttachmentId",
                         "isInbox",
                         "createdBy",
+                        "createdByAgent",
                         "parentId",
                         "createdAt"
                       ],
@@ -3714,6 +3739,10 @@
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "ID of the user who created it; null when unknown"
                           },
+                          "createdByAgent": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the AI assistant that created it for that user; null when a person did"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -3726,6 +3755,7 @@
                           "projectId",
                           "title",
                           "createdBy",
+                          "createdByAgent",
                           "createdAt"
                         ],
                         "additionalProperties": false
@@ -3982,6 +4012,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -3994,6 +4028,7 @@
                         "projectId",
                         "title",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -4217,6 +4252,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -4229,6 +4268,7 @@
                         "projectId",
                         "title",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -4435,6 +4475,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -4447,6 +4491,7 @@
                         "projectId",
                         "title",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -4919,6 +4964,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -4931,6 +4980,7 @@
                         "projectId",
                         "title",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -5177,6 +5227,10 @@
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "ID of the user who created it; null when unknown"
                           },
+                          "createdByAgent": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the AI assistant that created it for that user; null when a person did"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -5235,6 +5289,7 @@
                           "projectSectionId",
                           "nature",
                           "createdBy",
+                          "createdByAgent",
                           "createdAt",
                           "lastToggledAt",
                           "scheduledDate",
@@ -5491,6 +5546,10 @@
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "ID of the user who created it; null when unknown"
                           },
+                          "createdByAgent": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the AI assistant that created it for that user; null when a person did"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -5549,6 +5608,7 @@
                           "projectSectionId",
                           "nature",
                           "createdBy",
+                          "createdByAgent",
                           "createdAt",
                           "lastToggledAt",
                           "scheduledDate",
@@ -5782,6 +5842,13 @@
                                 ],
                                 "description": "ID of the user who created it; null when unknown"
                               },
+                              "createdByAgent": {
+                                "anyOf": [
+                                  { "type": "string" },
+                                  { "type": "null" }
+                                ],
+                                "description": "ID of the AI assistant that created it for that user; null when a person did"
+                              },
                               "createdAt": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -5843,6 +5910,7 @@
                               "projectSectionId",
                               "nature",
                               "createdBy",
+                              "createdByAgent",
                               "createdAt",
                               "lastToggledAt",
                               "scheduledDate",
@@ -5908,6 +5976,13 @@
                                 ],
                                 "description": "ID of the user who created it; null when unknown"
                               },
+                              "createdByAgent": {
+                                "anyOf": [
+                                  { "type": "string" },
+                                  { "type": "null" }
+                                ],
+                                "description": "ID of the AI assistant that created it for that user; null when a person did"
+                              },
                               "createdAt": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -5930,6 +6005,7 @@
                               "time",
                               "durationMinutes",
                               "createdBy",
+                              "createdByAgent",
                               "createdAt",
                               "lastGeneratedAt"
                             ],
@@ -5956,6 +6032,13 @@
                                 ],
                                 "description": "ID of the user who created it; null when unknown"
                               },
+                              "createdByAgent": {
+                                "anyOf": [
+                                  { "type": "string" },
+                                  { "type": "null" }
+                                ],
+                                "description": "ID of the AI assistant that created it for that user; null when a person did"
+                              },
                               "createdAt": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -5968,6 +6051,7 @@
                               "title",
                               "projectSectionId",
                               "createdBy",
+                              "createdByAgent",
                               "createdAt"
                             ],
                             "additionalProperties": false
@@ -6246,6 +6330,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -6304,6 +6392,7 @@
                         "projectSectionId",
                         "nature",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "lastToggledAt",
                         "scheduledDate",
@@ -6539,6 +6628,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -6597,6 +6690,7 @@
                         "projectSectionId",
                         "nature",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "lastToggledAt",
                         "scheduledDate",
@@ -6852,6 +6946,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -6910,6 +7008,7 @@
                         "projectSectionId",
                         "nature",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "lastToggledAt",
                         "scheduledDate",
@@ -7545,6 +7644,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -7603,6 +7706,7 @@
                         "projectSectionId",
                         "nature",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "lastToggledAt",
                         "scheduledDate",
@@ -7904,6 +8008,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -7962,6 +8070,7 @@
                         "projectSectionId",
                         "nature",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "lastToggledAt",
                         "scheduledDate",
@@ -8256,6 +8365,13 @@
                                   ],
                                   "description": "ID of the user who created it; null when unknown"
                                 },
+                                "createdByAgent": {
+                                  "anyOf": [
+                                    { "type": "string" },
+                                    { "type": "null" }
+                                  ],
+                                  "description": "ID of the AI assistant that created it for that user; null when a person did"
+                                },
                                 "createdAt": {
                                   "type": "integer",
                                   "minimum": 0,
@@ -8317,6 +8433,7 @@
                                 "projectSectionId",
                                 "nature",
                                 "createdBy",
+                                "createdByAgent",
                                 "createdAt",
                                 "lastToggledAt",
                                 "scheduledDate",
@@ -8554,6 +8671,10 @@
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "ID of the user who created it; null when unknown"
                           },
+                          "createdByAgent": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the AI assistant that created it for that user; null when a person did"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -8612,6 +8733,7 @@
                           "projectSectionId",
                           "nature",
                           "createdBy",
+                          "createdByAgent",
                           "createdAt",
                           "lastToggledAt",
                           "scheduledDate",
@@ -8949,6 +9071,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -8971,6 +9097,7 @@
                         "time",
                         "durationMinutes",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "lastGeneratedAt"
                       ],
@@ -9228,6 +9355,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -9250,6 +9381,7 @@
                         "time",
                         "durationMinutes",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "lastGeneratedAt"
                       ],
@@ -9532,6 +9664,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -9554,6 +9690,7 @@
                         "time",
                         "durationMinutes",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "lastGeneratedAt"
                       ],
@@ -10006,6 +10143,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -10028,6 +10169,7 @@
                         "time",
                         "durationMinutes",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "lastGeneratedAt"
                       ],
@@ -10339,6 +10481,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -10361,6 +10507,7 @@
                         "time",
                         "durationMinutes",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "lastGeneratedAt"
                       ],
@@ -10564,6 +10711,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -10622,6 +10773,7 @@
                         "projectSectionId",
                         "nature",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "lastToggledAt",
                         "scheduledDate",
@@ -10825,6 +10977,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -10837,6 +10993,7 @@
                         "title",
                         "projectSectionId",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -11047,6 +11204,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -11059,6 +11220,7 @@
                         "title",
                         "projectSectionId",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -11478,6 +11640,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -11490,6 +11656,7 @@
                         "title",
                         "projectSectionId",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -11714,6 +11881,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -11726,6 +11897,7 @@
                         "title",
                         "projectSectionId",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -11928,6 +12100,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -11986,6 +12162,7 @@
                         "projectSectionId",
                         "nature",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "lastToggledAt",
                         "scheduledDate",
@@ -12201,6 +12378,10 @@
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "ID of the user who created it; null when unknown"
                           },
+                          "createdByAgent": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the AI assistant that created it for that user; null when a person did"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -12225,6 +12406,7 @@
                           "state",
                           "content",
                           "createdBy",
+                          "createdByAgent",
                           "createdAt",
                           "checkedAt"
                         ],
@@ -12489,6 +12671,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -12513,6 +12699,7 @@
                         "state",
                         "content",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "checkedAt"
                       ],
@@ -12750,6 +12937,10 @@
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "ID of the user who created it; null when unknown"
                           },
+                          "createdByAgent": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the AI assistant that created it for that user; null when a person did"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -12774,6 +12965,7 @@
                           "state",
                           "content",
                           "createdBy",
+                          "createdByAgent",
                           "createdAt",
                           "checkedAt"
                         ],
@@ -13038,6 +13230,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -13062,6 +13258,7 @@
                         "state",
                         "content",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "checkedAt"
                       ],
@@ -13291,6 +13488,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -13315,6 +13516,7 @@
                         "state",
                         "content",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "checkedAt"
                       ],
@@ -13530,6 +13732,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -13554,6 +13760,7 @@
                         "state",
                         "content",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "checkedAt"
                       ],
@@ -13982,6 +14189,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -14006,6 +14217,7 @@
                         "state",
                         "content",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "checkedAt"
                       ],
@@ -15148,6 +15360,10 @@
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "ID of the user who created it; null when unknown"
                           },
+                          "createdByAgent": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the AI assistant that created it for that user; null when a person did"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -15206,6 +15422,7 @@
                           "projectSectionId",
                           "nature",
                           "createdBy",
+                          "createdByAgent",
                           "createdAt",
                           "lastToggledAt",
                           "scheduledDate",
@@ -15480,6 +15697,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -15538,6 +15759,7 @@
                         "projectSectionId",
                         "nature",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "lastToggledAt",
                         "scheduledDate",
@@ -15834,6 +16056,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -15892,6 +16118,7 @@
                         "projectSectionId",
                         "nature",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "lastToggledAt",
                         "scheduledDate",
@@ -16276,6 +16503,10 @@
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "ID of the user who created it; null when unknown"
                           },
+                          "createdByAgent": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the AI assistant that created it for that user; null when a person did"
+                          },
                           "backgroundAttachmentId": {
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the map"
@@ -16291,6 +16522,7 @@
                           "id",
                           "title",
                           "createdBy",
+                          "createdByAgent",
                           "backgroundAttachmentId",
                           "createdAt"
                         ],
@@ -16528,6 +16760,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "backgroundAttachmentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the map"
@@ -16543,6 +16779,7 @@
                         "id",
                         "title",
                         "createdBy",
+                        "createdByAgent",
                         "backgroundAttachmentId",
                         "createdAt"
                       ],
@@ -16766,6 +17003,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "backgroundAttachmentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the map"
@@ -16781,6 +17022,7 @@
                         "id",
                         "title",
                         "createdBy",
+                        "createdByAgent",
                         "backgroundAttachmentId",
                         "createdAt"
                       ],
@@ -16850,6 +17092,10 @@
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "ID of the user who created it; null when unknown"
                           },
+                          "createdByAgent": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the AI assistant that created it for that user; null when a person did"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -16871,6 +17117,7 @@
                           "position",
                           "collapsed",
                           "createdBy",
+                          "createdByAgent",
                           "createdAt"
                         ],
                         "additionalProperties": false
@@ -17117,6 +17364,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "backgroundAttachmentId": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "Image attachment, or built-in photo (`preset:<id>`), shown behind the map"
@@ -17132,6 +17383,7 @@
                         "id",
                         "title",
                         "createdBy",
+                        "createdByAgent",
                         "backgroundAttachmentId",
                         "createdAt"
                       ],
@@ -17684,6 +17936,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -17705,6 +17961,7 @@
                         "position",
                         "collapsed",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -18005,6 +18262,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -18026,6 +18287,7 @@
                         "position",
                         "collapsed",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -18562,6 +18824,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -18583,6 +18849,7 @@
                         "position",
                         "collapsed",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -18834,6 +19101,13 @@
                                 ],
                                 "description": "ID of the user who created it; null when unknown"
                               },
+                              "createdByAgent": {
+                                "anyOf": [
+                                  { "type": "string" },
+                                  { "type": "null" }
+                                ],
+                                "description": "ID of the AI assistant that created it for that user; null when a person did"
+                              },
                               "createdAt": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -18895,6 +19169,7 @@
                               "projectSectionId",
                               "nature",
                               "createdBy",
+                              "createdByAgent",
                               "createdAt",
                               "lastToggledAt",
                               "scheduledDate",
@@ -18925,6 +19200,13 @@
                                 ],
                                 "description": "ID of the user who created it; null when unknown"
                               },
+                              "createdByAgent": {
+                                "anyOf": [
+                                  { "type": "string" },
+                                  { "type": "null" }
+                                ],
+                                "description": "ID of the AI assistant that created it for that user; null when a person did"
+                              },
                               "createdAt": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -18937,6 +19219,7 @@
                               "title",
                               "projectSectionId",
                               "createdBy",
+                              "createdByAgent",
                               "createdAt"
                             ],
                             "additionalProperties": false
@@ -19021,6 +19304,13 @@
                                 ],
                                 "description": "ID of the user who created it; null when unknown"
                               },
+                              "createdByAgent": {
+                                "anyOf": [
+                                  { "type": "string" },
+                                  { "type": "null" }
+                                ],
+                                "description": "ID of the AI assistant that created it for that user; null when a person did"
+                              },
                               "createdAt": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -19042,6 +19332,7 @@
                               "position",
                               "collapsed",
                               "createdBy",
+                              "createdByAgent",
                               "createdAt"
                             ],
                             "additionalProperties": false
@@ -19262,6 +19553,10 @@
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "ID of the user who created it; null when unknown"
                           },
+                          "createdByAgent": {
+                            "anyOf": [{ "type": "string" }, { "type": "null" }],
+                            "description": "ID of the AI assistant that created it for that user; null when a person did"
+                          },
                           "createdAt": {
                             "type": "integer",
                             "minimum": 0,
@@ -19327,6 +19622,7 @@
                           "size",
                           "sha256",
                           "createdBy",
+                          "createdByAgent",
                           "createdAt",
                           "usages"
                         ],
@@ -19567,6 +19863,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -19593,6 +19893,7 @@
                         "size",
                         "sha256",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -19826,6 +20127,10 @@
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
                         },
+                        "createdByAgent": {
+                          "anyOf": [{ "type": "string" }, { "type": "null" }],
+                          "description": "ID of the AI assistant that created it for that user; null when a person did"
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0,
@@ -19891,6 +20196,7 @@
                         "size",
                         "sha256",
                         "createdBy",
+                        "createdByAgent",
                         "createdAt",
                         "usages"
                       ],
@@ -20658,6 +20964,13 @@
                                 ],
                                 "description": "ID of the user who created it; null when unknown"
                               },
+                              "createdByAgent": {
+                                "anyOf": [
+                                  { "type": "string" },
+                                  { "type": "null" }
+                                ],
+                                "description": "ID of the AI assistant that created it for that user; null when a person did"
+                              },
                               "createdAt": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -20684,6 +20997,7 @@
                               "size",
                               "sha256",
                               "createdBy",
+                              "createdByAgent",
                               "createdAt"
                             ],
                             "additionalProperties": false
@@ -20937,6 +21251,13 @@
                               ],
                               "description": "ID of the user who created it; null when unknown"
                             },
+                            "createdByAgent": {
+                              "anyOf": [
+                                { "type": "string" },
+                                { "type": "null" }
+                              ],
+                              "description": "ID of the AI assistant that created it for that user; null when a person did"
+                            },
                             "createdAt": {
                               "type": "integer",
                               "minimum": 0,
@@ -20963,6 +21284,7 @@
                             "size",
                             "sha256",
                             "createdBy",
+                            "createdByAgent",
                             "createdAt"
                           ],
                           "additionalProperties": false

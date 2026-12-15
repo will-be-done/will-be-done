@@ -17,7 +17,7 @@ tool surface is designed around removing chains, not around mirroring the v1
 HTTP API.
 
 1. **Reads return views, not rows.** Each read tool answers a whole question:
-   `list_projects` is the full project/section map with counts, `get_project`
+   `list_projects` is the folder/project/section tree with counts, `get_project`
    is a project with every section and its todo items, `get_agenda` is
    overdue + each day of a range + the stash. A view includes the IDs a write
    tool needs and the names (project / section) the model would otherwise look
@@ -27,7 +27,7 @@ HTTP API.
    the model to put all changes of one request into a single call.
 3. **Create collapses follow-up steps.** `create_tasks` can schedule, stash and
    add a checklist in the same entry; `create_project` takes nested sections
-   and tasks. Nesting is easier for a model than temporary-ID references
+   and tasks, and `create_folder` takes nested projects. Nesting is easier for a model than temporary-ID references
    between entries, so there is no cross-entry reference syntax.
 4. **No generic batch tool.** A `batch([{tool, args}])` tool would duplicate
    parallel tool calls and hide every input schema inside one union, which
@@ -60,6 +60,9 @@ Tools return an indented outline, not JSON, at roughly a third of the tokens:
   tools rely on.
 - Leave out what the model rarely needs: order tokens, timestamps, `unknown`
   nature, done tasks (unless asked).
+- Creators show only when they differ from the caller: `by <email>` for another
+  member, `via <agent>` for another assistant. What the calling assistant made
+  itself carries no marker, so a one-person space pays nothing for them.
 - Write tools answer with the current lines of the tasks they touched, so the
   model sees the result without another read.
 - Caps are explicit. A view that hits its cap says `…N more` and how to get
@@ -73,29 +76,47 @@ through ID-list selectors and join in memory; never call a selector per row.
 `get_project` is bounded by its project, `get_agenda` by a range of at most 62
 days plus capped overdue and stash lists.
 
-## Spaces
+## Spaces and roles
 
 `spaceId` is optional on every tool. With exactly one space it is used; with
 several, the error lists them (`name (id)`) so the model retries without an
-extra listing tool. Every tool call runs due recurring-task generation for the
-space, like the v1 request hook, so "what's today" includes recurring tasks.
+extra listing tool.
+
+[`openSpace`](../apps/api/src/mcp/space.ts) does what the v1 request hook
+does, and must keep doing it: check the role in the main DB (write tools
+refuse viewers), record the member profile, and run due recurring-task
+generation for members who can write, so "what's today" includes recurring
+tasks. It does not use `getSpaceDatabase`, which skips the write check.
+
+## Deleting projects
+
+`delete_projects` trashes a project's tasks and notes before deleting it, so
+the user can restore them (into the inbox, since the section is gone). The app
+and v1 delete them for good behind an in-session Undo, which an assistant does
+not have. Templates cannot be trashed, so a project that still has one is
+refused. Deleting a folder or project lifts its children into its place.
 
 ## Transport and auth
 
 The endpoint is stateless Streamable HTTP with JSON responses: each POST
-builds an `McpServer` for the authenticated user and closes it after the
-response, so no session lives in the process and any instance can answer.
-`GET`/`DELETE` return 405.
+builds an `McpServer` for the caller and closes it after the response, so no
+session lives in the process and any instance can answer. `GET`/`DELETE`
+return 405.
 
-Auth is the existing bearer API token. That covers Claude Code, Cursor, and
-Claude Desktop through `mcp-remote`. The one-click custom connector in Claude
-Desktop, claude.ai and mobile needs OAuth 2.1 instead: protected-resource and
-authorization-server metadata, dynamic client registration, a consent page in
-the web app (the session token is in localStorage, so the server cannot render
-it), and a token endpoint. The planned design issues a normal `tokensTable`
-row from the token endpoint, so the MCP and v1 auth checks stay unchanged and
-the user revokes the connection under API tokens. Connectors connect from
-Anthropic's servers, so they need a publicly reachable server URL.
+Only an **agent's** token works here. An agent is a row in the main DB's
+`agents` table, created under Settings → API tokens → AI assistants, with a
+token whose `agentId` points to it. A plain API token gets a 401 that says
+where to create one. This is what lets every MCP write record its agent:
+`openSpace` adds the agent to the `currentUser` trait, so new rows get
+`createdByAgent` (see [sharing.md](sharing.md#creators)), and writes the
+agent's name into the space's `agent_profiles` so clients can show it
+offline. v1 calls never record an agent, even with an agent's token.
+
+Deleting an agent revokes its tokens and keeps the row (`deletedAt`), so its
+items stay named. OAuth connectors (Claude's custom connectors, ChatGPT) are
+planned as another way to create an agent and its tokens; the MCP auth check
+stays the same. Connectors connect from the vendor's servers, so they need a
+publicly reachable server URL.
 
 ## Adding a tool
 

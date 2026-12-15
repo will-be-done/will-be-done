@@ -114,12 +114,13 @@ replace another row, such as task-note conversions and template-generated
 tasks, keep the original creator. The server does not verify it; members of a
 space are trusted collaborators.
 
-Agents are not members: an agent acts with its user's role. Nothing sets
-`createdByAgent` yet. The field shipped with `createdBy` so that agent tokens
-can be added without another sync version bump.
+Agents are not members: an agent acts with its user's role. Only MCP writes
+set `createdByAgent` (see [mcp.md](mcp.md#transport-and-auth)); the agent
+itself lives in the main DB's `agents` table.
 
 Clients name creators from `member_profiles`, a server-owned table in the
-space database holding each user's email. The server writes the caller's row
+space database holding each user's email, and agents from `agent_profiles`,
+which the server writes the same way when an agent calls MCP in the space. The server writes the caller's row
 when they open a sync session or call the v1 API, so an email change reaches
 other members the next time that user syncs, and a removed member's row stays
 to name what they created. Reading emails from the main database instead

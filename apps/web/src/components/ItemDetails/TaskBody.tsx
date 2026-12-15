@@ -290,6 +290,7 @@ export function TaskBody({
           <CreatedDetailRows
             createdAt={task.createdAt}
             createdBy={task.createdBy}
+            createdByAgent={task.createdByAgent}
           />
 
           {!!task.lastToggledAt && (

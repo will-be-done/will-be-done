@@ -7,6 +7,8 @@ import { validateToken } from "../slices/authSlice";
 export interface AuthenticatedUser {
   id: string;
   email: string;
+  // Set when the token belongs to an AI assistant.
+  agentId?: string;
 }
 
 export interface TokenUsage {
@@ -41,7 +43,7 @@ export async function authenticateBearerToken(
   }
 
   try {
-    const user = await asyncDispatch(
+    const validated = await asyncDispatch(
       mainDB ?? (await getMainHyperDB()),
       validateToken({
         tokenId: token,
@@ -52,7 +54,13 @@ export async function authenticateBearerToken(
           : {}),
       }),
     );
-    return user ? { id: user.id, email: user.email } : null;
+    if (!validated) return null;
+    const { user, agentId } = validated;
+    return {
+      id: user.id,
+      email: user.email,
+      ...(agentId !== undefined ? { agentId } : {}),
+    };
   } catch (error) {
     console.error("Token validation error:", error);
     return null;

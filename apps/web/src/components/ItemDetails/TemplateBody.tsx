@@ -198,6 +198,7 @@ export function TemplateBody({
           <CreatedDetailRows
             createdAt={template.createdAt}
             createdBy={template.createdBy}
+            createdByAgent={template.createdByAgent}
           />
         </>
       }

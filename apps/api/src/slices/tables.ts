@@ -24,8 +24,21 @@ export const tokensTable = defineTable("tokens", {
   lastUsedAt: v.optional(v.string()),
   lastUsedIp: v.optional(v.string()),
   lastUsedUserAgent: v.optional(v.string()),
+  // Set on an AI assistant's token; its MCP writes record the agent.
+  agentId: v.optional(v.string()),
 }).index("byUserId", ["userId"]);
 export type Token = ExtractSchema<typeof tokensTable>;
+
+// An AI assistant the user connected. Deleting one revokes its tokens but keeps
+// the row, so what it created stays named.
+export const agentsTable = defineTable("agents", {
+  id: v.string(),
+  userId: v.string(),
+  name: v.string(),
+  createdAt: v.string(),
+  deletedAt: v.optional(v.string()),
+}).index("byUserId", ["userId"]);
+export type Agent = ExtractSchema<typeof agentsTable>;
 
 export const dbsTable = defineTable("dbs", {
   id: v.string(),

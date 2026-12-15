@@ -15,7 +15,7 @@ describe("sync compatibility client helpers", () => {
   });
 
   it("includes the current version in cross-tab channels", () => {
-    expect(syncChannelName("changes", "client")).toBe("changes-v14-client");
-    expect(syncChannelName("election", "client")).toBe("election-v14-client");
+    expect(syncChannelName("changes", "client")).toBe("changes-v15-client");
+    expect(syncChannelName("election", "client")).toBe("election-v15-client");
   });
 });

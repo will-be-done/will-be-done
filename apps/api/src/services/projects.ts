@@ -39,6 +39,7 @@ export interface PublicProject {
   backgroundAttachmentId: string | null;
   isInbox: boolean;
   createdBy: string | null;
+  createdByAgent: string | null;
   parentId: string | null;
   createdAt: number;
 }
@@ -133,7 +134,16 @@ async function toPublicProjects(
     projectBackgroundParentId,
   );
   return projects.map(
-    ({ id, title, icon, color, isInbox, createdBy, createdAt }) => ({
+    ({
+      id,
+      title,
+      icon,
+      color,
+      isInbox,
+      createdBy,
+      createdByAgent,
+      createdAt,
+    }) => ({
       id,
       title,
       icon,
@@ -142,6 +152,7 @@ async function toPublicProjects(
       isInbox,
       parentId: parentOf.get(id) ?? null,
       createdBy: createdBy ?? null,
+      createdByAgent: createdByAgent ?? null,
       createdAt,
     }),
   );

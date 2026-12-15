@@ -6,8 +6,9 @@ import {
 } from "./syncProtocol";
 
 describe("sync protocol version", () => {
-  it("accepts only version 14", () => {
-    expect(isSupportedSyncVersion(14)).toBe(true);
+  it("accepts only version 15", () => {
+    expect(isSupportedSyncVersion(15)).toBe(true);
+    expect(isSupportedSyncVersion(14)).toBe(false);
     expect(isSupportedSyncVersion(13)).toBe(false);
     expect(isSupportedSyncVersion(12)).toBe(false);
     expect(isSupportedSyncVersion(11)).toBe(false);

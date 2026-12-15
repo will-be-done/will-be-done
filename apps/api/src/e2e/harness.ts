@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { expect } from "bun:test";
-import { asyncDispatch } from "@will-be-done/hyperdb";
+import { asyncDispatch, selectAsync } from "@will-be-done/hyperdb";
 import { createAppRouter } from "../appRouter";
 import { closeDatabases, getMainHyperDB } from "../db/db";
 import {
@@ -12,7 +12,9 @@ import {
   listProjects,
 } from "../generated/v1-client";
 import { createServer } from "../server";
-import { register } from "../slices/authSlice";
+import { acceptInvite, inviteMember } from "../sharing/service";
+import { createAgent } from "../slices/agentsSlice";
+import { getTokenById, getUserById, register } from "../slices/authSlice";
 
 type ApiResponse = { status: number; data: unknown };
 
@@ -74,6 +76,47 @@ export async function createAuthorization(): Promise<string> {
     }),
   );
   return `Bearer ${auth.token}`;
+}
+
+export const userIdOf = async (authorization: string) => {
+  const token = await selectAsync(await getMainHyperDB(), {
+    selector: getTokenById,
+    args: { id: authorization.slice("Bearer ".length) },
+  });
+  return token!.userId;
+};
+
+export const joinAs = async (
+  spaceId: string,
+  ownerId: string,
+  role: "editor" | "viewer",
+) => {
+  const authorization = await createAuthorization();
+  const userId = await userIdOf(authorization);
+  const mainDB = await getMainHyperDB();
+  const { token } = await inviteMember(mainDB, undefined, {
+    spaceId,
+    actorId: ownerId,
+    email: (await selectAsync(mainDB, {
+      selector: getUserById,
+      args: { id: userId },
+    }))!.email,
+    role,
+  });
+  await acceptInvite(mainDB, undefined, { userId, token });
+  return authorization;
+};
+
+// An AI assistant's token for the same user, as MCP requires.
+export async function createAgentAuthorization(
+  authorization: string,
+  name = "Claude",
+) {
+  const agent = await asyncDispatch(
+    await getMainHyperDB(),
+    createAgent({ userId: await userIdOf(authorization), name }),
+  );
+  return { agentId: agent.id, authorization: `Bearer ${agent.token}` };
 }
 
 export function requestOptions(authorization: string): RequestInit {

@@ -108,12 +108,27 @@ that range are kept, along with edits made to them at the same time.
 ## Connect an AI assistant (MCP)
 
 The server also speaks the Model Context Protocol at `/api/mcp`, so assistants
-such as Claude can read your projects, schedule, and Stash, and create,
-complete, schedule, move, or delete tasks for you. It uses the same API token.
+such as Claude can read your projects, schedule, and Stash, create, complete,
+schedule, move, or delete tasks, and organize projects and folders for you.
 Ask for several changes at once, such as "plan my week", and the assistant
 applies them in one step. If one change is invalid, none of them are applied.
 
-**Claude Code:**
+To connect one:
+
+1. Open **Space Settings → API tokens**.
+2. Under **AI assistants**, enter a name such as "Claude Desktop" and choose
+   **Connect**.
+3. Copy the setup shown for your assistant. The token is shown only once.
+
+What the assistant creates shows its name, such as "You · via Claude Desktop",
+in the item's details, also for other members of a shared space. An
+assistant works with your access: in a space where you can only view, it can
+only read. Deleting a project through an assistant moves its tasks and notes
+to the trash. Disconnect an assistant with its delete button; it loses access
+at once, and what it created keeps its name. Ordinary API tokens don't work
+with MCP.
+
+The setup for Claude Code is a command like this one:
 
 ```sh
 claude mcp add --transport http will-be-done \
@@ -121,7 +136,7 @@ claude mcp add --transport http will-be-done \
 	--header "Authorization: Bearer $WBD_API_TOKEN"
 ```
 
-**Claude Desktop:** open **Settings → Developer → Edit Config** and add the
+For Claude Desktop, open **Settings → Developer → Edit Config**, add the
 server to `claude_desktop_config.json`, then restart Claude Desktop. It needs
 [Node.js](https://nodejs.org) to run the `mcp-remote` bridge:
 
@@ -153,9 +168,10 @@ Every self-hosted server serves MCP at `/api/mcp`, with no extra setup.
 1. Find your server's base URL, such as `http://localhost:3000`,
    `http://192.168.1.20:3000`, or `https://tasks.example.com`. The MCP address
    is that URL followed by `/api/mcp`.
-2. Sign in to your server and [create a token](#create-a-token) there. A cloud
-   token does not work with your server.
-3. Check that the server answers with your token:
+2. Sign in to your server and connect an assistant there, as above. A cloud
+   token does not work with your server, and the setup shown already uses
+   your server's address.
+3. Check that the server answers with the assistant's token:
 
    ```sh
    curl --fail-with-body \
@@ -169,15 +185,12 @@ Every self-hosted server serves MCP at `/api/mcp`, with no extra setup.
 
    The response lists the tools, such as `get_agenda` and `create_tasks`.
 
-4. For Claude Code, run the `claude mcp add` command above with
-   `WBD_SERVER_URL` set to your base URL. For Claude Desktop, replace
-   `https://app.will-be-done.app/api/mcp` in the configuration with your MCP
-   address.
+4. Paste the setup into your assistant.
 
 When Claude Desktop reaches your server over plain `http://` on another
-computer, such as `http://192.168.1.20:3000/api/mcp`, add `"--allow-http"`
-after the address in `args`. Only do this on a network you trust: the token is
-sent unencrypted.
+computer, such as `http://192.168.1.20:3000/api/mcp`, it needs `"--allow-http"`
+after the address in `args`; the setup shown in settings adds it for you. Only
+do this on a network you trust: the token is sent unencrypted.
 
 ```json
 "args": [

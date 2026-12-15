@@ -1,14 +1,22 @@
-import { v, type ActionGenerator } from "@will-be-done/hyperdb";
+import { selectFrom, v, type ActionGenerator } from "@will-be-done/hyperdb";
 import {
   addToStash,
   createItem,
   createProject,
+  createProjectFolder,
   createProjectSection,
   createTaskInSection,
   dailyEntryByTaskId,
   dailyListById,
+  deleteProjectFolders,
+  deleteProjects as deleteProjectRows,
   deleteProjectSections,
   inboxProjectSectionId,
+  moveProjectTreeNode,
+  notesTable,
+  projectById,
+  projectFolderById,
+  projectSectionsByProjectIds,
   projectSectionById,
   projectSectionItems,
   projectSectionsByProjectId,
@@ -19,8 +27,13 @@ import {
   stashEntryByTaskId,
   syncItemRichText,
   taskById,
+  tasksTable,
+  taskTemplatesTable,
   taskType,
+  trashNotes,
   trashTasks,
+  updateProject,
+  updateProjectFolder,
   updateTask,
   type Task,
 } from "@will-be-done/slices/space";
@@ -75,7 +88,29 @@ export interface TaskMove {
 export interface NewProject {
   title: string;
   icon?: string;
+  // A folder or project to nest under; the top level when absent.
+  parentId?: string;
   sections?: { title: string; tasks?: Omit<NewTask, "sectionId">[] }[];
+}
+
+export interface NewFolder {
+  title: string;
+  parentId?: string;
+  projects?: Omit<NewProject, "parentId">[];
+}
+
+export interface ProjectUpdate {
+  id: string;
+  title?: string;
+  icon?: string;
+  // null moves to the top level.
+  parentId?: string | null;
+}
+
+export interface FolderUpdate {
+  id: string;
+  title?: string;
+  parentId?: string | null;
 }
 
 function* requireTask(index: number, id: string): ActionGenerator<Task> {
@@ -261,38 +296,217 @@ export const deleteTasks = action({
   },
 });
 
+// Folders and projects both hold children in the sidebar tree; the inbox
+// stays out of it.
+function* requireTreeParent(index: number, parentId: string) {
+  const project = yield* projectById({ id: parentId });
+  if (project && !project.isInbox) return;
+  if (yield* projectFolderById({ id: parentId })) return;
+  throw new BatchEntryError(index, `folder or project ${parentId} not found`);
+}
+
+// Moved items go first under their new parent, as new ones do in the app.
+function* moveInTree(index: number, id: string, parentId: string | null) {
+  if (parentId !== null) yield* requireTreeParent(index, parentId);
+  try {
+    yield* moveProjectTreeNode({
+      id,
+      placement: { parentId, position: "first" },
+    });
+  } catch (error) {
+    throw new BatchEntryError(
+      index,
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+}
+
+function* createOneProject(
+  index: number,
+  draft: NewProject,
+  position: "prepend" | "append",
+): ActionGenerator<string> {
+  if (draft.parentId !== undefined) {
+    yield* requireTreeParent(index, draft.parentId);
+  }
+  const project = yield* createProject({
+    project: {
+      title: draft.title,
+      icon: draft.icon ?? "",
+      parentId: draft.parentId ?? null,
+    },
+    position,
+  });
+  if (!draft.sections?.length) return project.id;
+
+  // Given sections replace the default ones of a new project.
+  const defaults = yield* projectSectionsByProjectId({
+    projectId: project.id,
+  });
+  yield* deleteProjectSections({ ids: defaults.map((s) => s.id) });
+
+  let taskIndex = 0;
+  for (const sectionDraft of draft.sections) {
+    const section = yield* createProjectSection({
+      sectionDraft: { projectId: project.id, title: sectionDraft.title },
+      position: "append",
+    });
+    for (const task of sectionDraft.tasks ?? []) {
+      yield* createOneTask(taskIndex++, { ...task, sectionId: section.id });
+    }
+  }
+  return project.id;
+}
+
 export const createProjectWithTasks = action({
   name: "mcpCreateProject",
   args: { project: v.pass<NewProject>() },
-  handler: function* ({
-    project: draft,
-  }): ActionGenerator<{ projectId: string; taskIds: string[] }> {
-    const project = yield* createProject({
-      project: { title: draft.title, icon: draft.icon ?? "" },
-      position: "append",
-    });
-    if (!draft.sections?.length) return { projectId: project.id, taskIds: [] };
+  handler: function* ({ project }): ActionGenerator<string> {
+    return yield* createOneProject(0, project, "prepend");
+  },
+});
 
-    // Given sections replace the default ones of a new project.
-    const defaults = yield* projectSectionsByProjectId({
-      projectId: project.id,
+export const createFolderWithProjects = action({
+  name: "mcpCreateFolder",
+  args: { folder: v.pass<NewFolder>() },
+  handler: function* ({ folder: draft }): ActionGenerator<string> {
+    if (draft.parentId !== undefined) {
+      yield* requireTreeParent(0, draft.parentId);
+    }
+    const folder = yield* createProjectFolder({
+      folder: { title: draft.title, parentId: draft.parentId ?? null },
+      position: "first",
     });
-    yield* deleteProjectSections({ ids: defaults.map((s) => s.id) });
+    // Appended, so the projects keep the order they were given in.
+    for (const [index, project] of (draft.projects ?? []).entries()) {
+      yield* createOneProject(
+        index,
+        { ...project, parentId: folder.id },
+        "append",
+      );
+    }
+    return folder.id;
+  },
+});
 
-    const taskIds: string[] = [];
-    let index = 0;
-    for (const sectionDraft of draft.sections) {
-      const section = yield* createProjectSection({
-        sectionDraft: { projectId: project.id, title: sectionDraft.title },
-        position: "append",
-      });
-      for (const task of sectionDraft.tasks ?? []) {
-        taskIds.push(
-          (yield* createOneTask(index++, { ...task, sectionId: section.id }))
-            .id,
-        );
+export const updateProjects = action({
+  name: "mcpUpdateProjects",
+  args: { updates: v.array(v.pass<ProjectUpdate>()) },
+  handler: function* ({ updates }): ActionGenerator<void> {
+    for (const [index, update] of updates.entries()) {
+      const project = yield* projectById({ id: update.id });
+      if (!project) {
+        throw new BatchEntryError(index, `project ${update.id} not found`);
+      }
+      if (
+        update.title === undefined &&
+        update.icon === undefined &&
+        update.parentId === undefined
+      ) {
+        throw new BatchEntryError(index, "nothing to change");
+      }
+      if (project.isInbox && update.parentId !== undefined) {
+        throw new BatchEntryError(index, "the inbox cannot be moved");
+      }
+      if (update.title !== undefined || update.icon !== undefined) {
+        yield* updateProject({
+          id: project.id,
+          project: {
+            ...(update.title === undefined ? {} : { title: update.title }),
+            ...(update.icon === undefined ? {} : { icon: update.icon }),
+          },
+        });
+      }
+      if (update.parentId !== undefined) {
+        yield* moveInTree(index, project.id, update.parentId);
       }
     }
-    return { projectId: project.id, taskIds };
+  },
+});
+
+export const updateFolders = action({
+  name: "mcpUpdateFolders",
+  args: { updates: v.array(v.pass<FolderUpdate>()) },
+  handler: function* ({ updates }): ActionGenerator<void> {
+    for (const [index, update] of updates.entries()) {
+      const folder = yield* projectFolderById({ id: update.id });
+      if (!folder) {
+        throw new BatchEntryError(index, `folder ${update.id} not found`);
+      }
+      if (update.title === undefined && update.parentId === undefined) {
+        throw new BatchEntryError(index, "nothing to change");
+      }
+      if (update.title !== undefined) {
+        yield* updateProjectFolder({
+          id: folder.id,
+          folder: { title: update.title },
+        });
+      }
+      if (update.parentId !== undefined) {
+        yield* moveInTree(index, folder.id, update.parentId);
+      }
+    }
+  },
+});
+
+// Tasks and notes go to the trash first so the user can restore them (into
+// the inbox); templates can't be trashed, so a project holding one is refused.
+export const deleteProjects = action({
+  name: "mcpDeleteProjects",
+  args: { ids: v.array(v.string()) },
+  handler: function* ({ ids }): ActionGenerator<void> {
+    for (const [index, id] of ids.entries()) {
+      const project = yield* projectById({ id });
+      if (!project) throw new BatchEntryError(index, `project ${id} not found`);
+      if (project.isInbox) {
+        throw new BatchEntryError(index, "the inbox cannot be deleted");
+      }
+      const sections = yield* projectSectionsByProjectIds({
+        projectIds: [id],
+      });
+      const taskIds: string[] = [];
+      const noteIds: string[] = [];
+      for (const section of sections) {
+        const template = yield* selectFrom(
+          taskTemplatesTable,
+          "byProjectSectionIdOrderStates",
+        )
+          .where((q) => q.eq("projectSectionId", section.id))
+          .first();
+        if (template) {
+          throw new BatchEntryError(
+            index,
+            `project "${project.title}" has recurring templates; delete or move them in the app first`,
+          );
+        }
+        const tasks = yield* selectFrom(
+          tasksTable,
+          "byProjectSectionIdOrderStates",
+        ).where((q) => q.eq("projectSectionId", section.id));
+        taskIds.push(...tasks.map((task) => task.id));
+        const notes = yield* selectFrom(
+          notesTable,
+          "byProjectSectionIdOrder",
+        ).where((q) => q.eq("projectSectionId", section.id));
+        noteIds.push(...notes.map((note) => note.id));
+      }
+      yield* trashTasks({ ids: taskIds });
+      yield* trashNotes({ ids: noteIds });
+    }
+    yield* deleteProjectRows({ ids });
+  },
+});
+
+// Children move up into the folder's place, as in the app.
+export const deleteFolders = action({
+  name: "mcpDeleteFolders",
+  args: { ids: v.array(v.string()) },
+  handler: function* ({ ids }): ActionGenerator<void> {
+    for (const [index, id] of ids.entries()) {
+      if (!(yield* projectFolderById({ id }))) {
+        throw new BatchEntryError(index, `folder ${id} not found`);
+      }
+    }
+    yield* deleteProjectFolders({ ids });
   },
 });

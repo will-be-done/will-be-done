@@ -1,5 +1,5 @@
 import { useAsyncSelector } from "@will-be-done/hyperdb/react";
-import { memberProfiles } from "@will-be-done/slices/space";
+import { agentProfiles, memberProfiles } from "@will-be-done/slices/space";
 import { authUtils } from "@/lib/auth";
 
 // Profiles sync with the space, so this works offline. Guests never receive
@@ -16,5 +16,17 @@ export function useCreatorLabel(createdBy: string | undefined) {
   return (
     profiles.find((profile) => profile.id === createdBy)?.email ??
     "Unknown member"
+  );
+}
+
+export function useAgentLabel(createdByAgent: string | undefined) {
+  const { data: agents } = useAsyncSelector({
+    selector: agentProfiles,
+    args: {},
+    defaultValue: [],
+  });
+  if (!createdByAgent || agents.length === 0) return null;
+  return (
+    agents.find((agent) => agent.id === createdByAgent)?.name ?? "AI assistant"
   );
 }

@@ -1,15 +1,12 @@
-import { asyncDispatch } from "@will-be-done/hyperdb";
+import { asyncDispatch, type HyperDB } from "@will-be-done/hyperdb";
 import { generateTasksFromTemplates } from "@will-be-done/slices/space";
 import { getEnvConfig } from "../env";
-import type { getSpaceDatabase } from "./databaseAccess";
 
 // Per process, not synced: a recurrence check is only an optimization, and a
 // synced checkpoint would make every check a write that every device downloads.
 const lastRecurrenceCheckAt = new WeakMap<object, number>();
 
-export async function generateDueRecurringTasks(
-  db: Awaited<ReturnType<typeof getSpaceDatabase>>,
-): Promise<void> {
+export async function generateDueRecurringTasks(db: HyperDB): Promise<void> {
   const now = Date.now();
   const lastCheckAt = lastRecurrenceCheckAt.get(db);
   if (

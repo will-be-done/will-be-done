@@ -9,7 +9,7 @@ import {
   Hourglass,
   UserRound,
 } from "lucide-react";
-import { useCreatorLabel } from "./useCreatorLabel";
+import { useAgentLabel, useCreatorLabel } from "./useCreatorLabel";
 import { cn } from "@/lib/utils";
 import { DurationInput, TimeInput } from "@/components/Task/TaskTimeInputs";
 import { ProjectIcon } from "@/components/ui/emoji";
@@ -233,11 +233,15 @@ export function EditableDescription({
 export function CreatedDetailRows({
   createdAt,
   createdBy,
+  createdByAgent,
 }: {
   createdAt: number;
   createdBy: string | undefined;
+  createdByAgent: string | undefined;
 }) {
-  const creator = useCreatorLabel(createdBy);
+  const person = useCreatorLabel(createdBy);
+  const agent = useAgentLabel(createdByAgent);
+  const creator = person && agent ? `${person} · via ${agent}` : person;
   return (
     <>
       <DetailRow

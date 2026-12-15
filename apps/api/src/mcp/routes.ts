@@ -1,7 +1,10 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { selectAsync } from "@will-be-done/hyperdb";
 import { noopBackendAnalytics, type BackendAnalytics } from "../analytics";
+import { getMainHyperDB } from "../db/db";
 import { authenticateRequest } from "../services/authentication";
+import { agentById } from "../slices/agentsSlice";
 import { createMcpServer } from "./server";
 
 interface McpRoutesOptions {
@@ -38,20 +41,36 @@ export const mcpRoutes: FastifyPluginAsync<McpRoutesOptions> = async (
   server,
   { analytics = noopBackendAnalytics },
 ) => {
+  const unauthorized = (reply: FastifyReply, message: string) =>
+    reply
+      .code(401)
+      .header("WWW-Authenticate", "Bearer")
+      .send({ jsonrpc: "2.0", error: { code: -32001, message }, id: null });
+
   server.post("/mcp", async (request, reply) => {
     const user = await authenticateRequest(request);
     if (!user) {
-      return reply
-        .code(401)
-        .header("WWW-Authenticate", "Bearer")
-        .send({
-          jsonrpc: "2.0",
-          error: { code: -32001, message: "A valid bearer token is required" },
-          id: null,
-        });
+      return unauthorized(reply, "A valid bearer token is required");
+    }
+    // Every MCP write records its agent, so only an assistant's token works.
+    const agent =
+      user.agentId === undefined
+        ? undefined
+        : await selectAsync(await getMainHyperDB(), {
+            selector: agentById,
+            args: { id: user.agentId },
+          });
+    if (!agent || agent.deletedAt !== undefined) {
+      return unauthorized(
+        reply,
+        "This token is not an AI assistant's. Create one under Settings → API tokens → AI assistants.",
+      );
     }
 
-    const mcp = createMcpServer(user.id);
+    const mcp = createMcpServer({
+      user: { id: user.id, email: user.email },
+      agent: { id: agent.id, name: agent.name },
+    });
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
