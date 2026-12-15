@@ -7,7 +7,7 @@ import {
   useState,
   type ComponentProps,
 } from "react";
-import { loadRichTextEditor } from "./loadRichTextEditor";
+import { loadedRichTextEditor, loadRichTextEditor } from "./loadRichTextEditor";
 import type { RichTextEditorHandle } from "./RichTextEditor";
 import { RichTextView } from "./RichTextView";
 
@@ -25,6 +25,8 @@ export function RichTextEditor({
   ...props
 }: ComponentProps<typeof Editor>) {
   const editor = useRef<RichTextEditorHandle | null>(null);
+  // Fixed per mount: switching component types would remount the editor.
+  const [Component] = useState(() => loadedRichTextEditor() ?? Editor);
   // A focus request made before the editor code arrives is kept and applied
   // through autoFocus once it mounts.
   const [focusRequested, setFocusRequested] = useState(false);
@@ -71,7 +73,7 @@ export function RichTextEditor({
         )
       }
     >
-      <Editor {...props} ref={editor} autoFocus={wantsFocus} />
+      <Component {...props} ref={editor} autoFocus={wantsFocus} />
     </Suspense>
   );
 }

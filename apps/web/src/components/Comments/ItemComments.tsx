@@ -9,7 +9,6 @@ import {
 } from "react";
 import { format } from "date-fns";
 import { Paperclip, Pencil, Reply, Trash2 } from "lucide-react";
-import { toast } from "sonner";
 import {
   useAsyncDispatch,
   useSuspenseSelector,
@@ -24,6 +23,7 @@ import {
   updateComment,
 } from "@will-be-done/slices/space";
 import { cn } from "@/lib/utils";
+import { draftAfterFailedPost } from "./drafts";
 import { loadRichTextEditor } from "@/components/RichText/loadRichTextEditor";
 import { useUndoToast } from "@/store/undo";
 import {
@@ -289,12 +289,9 @@ function CommentComposer({
       (error: unknown) => {
         console.error("Failed to post comment", error);
         postingRef.current = false;
-        // Text typed since posting is kept over the failed draft.
-        editorRef.current?.flush();
         if (isReply) return;
-        const typed = draftRef.current;
-        if (!typed || isBlank(typed)) resetTo(contentDoc);
-        else toast.error("Couldn't post the comment");
+        editorRef.current?.flush();
+        resetTo(draftAfterFailedPost(contentDoc, draftRef.current));
       },
     );
   };
