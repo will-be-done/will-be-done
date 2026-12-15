@@ -23,7 +23,7 @@ import { registerPendingDraftFlush } from "@/store/pendingDraftFlushes";
 import { useUnmount } from "@/utils";
 import { richTextExtensions } from "./extensions";
 import type { AttachFiles } from "./attachmentNode";
-import { attachPicked } from "./pendingInserts";
+import { attachPicked, filesInserted } from "./pendingInserts";
 import { RichTextToolbar } from "./RichTextToolbar";
 
 const SAVE_DELAY_MS = 200;
@@ -48,6 +48,8 @@ export type RichTextEditorHandle = {
   blur: () => void;
   // Opens the file picker; picked files go where the cursor is, or at the end.
   pickFiles: () => void;
+  // Settles once files being stored are in the text.
+  filesInserted: () => Promise<void>;
 };
 
 export type RichTextExitKey = "Enter" | "Escape";
@@ -282,6 +284,10 @@ export function RichTextEditor({
         focusedOnPickRef.current = editor.isFocused;
         fileInputRef.current?.click();
       },
+      filesInserted: () =>
+        editor && !editor.isDestroyed
+          ? filesInserted(editor.view)
+          : Promise.resolve(),
     }),
     [editor, flush, focusEnd],
   );

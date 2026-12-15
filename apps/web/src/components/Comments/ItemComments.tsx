@@ -242,16 +242,10 @@ function CommentComposer({
   // A file enters the text only once it is stored; posting before that would
   // reset the editor and drop it.
   const [storingFiles, setStoringFiles] = useState(0);
-  const storingRef = useRef(new Set<Promise<unknown>>());
   const attachFiles = useCallback(
     (files: File[]) => {
       setStoringFiles((n) => n + 1);
-      const stored = addFiles(files).finally(() => {
-        storingRef.current.delete(stored);
-        setStoringFiles((n) => n - 1);
-      });
-      storingRef.current.add(stored);
-      return stored;
+      return addFiles(files).finally(() => setStoringFiles((n) => n - 1));
     },
     [addFiles],
   );
@@ -297,15 +291,12 @@ function CommentComposer({
         postingRef.current = false;
         if (isReply) return;
         // Files still being stored go into the text before the box remounts.
-        const restore = () => {
-          if (storingRef.current.size > 0) {
-            void Promise.allSettled(storingRef.current).then(restore);
-            return;
-          }
-          editorRef.current?.flush();
-          resetTo(draftAfterFailedPost(contentDoc, draftRef.current));
-        };
-        restore();
+        void (editorRef.current?.filesInserted() ?? Promise.resolve()).then(
+          () => {
+            editorRef.current?.flush();
+            resetTo(draftAfterFailedPost(contentDoc, draftRef.current));
+          },
+        );
       },
     );
   };

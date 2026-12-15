@@ -37,6 +37,7 @@ export function RichTextEditor({
         editor.current ? editor.current.focusEnd() : setFocusRequested(true),
       flush: () => editor.current?.flush(),
       pickFiles: () => editor.current?.pickFiles(),
+      filesInserted: () => editor.current?.filesInserted() ?? Promise.resolve(),
       blur: () => {
         setFocusRequested(false);
         editor.current?.blur();
