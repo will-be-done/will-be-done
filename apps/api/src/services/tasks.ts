@@ -45,6 +45,7 @@ export interface PublicTask {
   projectSectionId: string;
   nature: PublicTaskNature;
   createdBy: string | null;
+  createdByAgent: string | null;
   createdAt: number;
   lastToggledAt: number;
   scheduledDate: string | null;
@@ -60,7 +61,7 @@ export interface TaskSchedule {
 
 type SpaceDatabase = Awaited<ReturnType<typeof getSpaceDatabase>>;
 
-const replaceTask = action({
+export const replaceTask = action({
   name: "replaceApiTask",
   args: {
     task: tasksTable.v(),
@@ -147,6 +148,7 @@ export function toPublicTask(
     projectSectionId: task.projectSectionId,
     nature: task.nature ?? "unknown",
     createdBy: task.createdBy ?? null,
+    createdByAgent: task.createdByAgent ?? null,
     createdAt: task.createdAt,
     lastToggledAt: task.lastToggledAt,
     scheduledDate: schedule?.date ?? null,

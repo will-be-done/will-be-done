@@ -208,7 +208,7 @@ export async function openSpaceSettings(
     | "General"
     | "Account"
     | "Calendars"
-    | "API tokens"
+    | "API tokens and MCP"
     | "Files"
     | "Backup"
     | "Import" = "General",

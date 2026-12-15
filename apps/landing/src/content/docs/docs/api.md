@@ -41,7 +41,7 @@ changes from a newer release.
 
 1. Sign in and open a space.
 2. Open **Space Settings**.
-3. Select **API tokens**.
+3. Select **API tokens and MCP**.
 4. Select **Create token**.
 5. Copy the token and store it securely.
 
@@ -105,9 +105,118 @@ everything from the first to the last changed paragraph takes your version,
 and edits made there at the same time can be lost. Paragraphs before and after
 that range are kept, along with edits made to them at the same time.
 
+## Connect an AI assistant (MCP)
+
+The server also speaks the Model Context Protocol at `/api/mcp`, so assistants
+such as Claude can read your projects, schedule, and Stash, create, complete,
+schedule, move, or delete tasks, read and write comments, and organize
+projects and folders for you.
+Ask for several changes at once, such as "plan my week", and the assistant
+applies them in one step. If one change is invalid, none of them are applied.
+
+To connect one:
+
+1. Open **Space Settings → API tokens and MCP**.
+2. Under **AI assistants**, enter a name such as "Claude Desktop" and choose
+   **Connect**.
+3. Copy the setup shown for your assistant. The token is shown only once.
+
+What the assistant creates shows its name, such as "You · via Claude Desktop",
+in the item's details, also for other members of a shared space. An
+assistant works with your access: in a space where you can only view, it can
+only read. Deleting a project through an assistant moves its tasks and notes
+to the trash. Disconnect an assistant with its delete button; it loses access
+at once, and what it created keeps its name. Ordinary API tokens don't work
+with MCP.
+
+The setup for Claude Code is a command like this one:
+
+```sh
+claude mcp add --transport http will-be-done \
+	"$WBD_SERVER_URL/api/mcp" \
+	--header "Authorization: Bearer $WBD_API_TOKEN"
+```
+
+For Claude Desktop, open **Settings → Developer → Edit Config**, add the
+server to `claude_desktop_config.json`, then restart Claude Desktop. It needs
+[Node.js](https://nodejs.org) to run the `mcp-remote` bridge:
+
+```json
+{
+  "mcpServers": {
+    "will-be-done": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://app.will-be-done.app/api/mcp",
+        "--header",
+        "Authorization:${WBD_AUTH_HEADER}"
+      ],
+      "env": { "WBD_AUTH_HEADER": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+Other assistants that support remote MCP servers with custom headers connect
+the same way.
+
+### Self-hosted servers
+
+Every self-hosted server serves MCP at `/api/mcp`, with no extra setup.
+
+1. Find your server's base URL, such as `http://localhost:3000`,
+   `http://192.168.1.20:3000`, or `https://tasks.example.com`. The MCP address
+   is that URL followed by `/api/mcp`.
+2. Sign in to your server and connect an assistant there, as above. A cloud
+   token does not work with your server, and the setup shown already uses
+   your server's address.
+3. Check that the server answers with the assistant's token:
+
+   ```sh
+   WBD_SERVER_URL="http://localhost:3000"
+   WBD_API_TOKEN="THE_ASSISTANT_TOKEN"
+   curl --fail-with-body \
+   	-X POST \
+   	-H "Authorization: Bearer $WBD_API_TOKEN" \
+   	-H "Content-Type: application/json" \
+   	-H "Accept: application/json, text/event-stream" \
+   	-d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
+   	"$WBD_SERVER_URL/api/mcp"
+   ```
+
+   The response lists the tools, such as `get_agenda` and `create_tasks`.
+
+4. Paste the setup into your assistant.
+
+When Claude Desktop reaches your server over plain `http://` on another
+computer, such as `http://192.168.1.20:3000/api/mcp`, it needs `"--allow-http"`
+after the address in `args`; the setup shown in settings adds it for you. Only
+do this on a network you trust: the token is sent unencrypted.
+
+```json
+"args": [
+  "-y",
+  "mcp-remote",
+  "http://192.168.1.20:3000/api/mcp",
+  "--allow-http",
+  "--header",
+  "Authorization:${WBD_AUTH_HEADER}"
+]
+```
+
+If your HTTPS certificate is issued by your own certificate authority, add
+`"NODE_EXTRA_CA_CERTS": "/path/to/your-ca.pem"` to `env` so `mcp-remote`
+trusts it.
+
+Behind a reverse proxy, MCP needs no extra rules: `/api/mcp` is an ordinary
+POST request with a JSON response, like the rest of the API. Make sure the
+proxy passes the `Authorization` header through.
+
 ## Revoke a token
 
-1. Open **Space Settings → API tokens**.
+1. Open **Space Settings → API tokens and MCP**.
 2. Delete the token used by the integration.
 3. Confirm deletion.
 

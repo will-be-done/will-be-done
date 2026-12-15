@@ -69,6 +69,7 @@ export const spaceDBConfig = (dbId: string) => {
       "external_calendars",
       "external_events",
       "member_profiles",
+      "agent_profiles",
     ],
   } satisfies DBConfig;
 };

@@ -39,8 +39,12 @@ type Parent = { parentType: AttachmentParentType; parentId: string };
 // `guest`: the caller already checked a public link for this space.
 type Space = { spaceId: string; userId: string; guest?: boolean };
 
-export type PublicAttachment = Omit<Attachment, "type" | "createdBy"> & {
+export type PublicAttachment = Omit<
+  Attachment,
+  "type" | "createdBy" | "createdByAgent"
+> & {
   createdBy: string | null;
+  createdByAgent: string | null;
 };
 export type PublicItemAttachment = Omit<ItemAttachment, "type"> &
   Parent & { attachment: PublicAttachment };
@@ -48,10 +52,12 @@ export type PublicItemAttachment = Omit<ItemAttachment, "type"> &
 const toPublicAttachment = ({
   type: _type,
   createdBy,
+  createdByAgent,
   ...attachment
 }: Attachment): PublicAttachment => ({
   ...attachment,
   createdBy: createdBy ?? null,
+  createdByAgent: createdByAgent ?? null,
 });
 
 // Links read by their parent, whose type is known.

@@ -9,13 +9,16 @@ import { authenticateBearerToken } from "./services/authentication";
 import {
   getTokenById,
   register,
+  revokeAllUserTokens,
   tokensTable,
   usersTable,
 } from "./slices/authSlice";
+import { agentsTable } from "./slices/tables";
+import { agentById } from "./slices/agentsSlice";
 
 function setUp() {
   const mainDB = new DB(new BptreeInmemDriver());
-  execSync(mainDB.loadTables([usersTable, tokensTable]));
+  execSync(mainDB.loadTables([usersTable, tokensTable, agentsTable]));
 
   const first = syncDispatch(
     mainDB,
@@ -28,6 +31,7 @@ function setUp() {
   const appRouter = createAppRouter({ mainDB, captchaConfig: null });
 
   return {
+    mainDB,
     first,
     firstCaller: appRouter.createCaller({
       user: { id: first.userId, email: "first@example.com" },
@@ -61,6 +65,63 @@ describe("token management", () => {
     expect(await firstCaller.listTokens()).toEqual([
       expect.objectContaining({ id: first.token }),
     ]);
+  });
+
+  test("connects an assistant with its own token and disconnects it", async () => {
+    const { mainDB, first, firstCaller, secondCaller } = setUp();
+
+    const agent = await firstCaller.createAgent({ name: " Claude " });
+    expect(agent.name).toBe("Claude");
+    // Its token is listed with the assistant, not with API tokens.
+    expect((await firstCaller.listTokens()).map((token) => token.id)).toEqual([
+      first.token,
+    ]);
+
+    // Recording usage must keep the token tied to its agent.
+    for (const usedAt of [
+      "2026-07-26T12:00:00.000Z",
+      "2026-07-26T12:10:00.000Z",
+    ]) {
+      expect(
+        await authenticateBearerToken(`Bearer ${agent.token}`, mainDB, {
+          usedAt,
+        }),
+      ).toEqual({
+        id: first.userId,
+        email: "first@example.com",
+        agentId: agent.id,
+      });
+    }
+    expect(await firstCaller.listAgents()).toEqual([
+      {
+        id: agent.id,
+        name: "Claude",
+        createdAt: agent.createdAt,
+        lastUsedAt: "2026-07-26T12:10:00.000Z",
+      },
+    ]);
+
+    // eslint-disable-next-line @typescript-eslint/await-thenable -- Bun's rejects matchers are thenable at runtime.
+    await expect(
+      secondCaller.deleteAgent({ agentId: agent.id }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await firstCaller.deleteAgent({ agentId: agent.id })).toEqual({
+      success: true,
+    });
+    expect(await firstCaller.listAgents()).toEqual([]);
+    expect(
+      await authenticateBearerToken(`Bearer ${agent.token}`, mainDB),
+    ).toBeNull();
+    // The row stays so what the agent created keeps its name.
+    expect(syncDispatch(mainDB, agentById({ id: agent.id }))).toMatchObject({
+      name: "Claude",
+      deletedAt: expect.any(String),
+    });
+
+    // A password reset revokes every token; the assistant is no longer listed.
+    await firstCaller.createAgent({ name: "Cursor" });
+    syncDispatch(mainDB, revokeAllUserTokens({ userId: first.userId }));
+    expect(await firstCaller.listAgents()).toEqual([]);
   });
 
   test("does not allow deleting another user's token", async () => {

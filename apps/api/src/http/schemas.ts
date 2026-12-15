@@ -15,14 +15,14 @@ const RepeatRuleSchema = z
   .refine(isValidTaskTemplateRule, "Invalid RFC 5545 recurrence rule")
   .describe("RFC 5545 recurrence rule");
 
-const TaskTimeSchema = z
+export const TaskTimeSchema = z
   .string()
   .regex(taskTimePattern, "Expected a 24-hour time in HH:mm format")
   .describe(
     "Floating wall-clock time in 24-hour HH:mm format, without a time zone",
   );
 
-const DurationMinutesSchema = z
+export const DurationMinutesSchema = z
   .number()
   .int()
   .min(1)
@@ -72,6 +72,12 @@ const CreatedBySchema = z
   .string()
   .nullable()
   .describe("ID of the user who created it; null when unknown");
+const CreatedByAgentSchema = z
+  .string()
+  .nullable()
+  .describe(
+    "ID of the AI assistant that created it for that user; null when a person did",
+  );
 export const ProjectColorSchema = z
   .union([
     z.enum(projectColors),
@@ -111,6 +117,7 @@ export const ProjectSchema = z.object({
     ),
   isInbox: z.boolean(),
   createdBy: CreatedBySchema,
+  createdByAgent: CreatedByAgentSchema,
   parentId: ProjectTreeParentIdSchema,
   createdAt: z
     .number()
@@ -300,6 +307,7 @@ export const ProjectSectionSchema = z.object({
   projectId: z.string().describe("Parent project identifier"),
   title: z.string(),
   createdBy: CreatedBySchema,
+  createdByAgent: CreatedByAgentSchema,
   createdAt: z
     .number()
     .int()
@@ -369,6 +377,7 @@ export const TaskSchema = z.object({
   projectSectionId: z.string().describe("Parent project section identifier"),
   nature: TaskNatureSchema,
   createdBy: CreatedBySchema,
+  createdByAgent: CreatedByAgentSchema,
   createdAt: z
     .number()
     .int()
@@ -407,6 +416,7 @@ export const TaskTemplateSchema = z.object({
   ),
   durationMinutes: DurationMinutesSchema.nullable(),
   createdBy: CreatedBySchema,
+  createdByAgent: CreatedByAgentSchema,
   createdAt: z.number().int().nonnegative(),
   lastGeneratedAt: z.number().int().nonnegative(),
 });
@@ -474,6 +484,7 @@ export const NoteSchema = z.object({
   content: z.string().optional(),
   projectSectionId: z.string().describe("Parent project section identifier"),
   createdBy: CreatedBySchema,
+  createdByAgent: CreatedByAgentSchema,
   createdAt: z.number().int().nonnegative(),
 });
 
@@ -707,6 +718,7 @@ export const ChecklistItemSchema = z.object({
   state: TaskStateSchema,
   content: z.string(),
   createdBy: CreatedBySchema,
+  createdByAgent: CreatedByAgentSchema,
   createdAt: z.number().int().nonnegative(),
   checkedAt: z.number().int().nonnegative().nullable(),
 });
@@ -775,6 +787,7 @@ export const MindmapSchema = z.object({
       "Name, plain text. Apps show the central topic's text while it is empty",
     ),
   createdBy: CreatedBySchema,
+  createdByAgent: CreatedByAgentSchema,
   backgroundAttachmentId: z
     .string()
     .nullable()
@@ -817,6 +830,7 @@ export const MindmapNodeSchema = z.object({
   ),
   collapsed: z.boolean(),
   createdBy: CreatedBySchema,
+  createdByAgent: CreatedByAgentSchema,
   createdAt: z.number().int().nonnegative(),
 });
 
@@ -1000,6 +1014,7 @@ export const AttachmentSchema = z.object({
   size: z.number().int().nonnegative().describe("Size in bytes"),
   sha256: z.string().describe("Hex SHA-256 of the file content"),
   createdBy: CreatedBySchema,
+  createdByAgent: CreatedByAgentSchema,
   createdAt: z
     .number()
     .int()

@@ -14,7 +14,11 @@ export type BackendAnalyticsEvent =
       properties: { auth_method: AuthMethod };
     }
   | {
-      name: "api_token_created" | "google_connected" | "google_disconnected";
+      name:
+        | "api_token_created"
+        | "ai_agent_created"
+        | "google_connected"
+        | "google_disconnected";
       distinctId: string;
     }
   | {

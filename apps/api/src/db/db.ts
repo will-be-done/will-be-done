@@ -30,6 +30,7 @@ import {
 } from "@will-be-done/slices/common";
 import { noop } from "@will-be-done/hyperdb";
 import { usersTable, tokensTable } from "../slices/authSlice";
+import { agentsTable } from "../slices/tables";
 import { dbsTable, getDbById } from "../slices/dbSlice";
 import {
   backupStateTable,
@@ -177,6 +178,7 @@ export const getMainHyperDB = async () => {
         calendarSourcesTable,
         usersTable,
         tokensTable,
+        agentsTable,
         dbsTable,
         ...sharingTables,
         backupStateTable,

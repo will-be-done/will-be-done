@@ -49,7 +49,7 @@ const SECTIONS = [
   },
   {
     to: "/spaces/$spaceId/settings/tokens",
-    label: "API tokens",
+    label: "API tokens and MCP",
     icon: KeyRound,
   },
   { to: "/spaces/$spaceId/settings/files", label: "Files", icon: Paperclip },

@@ -27,43 +27,16 @@ import {
   inviteMember,
   previewPublicLink,
 } from "../sharing/service";
-import { getTokenById, getUserById } from "../slices/authSlice";
+import { getUserById } from "../slices/authSlice";
 import {
   createAuthorization,
   createSpaceFixture,
   createTaskFixture,
   expectResponseStatus,
+  joinAs,
   requestOptions,
+  userIdOf,
 } from "./harness";
-
-const userIdOf = async (authorization: string) => {
-  const token = await selectAsync(await getMainHyperDB(), {
-    selector: getTokenById,
-    args: { id: authorization.slice("Bearer ".length) },
-  });
-  return token!.userId;
-};
-
-const joinAs = async (
-  spaceId: string,
-  ownerId: string,
-  role: "editor" | "viewer",
-) => {
-  const authorization = await createAuthorization();
-  const userId = await userIdOf(authorization);
-  const mainDB = await getMainHyperDB();
-  const { token } = await inviteMember(mainDB, undefined, {
-    spaceId,
-    actorId: ownerId,
-    email: (await selectAsync(mainDB, {
-      selector: getUserById,
-      args: { id: userId },
-    }))!.email,
-    role,
-  });
-  await acceptInvite(mainDB, undefined, { userId, token });
-  return authorization;
-};
 
 const spaceWrites = Object.entries(
   (

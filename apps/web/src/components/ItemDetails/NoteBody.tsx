@@ -116,6 +116,7 @@ export function NoteBody({
           <CreatedDetailRows
             createdAt={note.createdAt}
             createdBy={note.createdBy}
+            createdByAgent={note.createdByAgent}
           />
         </>
       }

@@ -23,6 +23,7 @@ export interface PublicChecklistItem {
   state: "todo" | "done";
   content: string;
   createdBy: string | null;
+  createdByAgent: string | null;
   createdAt: number;
   checkedAt: number | null;
 }
@@ -36,6 +37,7 @@ function toPublicChecklistItem(item: ChecklistItem): PublicChecklistItem {
     state: item.state,
     content: item.content,
     createdBy: item.createdBy ?? null,
+    createdByAgent: item.createdByAgent ?? null,
     createdAt: item.createdAt,
     checkedAt: item.checkedAt,
   };
