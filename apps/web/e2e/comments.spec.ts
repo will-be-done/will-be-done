@@ -160,8 +160,13 @@ test("comments show their files, which stay out of the item's files", async ({
   const text = row.getByLabel("Comment text");
   await row.hover();
   await row.getByRole("button", { name: "Edit comment" }).click();
+  // Reachable by keyboard without ending the edit.
+  await page.keyboard.press("Shift+Tab");
+  await expect(row.getByRole("button", { name: "Attach file" })).toBeFocused();
+  await expect(text).toHaveAttribute("contenteditable", "true");
   await pick(row, "later.txt");
   await expect(text.getByRole("button", { name: "later.txt" })).toBeVisible();
+  await text.click();
   await page.keyboard.press("Escape");
   await expect(text).toHaveAttribute("contenteditable", "false");
 

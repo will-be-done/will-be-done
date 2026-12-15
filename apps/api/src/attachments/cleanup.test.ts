@@ -203,6 +203,7 @@ const addTopicLinks = action({
         [
           ["unlisted", "orphan-comment"],
           ["unlisted", "orphan-reply"],
+          ["unlisted", "old-center-comment"],
           ["live", "trashed-comment"],
           ["live", "center-comment"],
         ] as const
@@ -263,6 +264,7 @@ const addTopicLinks = action({
       onItem("orphan-reply", taskType, "pending-task", "gone-comment"),
       onItem("trashed-comment", taskType, "trashed-task"),
       onItem("center-comment", mindmapNodeType, "live-map"),
+      onItem("old-center-comment", mindmapNodeType, "old-map"),
     ]);
     yield* insert(trashedTasksTable, [
       {

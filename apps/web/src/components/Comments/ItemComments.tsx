@@ -1,5 +1,6 @@
 import {
   Suspense,
+  use,
   useCallback,
   useEffect,
   useRef,
@@ -8,6 +9,7 @@ import {
 } from "react";
 import { format } from "date-fns";
 import { Paperclip, Pencil, Reply, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import {
   useAsyncDispatch,
   useSuspenseSelector,
@@ -22,6 +24,7 @@ import {
   updateComment,
 } from "@will-be-done/slices/space";
 import { cn } from "@/lib/utils";
+import { loadRichTextEditor } from "@/components/RichText/loadRichTextEditor";
 import { useUndoToast } from "@/store/undo";
 import {
   RichTextEditor,
@@ -113,6 +116,17 @@ function CommentRow({
     [dispatch, id],
   );
 
+  // Focus moving between the editor and its paperclip keeps the edit going.
+  const attachRef = useRef<HTMLSpanElement | null>(null);
+  const textRef = useRef<HTMLDivElement | null>(null);
+  const leaveEdit = (focused: EventTarget | null) => {
+    const within = (el: HTMLElement | null) =>
+      focused instanceof Node && !!el?.contains(focused);
+    if (within(attachRef.current) || within(textRef.current)) return;
+    setIsEditing(false);
+    if (emptiedRef.current) remove();
+  };
+
   // The editor becomes editable in the same commit; focus it once it is.
   useEffect(() => {
     if (isEditing) editorRef.current?.focusEnd();
@@ -147,13 +161,20 @@ function CommentRow({
           )}
         </div>
         {canEdit && isEditing && (
-          <CommentAction
-            label="Attach file"
-            onClick={() => editorRef.current?.pickFiles()}
-            shown
+          <span
+            ref={attachRef}
+            // Read a tick later: opening the file picker blurs the window,
+            // which leaves the button focused.
+            onBlur={() => setTimeout(() => leaveEdit(document.activeElement))}
           >
-            <Paperclip className="h-3 w-3" />
-          </CommentAction>
+            <CommentAction
+              label="Attach file"
+              onClick={() => editorRef.current?.pickFiles()}
+              shown
+            >
+              <Paperclip className="h-3 w-3" />
+            </CommentAction>
+          </span>
         )}
         {canEdit && !isEditing && (
           <div className="flex shrink-0 items-center gap-0.5">
@@ -173,6 +194,7 @@ function CommentRow({
         )}
       </div>
       <div
+        ref={textRef}
         data-testid="item-comment-text"
         className={cn(
           "pl-1",
@@ -187,10 +209,7 @@ function CommentRow({
           text={comment.content}
           onSave={save}
           onExit={() => editorRef.current?.blur()}
-          onBlur={() => {
-            setIsEditing(false);
-            if (emptiedRef.current) remove();
-          }}
+          onBlur={() => leaveEdit(document.activeElement)}
           editable={isEditing}
           attachFiles={addFiles}
           ariaLabel="Comment text"
@@ -206,6 +225,8 @@ function CommentComposer({
   replyToId,
   onClose,
 }: Item & { replyToId?: string; onClose?: () => void }) {
+  // Its paperclip needs the editor's file picker.
+  use(loadRichTextEditor());
   const dispatch = useAsyncDispatch();
   const variant = useDetailsVariant();
   const addFiles = useAddFiles();
@@ -268,7 +289,12 @@ function CommentComposer({
       (error: unknown) => {
         console.error("Failed to post comment", error);
         postingRef.current = false;
-        if (!isReply) resetTo(contentDoc);
+        // Text typed since posting is kept over the failed draft.
+        editorRef.current?.flush();
+        if (isReply) return;
+        const typed = draftRef.current;
+        if (!typed || isBlank(typed)) resetTo(contentDoc);
+        else toast.error("Couldn't post the comment");
       },
     );
   };
@@ -425,11 +451,13 @@ export function ItemComments({ parentType, parentId }: Item) {
         />
       </Suspense>
       {canEdit && (
-        <CommentComposer
-          key={`${parentType}:${parentId}`}
-          parentType={parentType}
-          parentId={parentId}
-        />
+        <Suspense fallback={null}>
+          <CommentComposer
+            key={`${parentType}:${parentId}`}
+            parentType={parentType}
+            parentId={parentId}
+          />
+        </Suspense>
       )}
     </div>
   );

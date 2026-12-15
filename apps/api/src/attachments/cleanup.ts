@@ -155,14 +155,19 @@ export const deleteRemovedCommentLinks = action({
       commentIds.map((id) => q.eq("id", id)),
     );
     const commentChange = (id: string) => changeId(commentsTable.tableName, id);
-    const itemChange = (comment: Comment) =>
+    // A central topic may have no row; deleting its map tombstones only the map.
+    const itemChanges = (comment: Comment) => [
       changeId(
         commentItemTables[comment.parentType].tableName,
         comment.parentId,
-      );
+      ),
+      ...(comment.parentType === mindmapNodeType
+        ? [changeId(mindmapsTable.tableName, comment.parentId)]
+        : []),
+    ];
     const changeIds = [
       ...commentIds.map(commentChange),
-      ...comments.map(itemChange),
+      ...comments.flatMap(itemChanges),
       ...comments.flatMap((comment) =>
         comment.replyToId === undefined
           ? []
@@ -176,11 +181,11 @@ export const deleteRemovedCommentLinks = action({
         .filter(isDeletedChange)
         .map((change) => change.id),
     );
+    const itemDeleted = (comment: Comment) =>
+      itemChanges(comment).some((id) => deleted.has(id));
     const deletedItemIds = [
       ...new Set(
-        comments
-          .filter((comment) => deleted.has(itemChange(comment)))
-          .map((comment) => comment.parentId),
+        comments.filter(itemDeleted).map((comment) => comment.parentId),
       ),
     ];
     // A central topic shares its map's ID and lives with its map.
@@ -201,8 +206,7 @@ export const deleteRemovedCommentLinks = action({
     );
     for (const comment of comments) {
       if (
-        (deleted.has(itemChange(comment)) &&
-          !keptItems.has(comment.parentId)) ||
+        (itemDeleted(comment) && !keptItems.has(comment.parentId)) ||
         (comment.replyToId !== undefined &&
           deleted.has(commentChange(comment.replyToId)))
       ) {
