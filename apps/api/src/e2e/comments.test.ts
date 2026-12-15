@@ -243,8 +243,10 @@ test("a comment's files are used by its item, not listed on it", async () => {
   ).data.comment;
   expect(await usedBy()).toMatchObject([onTask]);
   expect(
-    expectResponseStatus(await listItemAttachments(space.id, onTask, options), 200)
-      .data.itemAttachments,
+    expectResponseStatus(
+      await listItemAttachments(space.id, onTask, options),
+      200,
+    ).data.itemAttachments,
   ).toEqual([]);
 
   expectResponseStatus(
