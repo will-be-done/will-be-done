@@ -14,9 +14,18 @@ import {
   stashEntryType,
   tasksTable,
   taskType,
+  type StashEntry,
   type Task,
 } from "@will-be-done/slices/space";
 import { stashTodoPage } from "./views";
+
+const entry = (taskId: string, orderToken: string): StashEntry => ({
+  type: stashEntryType,
+  id: `e-${taskId}`,
+  taskId,
+  orderToken,
+  createdAt: 0,
+});
 
 const task = (id: string, state: "todo" | "done"): Task => ({
   type: taskType,
@@ -45,20 +54,8 @@ test("stash paging keeps entries that share a token across a page edge", () => {
     handler: function* () {
       yield* insert(tasksTable, [...done, ...todo]);
       yield* insert(stashEntriesTable, [
-        ...done.map((t) => ({
-          type: stashEntryType,
-          id: `e-${t.id}`,
-          taskId: t.id,
-          orderToken: `a${t.id}`,
-          createdAt: 0,
-        })),
-        ...todo.map((t) => ({
-          type: stashEntryType,
-          id: `e-${t.id}`,
-          taskId: t.id,
-          orderToken: "x",
-          createdAt: 0,
-        })),
+        ...done.map((t) => entry(t.id, `a${t.id}`)),
+        ...todo.map((t) => entry(t.id, "x")),
       ]);
     },
   });
