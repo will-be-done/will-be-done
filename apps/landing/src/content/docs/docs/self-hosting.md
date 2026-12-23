@@ -78,28 +78,93 @@ from the cloud app and import it on your server.
 
 ## Google sign-in
 
-The sign-in page offers Google once you give the server a Google OAuth client:
+Google sign-in is off until you give the server a Google OAuth client. Until
+then the sign-in page shows only email and password. The examples below use
+`https://todo.example.com` as your server's address; replace it with yours.
 
-1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials),
-   configure the OAuth consent screen, then choose **Create credentials →
-   OAuth client ID**.
-2. Choose **Web application**, and add your server's address followed by
-   `/api/auth/google/callback` as an authorized redirect URI, for example
-   `https://todo.example.com/api/auth/google/callback`.
-3. Pass the client ID, the client secret, and your server's address to the
-   container, and recreate it:
+### Create the OAuth client
 
-   ```sh
-   -e WBD_GOOGLE_CLIENT_ID=<client id> \
-   -e WBD_GOOGLE_CLIENT_SECRET=<client secret> \
-   -e WBD_GOOGLE_PUBLIC_APP_URL=https://todo.example.com
+1. Open the [Google Cloud console](https://console.cloud.google.com/) and
+   create a project, or pick an existing one.
+2. Go to **Google Auth Platform → Branding** (called **OAuth consent screen**
+   in older consoles) and fill in the app name and support email.
+3. Under **Audience**, choose **External**. A new app starts in **Testing**:
+   only the Google accounts you add under **Test users** can sign in. To let
+   anyone sign in, choose **Publish app**. Will Be Done asks only for the
+   account's email, so Google does not require a verification review.
+4. Under **Clients**, choose **Create client** (or **Create credentials →
+   OAuth client ID** on the **Credentials** page), and choose **Web
+   application** as the type.
+5. Under **Authorized redirect URIs**, add your server's address followed by
+   `/api/auth/google/callback`:
+
+   ```text
+   https://todo.example.com/api/auth/google/callback
    ```
 
-   With Docker Compose, add them under `environment:`.
+   You don't need any **Authorized JavaScript origins**.
 
-Set all three together. The address must use HTTPS, except on `localhost`, and
-have no path such as `/app`. The desktop app signs in with Google
-through the same server.
+6. Create the client and copy its client ID and client secret.
+
+### Configure the server
+
+Pass the client ID, the client secret, and your server's address to the
+container, then recreate it. With the Docker command, remove the old container
+with `docker rm -f will-be-done` and start it again with the new variables:
+
+```sh
+docker run -d \
+	--name will-be-done \
+	-p 3000:3000 \
+	-v will_be_done_storage:/var/lib/will-be-done \
+	-e WBD_GOOGLE_CLIENT_ID=<client id> \
+	-e WBD_GOOGLE_CLIENT_SECRET=<client secret> \
+	-e WBD_GOOGLE_PUBLIC_APP_URL=https://todo.example.com \
+	--restart unless-stopped \
+	ghcr.io/will-be-done/will-be-done:latest
+```
+
+With Docker Compose, add them under `environment:` and run
+`docker compose up -d`:
+
+```yaml title="docker-compose.yml"
+services:
+  will-be-done:
+    # ...
+    environment:
+      WBD_GOOGLE_CLIENT_ID: <client id>
+      WBD_GOOGLE_CLIENT_SECRET: <client secret>
+      WBD_GOOGLE_PUBLIC_APP_URL: https://todo.example.com
+```
+
+Your data stays in the storage volume, so recreating the container keeps it.
+
+`WBD_GOOGLE_PUBLIC_APP_URL` is the address you open the app at, exactly as it
+appears in the redirect URI. It must use HTTPS, except on `localhost`, and
+have no path such as `/app` or trailing parts. Set all three variables
+together: if only some are set, or the address is invalid, the server does not
+start and its log (`docker logs will-be-done`) says why.
+
+Once the server is back, the sign-in page shows **Continue with Google**. The
+desktop app signs in with Google through the same server.
+
+### Existing accounts
+
+Google sign-in creates a new account for an email the server doesn't know
+yet. If an account with that email already exists, sign in with its password,
+then connect Google under **Settings → Account**. After that, either method
+signs in to the same account.
+
+### Troubleshooting
+
+- **`redirect_uri_mismatch` from Google**: the redirect URI in the Google
+  console must match `WBD_GOOGLE_PUBLIC_APP_URL` plus
+  `/api/auth/google/callback` exactly, including `https://` and any port.
+- **`access_denied` or "app has not completed verification"**: the app is
+  still in Testing. Add the account under **Test users**, or publish the app.
+- **No Google button**: the variables did not reach the container. Check them
+  with `docker inspect will-be-done` and recreate the container; restarting it
+  keeps the old variables.
 
 ## Calendar connections
 
