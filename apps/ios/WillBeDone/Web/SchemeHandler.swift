@@ -8,9 +8,12 @@ import WebKit
 final class SchemeHandler: NSObject, WKURLSchemeHandler {
     let server: Server
     let store: AssetStore
-    /// The build the loaded page came from. A running page keeps lazy-loading chunks of its
-    /// own build, so this changes only when the page reloads.
+    /// The build new requests resolve in: the running page's, or a loading document's.
     var buildDir: URL
+    /// The running page's build while a new document loads from another one. Its lazy chunks
+    /// keep resolving there; built file names carry a content hash, so one name never means
+    /// two different files.
+    var runningBuildDir: URL?
     private let proxy: ApiProxy
     private var active: [ObjectIdentifier: Responder] = [:]
 
@@ -48,7 +51,7 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
 
     private func serveStatic(path: String, task: WKURLSchemeTask) {
         let relative = String(path.dropFirst())
-        if let file = resolve(relative, in: buildDir) {
+        if let file = buildFile(relative) {
             respond(task, file: file)
             return
         }
@@ -82,6 +85,10 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
         }
         responder.cancel = { dataTask.cancel() }
         dataTask.resume()
+    }
+
+    func buildFile(_ relative: String) -> URL? {
+        resolve(relative, in: buildDir) ?? runningBuildDir.flatMap { resolve(relative, in: $0) }
     }
 
     private func resolve(_ relative: String, in dir: URL) -> URL? {

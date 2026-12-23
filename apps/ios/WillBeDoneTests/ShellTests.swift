@@ -385,6 +385,28 @@ final class NativeSQLiteTests: XCTestCase {
     }
 }
 
+final class SchemeHandlerBuildTests: XCTestCase {
+    func testTheRunningPageKeepsItsChunksWhileANewBuildLoads() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let a = root.appendingPathComponent("a"), b = root.appendingPathComponent("b")
+        for (dir, files) in [(a, ["index.html", "old-1.js"]), (b, ["index.html", "new-2.js"])] {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            for file in files { try Data(file.utf8).write(to: dir.appendingPathComponent(file)) }
+        }
+        let server = Server.parse("https://example.com")!
+        let handler = SchemeHandler(server: server, store: AssetStore(server: server, root: root), buildDir: a)
+        handler.runningBuildDir = a
+        handler.buildDir = b
+
+        XCTAssertEqual(handler.buildFile("index.html"), b.appendingPathComponent("index.html"))
+        XCTAssertEqual(handler.buildFile("new-2.js"), b.appendingPathComponent("new-2.js"))
+        XCTAssertEqual(handler.buildFile("old-1.js"), a.appendingPathComponent("old-1.js"))
+        handler.runningBuildDir = nil
+        XCTAssertNil(handler.buildFile("old-1.js"))
+    }
+}
+
 final class BuildSwitchTests: XCTestCase {
     private let a = URL(fileURLWithPath: "/builds/a")
     private let b = URL(fileURLWithPath: "/builds/b")
