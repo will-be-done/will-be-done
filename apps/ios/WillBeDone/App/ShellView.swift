@@ -30,6 +30,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     let model: AppModel
     private let store: AssetStore
     private let handler: SchemeHandler
+    private var builds: BuildSwitch
     private let sqlite: NativeSQLite
     private var webView: WKWebView!
 
@@ -38,6 +39,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         self.model = model
         store = AssetStore(server: server)
         handler = SchemeHandler(server: server, store: store, buildDir: buildDir)
+        builds = BuildSwitch(committed: buildDir)
         sqlite = NativeSQLite(server: server)
         super.init(nibName: nil, bundle: nil)
     }
@@ -83,7 +85,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let path = model.pendingPath ?? "/"
         model.pendingPath = nil
         webView.load(URLRequest(url: url(for: path)))
-        store.removeBuilds(except: [handler.buildDir.lastPathComponent])
+        store.removeBuilds(except: Set([builds.committed, store.currentBuildDir].compactMap { $0?.lastPathComponent }))
     }
 
     private func url(for path: String) -> URL {
@@ -104,10 +106,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     func updateWebApp() async throws -> Bool {
         _ = try await model.update(server)
-        guard let dir = store.currentBuildDir, dir != handler.buildDir else { return false }
-        // The page reloads right after this answer, into the new build.
-        handler.buildDir = dir
-        return true
+        // The page reloads right after this answer; the new document picks up the new build.
+        guard let dir = store.currentBuildDir else { return false }
+        return dir != builds.committed
     }
 
     func changeServer() {
@@ -173,23 +174,19 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     /// A new document starts: the old page's connections, and any transaction it left
     /// open, go with it.
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        committedBuildDir = nil
+        builds.commit()
         sqlite.closeAll()
     }
 
     /// A new document runs the newest downloaded build. Same-document navigations don't get
     /// here, so a running page keeps loading its lazy files from the build it started on.
-    private var committedBuildDir: URL?
-
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        committedBuildDir = handler.buildDir
-        if let dir = store.currentBuildDir { handler.buildDir = dir }
+        handler.buildDir = builds.start(latest: store.currentBuildDir)
     }
 
     /// The load never replaced the running page, which keeps its own build.
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        if let dir = committedBuildDir { handler.buildDir = dir }
-        committedBuildDir = nil
+        handler.buildDir = builds.fail()
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,

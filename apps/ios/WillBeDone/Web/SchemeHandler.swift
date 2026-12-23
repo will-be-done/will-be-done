@@ -182,3 +182,28 @@ final class Responder {
         finish()
     }
 }
+
+/// Which build serves the page. A new document loads the newest build; the running page keeps
+/// its own until that document commits, and gets it back if the load fails.
+struct BuildSwitch {
+    private(set) var committed: URL
+    private var loading: URL?
+
+    init(committed: URL) { self.committed = committed }
+
+    mutating func start(latest: URL?) -> URL {
+        let dir = latest ?? committed
+        loading = dir
+        return dir
+    }
+
+    mutating func commit() {
+        if let loading { committed = loading }
+        loading = nil
+    }
+
+    mutating func fail() -> URL {
+        loading = nil
+        return committed
+    }
+}

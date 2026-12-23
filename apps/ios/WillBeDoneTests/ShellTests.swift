@@ -374,3 +374,20 @@ final class NativeSQLiteTests: XCTestCase {
         _ = try reopened.run(request("COMMIT"))
     }
 }
+
+final class BuildSwitchTests: XCTestCase {
+    private let a = URL(fileURLWithPath: "/builds/a")
+    private let b = URL(fileURLWithPath: "/builds/b")
+
+    func testAFailedReloadAfterAnUpdateKeepsTheRunningBuild() {
+        var builds = BuildSwitch(committed: a)
+        XCTAssertEqual(builds.start(latest: b), b)
+        XCTAssertEqual(builds.fail(), a)
+        XCTAssertEqual(builds.committed, a)
+
+        XCTAssertEqual(builds.start(latest: b), b)
+        builds.commit()
+        XCTAssertEqual(builds.committed, b)
+        XCTAssertEqual(builds.start(latest: nil), b)
+    }
+}
