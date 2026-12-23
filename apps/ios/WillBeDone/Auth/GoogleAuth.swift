@@ -169,12 +169,10 @@ final class LoopbackListener {
             guard let self else { return }
             var buffer = buffer
             if let data { buffer.append(data) }
-            let lineEnd = buffer.range(of: Data("\r\n".utf8))
-            if lineEnd == nil, error == nil, !isComplete, buffer.count < 16 * 1024 {
+            guard let line = LoopbackListener.requestLine(in: buffer, ended: error != nil || isComplete) else {
                 self.receiveRequestLine(connection, buffer: buffer)
                 return
             }
-            let line = lineEnd.flatMap { String(data: buffer[..<$0.lowerBound], encoding: .utf8) } ?? ""
             self.respond(connection, requestLine: line)
         }
     }
@@ -187,6 +185,18 @@ final class LoopbackListener {
         let response = "HTTP/1.1 \(status)\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
         connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
         if matched { onCode?(code) }
+    }
+
+    static let maxRequestLine = 16 * 1024
+
+    /// The request line once it is complete, nil while more bytes may come, and "" for a
+    /// request to refuse (cut off, too long, not UTF-8).
+    static func requestLine(in buffer: Data, ended: Bool) -> String? {
+        if let end = buffer.range(of: Data("\r\n".utf8)) {
+            guard end.lowerBound - buffer.startIndex <= maxRequestLine else { return "" }
+            return String(data: buffer[..<end.lowerBound], encoding: .utf8) ?? ""
+        }
+        return ended || buffer.count >= maxRequestLine ? "" : nil
     }
 
     static func isReturn(_ requestLine: String, flowId: String) -> Bool {

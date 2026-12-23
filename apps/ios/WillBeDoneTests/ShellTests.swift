@@ -162,6 +162,19 @@ final class GoogleAuthTests: XCTestCase {
     private let server = Server.parse("https://example.com")!
     private let token = String(repeating: "A", count: 43)
 
+    func testReadsTheRequestLineAcrossPiecesWithinItsLimit() {
+        let line = "GET /google-auth?state=\(token)&code=\(token) HTTP/1.1"
+        var buffer = Data(line.prefix(30).utf8)
+        XCTAssertNil(LoopbackListener.requestLine(in: buffer, ended: false))
+        buffer.append(Data((line.dropFirst(30) + "\r\nHost: x\r\n").utf8))
+        XCTAssertEqual(LoopbackListener.requestLine(in: buffer, ended: false), line)
+
+        XCTAssertEqual(LoopbackListener.requestLine(in: Data(line.utf8), ended: true), "")
+        let long = Data(String(repeating: "a", count: LoopbackListener.maxRequestLine + 1).utf8)
+        XCTAssertEqual(LoopbackListener.requestLine(in: long, ended: false), "")
+        XCTAssertEqual(LoopbackListener.requestLine(in: long + Data("\r\n".utf8), ended: false), "")
+    }
+
     @MainActor
     func testStoppingBeforeOrDuringStartupEndsTheStart() async throws {
         let early = try LoopbackListener(flowId: token)
