@@ -263,11 +263,13 @@ function Sidebar({
       <div
         data-slot="sidebar-container"
         className={cn(
-          "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) sm:flex",
+          // Fixed, so it sits outside the layout's safe-area padding: in the iOS
+          // app's landscape it must clear the cutout itself.
+          "fixed top-[env(safe-area-inset-top)] bottom-[env(safe-area-inset-bottom)] z-10 hidden w-(--sidebar-width) sm:flex",
           !isResizing && "transition-[left,right] duration-200 ease-linear",
           side === "left"
-            ? "left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"
-            : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
+            ? "left-[env(safe-area-inset-left)] group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"
+            : "right-[env(safe-area-inset-right)] group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
           // Adjust the padding for floating and inset variants.
           variant === "floating" || variant === "inset"
             ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"

@@ -13,6 +13,10 @@ import {
 } from "@will-be-done/slices/space";
 import { useCanEditSpace } from "@/components/spaceRoleContext";
 
+// One drain at a time, even while a space switch remounts the effect, so a
+// shared item never becomes a task in two spaces.
+let draining = false;
+
 // Connects an open space to the iOS app: it turns items shared into the app
 // into inbox tasks and keeps the Today widget current.
 export function SpaceShellBridge({ spaceId }: { spaceId: string }) {
@@ -33,16 +37,23 @@ function Bridge({ spaceId }: { spaceId: string }) {
   });
 
   useEffect(() => {
+    const refresh = () => setToday(getDMY(new Date()));
     const onVisible = () => {
-      if (document.visibilityState === "visible") setToday(getDMY(new Date()));
+      if (document.visibilityState === "visible") refresh();
     };
+    const midnight = new Date();
+    midnight.setHours(24, 0, 0, 0);
+    // Timers pause while the app is suspended; the visibility check covers that.
+    const timer = setTimeout(refresh, midnight.getTime() - Date.now());
     document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, []);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [today]);
 
   useEffect(() => {
     if (!canEdit) return;
-    let draining = false;
     const drain = async () => {
       if (draining) return;
       draining = true;

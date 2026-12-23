@@ -19,7 +19,7 @@ function claudeCodeCommand(token: string) {
 }
 
 function claudeDesktopConfig(token: string) {
-  const { protocol, hostname } = window.location;
+  const { protocol, hostname } = new URL(mcpUrl());
   // mcp-remote refuses plain http except on this machine.
   const allowHttp =
     protocol === "http:" &&

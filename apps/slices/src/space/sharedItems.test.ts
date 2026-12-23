@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DB, execSync, selectSync, syncDispatch } from "@will-be-done/hyperdb";
 import { BptreeInmemDriver } from "@will-be-done/hyperdb/drivers/inmemory";
+import { richTextMarkdownToPlainText } from "../common/richText";
 import { dbIdTrait } from "../traits";
 import { addToDailyList } from "./dailyEntries";
 import { createDailyList } from "./dailyLists";
@@ -51,6 +52,33 @@ describe("createTasksFromSharedItems", () => {
       { id: "s-2", title: "Article", content: "https://example.com" },
       { id: "s-1", title: "Idea", content: "More lines" },
     ]);
+  });
+
+  it("keeps shared text literal instead of reading it as Markdown", () => {
+    const db = createDB();
+    syncDispatch(
+      db,
+      createTasksFromSharedItems({
+        items: [
+          {
+            id: "s-1",
+            title: "*important*",
+            text: "# not a heading",
+            sharedAt: 1,
+          },
+        ],
+      }),
+    );
+    const [item] = inboxItems(db);
+    expect(richTextMarkdownToPlainText(item!.title, "title")).toBe(
+      "*important*",
+    );
+    expect(
+      richTextMarkdownToPlainText(
+        ("content" in item! && item.content) || "",
+        "content",
+      ),
+    ).toBe("# not a heading");
   });
 });
 

@@ -19,15 +19,25 @@ export function ShellUpdateController() {
   useEffect(() => {
     const shell = window.mobileShell;
     if (!updateRequired || !shell) return;
+    let pending = false;
     const update = async () => {
+      if (pending) return;
+      pending = true;
       try {
-        await shell.updateWebApp();
-        window.location.reload();
+        if (await shell.updateWebApp()) {
+          window.location.reload();
+          return;
+        }
+        toast.error("No newer version is available on the server yet.", {
+          id: "shell-update-failed",
+        });
       } catch (error) {
         toast.error(
           error instanceof Error ? error.message : "The update failed.",
           { id: "shell-update-failed" },
         );
+      } finally {
+        pending = false;
       }
     };
     toast("Update required", {
@@ -35,7 +45,15 @@ export function ShellUpdateController() {
       description: "Update Will Be Done to resume synchronization.",
       duration: Infinity,
       dismissible: false,
-      action: { label: "Update", onClick: () => void update() },
+      action: {
+        label: "Update",
+        onClick: (event) => {
+          // Sonner closes the toast after an action unless told not to; it
+          // must stay for a retry.
+          event.preventDefault();
+          void update();
+        },
+      },
     });
     return () => {
       toast.dismiss(REQUIRED_UPDATE_TOAST_ID);

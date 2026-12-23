@@ -1,6 +1,9 @@
 import { v } from "@will-be-done/hyperdb";
 import { action, selector } from "../builders";
-import { richTextMarkdownToPlainText } from "../common/richText";
+import {
+  plainTextToRichTextMarkdown,
+  richTextMarkdownToPlainText,
+} from "../common/richText";
 import { dailyListByDate } from "./dailyLists";
 import { dailyListTasksByState } from "./dailyEntries";
 import { sectionForNewItem } from "./mindmaps";
@@ -32,14 +35,20 @@ export const createTasksFromSharedItems = action({
     const created = [];
     for (const item of [...items].sort((a, b) => a.sharedAt - b.sharedAt)) {
       if (existing.has(item.id)) continue;
-      const content = [item.text, item.url].filter(Boolean).join("\n\n");
+      // Shared text is plain; the URL stays raw so it reads as a link.
+      const content = [
+        item.text && plainTextToRichTextMarkdown(item.text, "content"),
+        item.url,
+      ]
+        .filter(Boolean)
+        .join("\n\n");
       created.push(
         yield* createTaskInSection({
           projectSectionId,
           position: "prepend",
           taskAttrs: {
             id: item.id,
-            title: item.title,
+            title: plainTextToRichTextMarkdown(item.title, "title"),
             ...(content ? { content } : {}),
             createdAt: item.sharedAt,
           },
