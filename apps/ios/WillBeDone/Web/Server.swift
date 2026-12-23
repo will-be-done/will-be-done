@@ -57,6 +57,8 @@ struct Server: Codable, Equatable {
         if !text.contains("://") { text = "https://\(text)" }
         guard let url = URL(string: text), let scheme = url.scheme?.lowercased(),
               scheme == "https" || scheme == "http", let host = url.host, !host.isEmpty,
+              // `_` is reserved for the http key prefix; DNS host names never contain it.
+              !host.contains("_"),
               url.user == nil, url.password == nil else { return nil }
         return Server(origin: url)
     }

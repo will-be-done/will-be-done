@@ -26,6 +26,7 @@ final class ServerTests: XCTestCase {
         let secure = Server.parse("https://localhost:3517")!
         let plain = Server.parse("http://localhost:3517")!
         XCTAssertNotEqual(secure.key, plain.key)
+        XCTAssertNil(Server.parse("https://http_.localhost:3517"))
         XCTAssertEqual(plain.appOrigin.absoluteString, "wbd://http_.localhost:3517")
         XCTAssertTrue(plain.isAppURL(URL(string: "wbd://http_.localhost:3517/spaces")!))
         XCTAssertFalse(secure.isAppURL(URL(string: "wbd://http_.localhost:3517/spaces")!))
