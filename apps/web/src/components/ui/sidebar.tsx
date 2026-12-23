@@ -325,10 +325,15 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
       e.preventDefault();
       let hasMoved = false;
       setIsResizing(true);
+      // The container starts past the safe-area inset in the iOS app.
+      const left =
+        e.currentTarget
+          .closest('[data-slot="sidebar-container"]')
+          ?.getBoundingClientRect().left ?? 0;
 
       const onMouseMove = (moveEvent: MouseEvent) => {
         hasMoved = true;
-        setWidth(moveEvent.clientX);
+        setWidth(moveEvent.clientX - left);
       };
 
       const onMouseUp = () => {

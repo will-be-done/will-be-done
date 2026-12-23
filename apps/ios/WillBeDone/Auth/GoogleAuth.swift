@@ -123,6 +123,9 @@ final class LoopbackListener {
         listener = try NWListener(using: parameters)
     }
 
+    /// Start and stop both run on the main actor, so a stop either comes before start's check
+    /// or after the state handler that resumes on `.cancelled` is installed.
+    @MainActor
     func start() async throws -> UInt16 {
         if stopped { throw CancellationError() }
         return try await withCheckedThrowingContinuation { continuation in
@@ -147,8 +150,9 @@ final class LoopbackListener {
         }
     }
 
-    private var stopped = false
+    @MainActor private var stopped = false
 
+    @MainActor
     func stop() {
         stopped = true
         listener.cancel()

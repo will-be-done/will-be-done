@@ -162,6 +162,25 @@ final class GoogleAuthTests: XCTestCase {
     private let server = Server.parse("https://example.com")!
     private let token = String(repeating: "A", count: 43)
 
+    @MainActor
+    func testStoppingBeforeOrDuringStartupEndsTheStart() async throws {
+        let early = try LoopbackListener(flowId: token)
+        early.stop()
+        do {
+            _ = try await early.start()
+            XCTFail("A stopped listener must not start")
+        } catch {}
+
+        let during = try LoopbackListener(flowId: token)
+        let starting = Task { @MainActor in try await during.start() }
+        await Task.yield()
+        during.stop()
+        do {
+            _ = try await starting.value
+            // Became ready before the stop arrived; the stop still closed it.
+        } catch {}
+    }
+
     func testAcceptsOnlyTheServersLaunchEndpoint() {
         let good = "https://example.com/api/auth/google/launch?id=\(token)&launch=\(token)"
         XCTAssertEqual(GoogleAuth.validateLaunch(good, server: server)?.flowId, token)
