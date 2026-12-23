@@ -237,17 +237,14 @@ jobs:
   testflight:
     needs: validate-tag
     runs-on: macos-15
-    env:
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-      ASC_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
-      VERSION: ${{ needs.validate-tag.outputs.version }}
+    # The App Store Connect key reaches only the archive step, not checkout or tooling.
     steps:
       - name: Check Apple credentials
         id: credentials
+        env:
+          PRESENT: ${{ secrets.APPLE_TEAM_ID != '' && secrets.APP_STORE_CONNECT_KEY_ID != '' && secrets.APP_STORE_CONNECT_ISSUER_ID != '' && secrets.APP_STORE_CONNECT_KEY != '' }}
         run: |
-          if [ -n "$APPLE_TEAM_ID" ] && [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_KEY" ]; then
+          if [ "$PRESENT" = "true" ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::Apple secrets are not set; skipping the TestFlight upload."
@@ -269,14 +266,26 @@ jobs:
           fi
           echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
 
-      - name: Archive and upload to TestFlight
+      - name: Generate project
         if: steps.credentials.outputs.present == 'true'
         working-directory: apps/ios
         run: |
-          set -o pipefail
           brew install xcodegen
           xcodegen generate
+
+      - name: Archive and upload to TestFlight
+        if: steps.credentials.outputs.present == 'true'
+        working-directory: apps/ios
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          VERSION: ${{ needs.validate-tag.outputs.version }}
+        run: |
+          set -o pipefail
           KEY_PATH="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          trap 'rm -f "$KEY_PATH"' EXIT
           echo "$ASC_KEY" | base64 --decode > "$KEY_PATH"
           AUTH=(-allowProvisioningUpdates
             -authenticationKeyPath "$KEY_PATH"

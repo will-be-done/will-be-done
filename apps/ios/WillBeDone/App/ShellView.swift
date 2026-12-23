@@ -174,19 +174,19 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     /// A new document starts: the old page's connections, and any transaction it left
     /// open, go with it.
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        builds.commit()
+        builds.commit(navigation.map(ObjectIdentifier.init))
         sqlite.closeAll()
     }
 
     /// A new document runs the newest downloaded build. Same-document navigations don't get
     /// here, so a running page keeps loading its lazy files from the build it started on.
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        handler.buildDir = builds.start(latest: store.currentBuildDir)
+        handler.buildDir = builds.start(navigation.map(ObjectIdentifier.init), latest: store.currentBuildDir)
     }
 
     /// The load never replaced the running page, which keeps its own build.
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        handler.buildDir = builds.fail()
+        handler.buildDir = builds.fail(navigation.map(ObjectIdentifier.init))
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,

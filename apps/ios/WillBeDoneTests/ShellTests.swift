@@ -388,16 +388,29 @@ final class NativeSQLiteTests: XCTestCase {
 final class BuildSwitchTests: XCTestCase {
     private let a = URL(fileURLWithPath: "/builds/a")
     private let b = URL(fileURLWithPath: "/builds/b")
+    // Held so the two identifiers can't share a reused address.
+    private let navigations = (NSObject(), NSObject())
+    private var first: ObjectIdentifier { ObjectIdentifier(navigations.0) }
+    private var second: ObjectIdentifier { ObjectIdentifier(navigations.1) }
 
     func testAFailedReloadAfterAnUpdateKeepsTheRunningBuild() {
         var builds = BuildSwitch(committed: a)
-        XCTAssertEqual(builds.start(latest: b), b)
-        XCTAssertEqual(builds.fail(), a)
+        XCTAssertEqual(builds.start(first, latest: b), b)
+        XCTAssertEqual(builds.fail(first), a)
         XCTAssertEqual(builds.committed, a)
 
-        XCTAssertEqual(builds.start(latest: b), b)
-        builds.commit()
+        XCTAssertEqual(builds.start(second, latest: b), b)
+        builds.commit(second)
         XCTAssertEqual(builds.committed, b)
-        XCTAssertEqual(builds.start(latest: nil), b)
+        XCTAssertEqual(builds.start(first, latest: nil), b)
+    }
+
+    func testAnOlderLoadFailingDoesNotUndoANewerOne() {
+        var builds = BuildSwitch(committed: a)
+        _ = builds.start(first, latest: b)
+        _ = builds.start(second, latest: b)
+        XCTAssertEqual(builds.fail(first), b)
+        builds.commit(second)
+        XCTAssertEqual(builds.committed, b)
     }
 }

@@ -184,26 +184,31 @@ final class Responder {
 }
 
 /// Which build serves the page. A new document loads the newest build; the running page keeps
-/// its own until that document commits, and gets it back if the load fails.
+/// its own until that document commits, and gets it back if the load fails. Loads can overlap,
+/// so only the latest one's outcome counts.
 struct BuildSwitch {
     private(set) var committed: URL
-    private var loading: URL?
+    private var loading: (id: ObjectIdentifier?, dir: URL)?
 
     init(committed: URL) { self.committed = committed }
 
-    mutating func start(latest: URL?) -> URL {
+    mutating func start(_ id: ObjectIdentifier?, latest: URL?) -> URL {
         let dir = latest ?? committed
-        loading = dir
+        loading = (id, dir)
         return dir
     }
 
-    mutating func commit() {
-        if let loading { committed = loading }
-        loading = nil
+    mutating func commit(_ id: ObjectIdentifier?) {
+        guard let loading, loading.id == id else { return }
+        committed = loading.dir
+        self.loading = nil
     }
 
-    mutating func fail() -> URL {
-        loading = nil
+    /// The build to serve after a load failed: the running page's, unless a newer load is
+    /// still on its way.
+    mutating func fail(_ id: ObjectIdentifier?) -> URL {
+        guard let loading, loading.id == id else { return self.loading?.dir ?? committed }
+        self.loading = nil
         return committed
     }
 }
