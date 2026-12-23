@@ -131,22 +131,23 @@ final class LoopbackListener {
         return try await withCheckedThrowingContinuation { continuation in
             var resumed = false
             listener.stateUpdateHandler = { [weak self] state in
-                guard !resumed else { return }
-                switch state {
-                case .ready:
-                    resumed = true
-                    continuation.resume(returning: self?.listener.port?.rawValue ?? 0)
-                case let .failed(error):
-                    resumed = true
-                    continuation.resume(throwing: error)
-                case .cancelled:
-                    resumed = true
-                    continuation.resume(throwing: CancellationError())
-                default: break
-                }
+                guard !resumed, let outcome = LoopbackListener.startOutcome(state, port: self?.listener.port?.rawValue)
+                else { return }
+                resumed = true
+                continuation.resume(with: outcome)
             }
             listener.newConnectionHandler = { [weak self] connection in self?.handle(connection) }
             listener.start(queue: queue)
+        }
+    }
+
+    /// How a listener state ends `start()`: nil while it is still starting.
+    static func startOutcome(_ state: NWListener.State, port: UInt16?) -> Result<UInt16, Error>? {
+        switch state {
+        case .ready: .success(port ?? 0)
+        case let .failed(error): .failure(error)
+        case .cancelled: .failure(CancellationError())
+        default: nil
         }
     }
 

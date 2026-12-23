@@ -175,6 +175,16 @@ final class GoogleAuthTests: XCTestCase {
         XCTAssertEqual(LoopbackListener.requestLine(in: long + Data("\r\n".utf8), ended: false), "")
     }
 
+    func testAStopBeforeReadyEndsTheStartWithAnError() throws {
+        XCTAssertNil(LoopbackListener.startOutcome(.setup, port: nil))
+        XCTAssertNil(LoopbackListener.startOutcome(.waiting(.posix(.ENETDOWN)), port: nil))
+        XCTAssertThrowsError(try XCTUnwrap(LoopbackListener.startOutcome(.cancelled, port: nil)).get()) {
+            XCTAssertTrue($0 is CancellationError)
+        }
+        XCTAssertThrowsError(try XCTUnwrap(LoopbackListener.startOutcome(.failed(.posix(.EADDRINUSE)), port: nil)).get())
+        XCTAssertEqual(try LoopbackListener.startOutcome(.ready, port: 4321)?.get(), 4321)
+    }
+
     @MainActor
     func testStoppingBeforeOrDuringStartupEndsTheStart() async throws {
         let early = try LoopbackListener(flowId: token)
