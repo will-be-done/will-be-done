@@ -37,9 +37,18 @@ jobs:
         working-directory: apps/ios
         run: |
           set -o pipefail
-          # Simulator names change with each Xcode; take any available iPhone.
-          SIMULATOR=$(xcrun simctl list devices available --json \
-            | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          # Simulator names change with each Xcode. Take an iPhone on the newest iOS
+          # runtime: older runtimes lack libraries the current SDK links against.
+          SIMULATOR=$(xcrun simctl list devices available --json | jq -r '
+            [.devices | to_entries[]
+              | select(.key | test("iOS-[0-9]+-[0-9]+$"))
+              | (.key | capture("iOS-(?<major>[0-9]+)-(?<minor>[0-9]+)$")
+                  | [(.major | tonumber), (.minor | tonumber)]) as $version
+              | .value[] | select(.name | startswith("iPhone"))
+              | {version: $version, udid}]
+            | sort_by(.version) | last.udid')
+          echo "Simulator: $SIMULATOR"
+          test -n "$SIMULATOR" && test "$SIMULATOR" != null
           xcodebuild test \
             -project WillBeDone.xcodeproj \
             -scheme WillBeDone \
