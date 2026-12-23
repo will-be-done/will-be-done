@@ -43,7 +43,8 @@ export interface MobileShellAPI {
   // into it.
   updateWebApp(): Promise<boolean>;
   changeServer(): Promise<void>;
-  publishWidget(snapshot: WidgetSnapshot): Promise<void>;
+  // null clears the widget, as on sign-out.
+  publishWidget(snapshot: WidgetSnapshot | null): Promise<void>;
   takeSharedItems(): Promise<SharedItem[]>;
   // Removes shared items once they became tasks.
   ackSharedItems(ids: string[]): Promise<void>;

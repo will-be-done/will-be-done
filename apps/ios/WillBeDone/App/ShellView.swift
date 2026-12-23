@@ -17,6 +17,10 @@ struct ShellView: UIViewControllerRepresentable {
             controller.open(path: path)
         }
     }
+
+    static func dismantleUIViewController(_ controller: WebViewController, coordinator: ()) {
+        controller.tearDown()
+    }
 }
 
 /// Hosts the web app. Only the server's local origin stays in the web view; every other
@@ -88,6 +92,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     func open(path: String) {
         webView?.load(URLRequest(url: url(for: path)))
+    }
+
+    /// The shell is going away (a server change): release its databases and their locks.
+    func tearDown() {
+        webView?.stopLoading()
+        sqlite.closeAll()
     }
 
     // MARK: BridgeHost
@@ -164,6 +174,12 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     /// open, go with it.
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         sqlite.closeAll()
+    }
+
+    /// A new document runs the newest downloaded build. Same-document navigations don't get
+    /// here, so a running page keeps loading its lazy files from the build it started on.
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        if let dir = store.currentBuildDir { handler.buildDir = dir }
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,

@@ -16,6 +16,8 @@ final class NativeSQLite {
             .appendingPathComponent(server.key, isDirectory: true)
     }
 
+    deinit { closeAll() }
+
     static func isSafeName(_ name: String) -> Bool {
         !name.isEmpty && name.count <= 200 && !name.hasPrefix(".")
             && name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "-_.:".contains($0)) }
@@ -77,6 +79,10 @@ final class Connection {
             sqlite3_close(db)
             throw SQLiteError.message(message)
         }
+        // The page's SQL must not reach another server's files.
+        sqlite3_set_authorizer(db, { _, action, _, _, _, _ in
+            action == SQLITE_ATTACH || action == SQLITE_DETACH ? SQLITE_DENY : SQLITE_OK
+        }, nil)
         // WAL with NORMAL survives an app crash; a power loss can drop the last commits,
         // which sync treats like a client restored from a backup.
         for pragma in [

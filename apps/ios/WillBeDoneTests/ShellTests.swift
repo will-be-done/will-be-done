@@ -21,6 +21,19 @@ final class ServerTests: XCTestCase {
             "https://example.com:8443/api/x?a=1"
         )
     }
+
+    func testPlainHttpNeverSharesTheHttpsOrigin() {
+        let secure = Server.parse("https://localhost:3517")!
+        let plain = Server.parse("http://localhost:3517")!
+        XCTAssertNotEqual(secure.key, plain.key)
+        XCTAssertEqual(plain.appOrigin.absoluteString, "wbd://http_.localhost:3517")
+        XCTAssertTrue(plain.isAppURL(URL(string: "wbd://http_.localhost:3517/spaces")!))
+        XCTAssertFalse(secure.isAppURL(URL(string: "wbd://http_.localhost:3517/spaces")!))
+        XCTAssertEqual(
+            plain.remoteURL(for: URL(string: "wbd://http_.localhost:3517/api/x")!)?.absoluteString,
+            "http://localhost:3517/api/x"
+        )
+    }
 }
 
 final class ManifestTests: XCTestCase {
@@ -306,6 +319,14 @@ final class NativeSQLiteTests: XCTestCase {
         XCTAssertThrowsError(try connection.run(request("ROLLBACK"))) {
             XCTAssertTrue($0.localizedDescription.contains("no transaction is active"))
         }
+    }
+
+    func testRefusesToAttachOtherFiles() throws {
+        let connection = try Connection(path: path)
+        let other = path + "-other"
+        defer { try? FileManager.default.removeItem(atPath: other) }
+        XCTAssertThrowsError(try connection.run(request("ATTACH DATABASE '\(other)' AS other")))
+        XCTAssertThrowsError(try connection.run(request("SELECT 1", before: ["ATTACH DATABASE '\(other)' AS other"])))
     }
 
     func testClosingRollsBackWhatThePageLeftOpen() throws {

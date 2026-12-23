@@ -16,7 +16,7 @@ final class GoogleAuth: NSObject, ASWebAuthenticationPresentationContextProvidin
     /// app's `validateGoogleAuthLaunch`.
     nonisolated static func validateLaunch(_ input: String, server: Server) -> (url: URL, flowId: String)? {
         guard let url = URL(string: input), let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              Server.authority(of: url) == server.key, url.scheme?.lowercased() == server.origin.scheme,
+              Server.authority(of: url) == server.authority, url.scheme?.lowercased() == server.origin.scheme,
               url.user == nil, url.password == nil, parts.fragment == nil,
               parts.path == "/api/auth/google/launch"
         else { return nil }
@@ -41,7 +41,24 @@ final class GoogleAuth: NSObject, ASWebAuthenticationPresentationContextProvidin
         active?.stop()
 
         let listener = try LoopbackListener(flowId: flowId)
-        let port = try await listener.start()
+        // Owns the flow while the listener starts, so a cancel then still stops it.
+        let cancelled = Flag()
+        active = (flowId, {
+            cancelled.value = true
+            listener.stop()
+        })
+        let port: UInt16
+        do {
+            port = try await listener.start()
+        } catch {
+            if active?.flowId == flowId { active = nil }
+            if cancelled.value { return nil }
+            throw error
+        }
+        guard !cancelled.value else {
+            if active?.flowId == flowId { active = nil }
+            return nil
+        }
         var parts = URLComponents(url: url, resolvingAgainstBaseURL: false)!
         parts.queryItems = (parts.queryItems ?? []) + [URLQueryItem(name: "port", value: String(port))]
 
@@ -80,6 +97,10 @@ final class GoogleAuth: NSObject, ASWebAuthenticationPresentationContextProvidin
         }
     }
 
+    private final class Flag {
+        var value = false
+    }
+
     enum AuthError: LocalizedError {
         case invalidLaunch
         var errorDescription: String? { "Invalid Google authentication URL" }
@@ -103,7 +124,8 @@ final class LoopbackListener {
     }
 
     func start() async throws -> UInt16 {
-        try await withCheckedThrowingContinuation { continuation in
+        if stopped { throw CancellationError() }
+        return try await withCheckedThrowingContinuation { continuation in
             var resumed = false
             listener.stateUpdateHandler = { [weak self] state in
                 guard !resumed else { return }
@@ -114,6 +136,9 @@ final class LoopbackListener {
                 case let .failed(error):
                     resumed = true
                     continuation.resume(throwing: error)
+                case .cancelled:
+                    resumed = true
+                    continuation.resume(throwing: CancellationError())
                 default: break
                 }
             }
@@ -122,21 +147,42 @@ final class LoopbackListener {
         }
     }
 
-    func stop() { listener.cancel() }
+    private var stopped = false
+
+    func stop() {
+        stopped = true
+        listener.cancel()
+    }
 
     private func handle(_ connection: NWConnection) {
         connection.start(queue: queue)
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 16 * 1024) { [weak self] data, _, _, _ in
+        receiveRequestLine(connection, buffer: Data())
+    }
+
+    /// TCP can deliver the request in pieces; parse only once the request line is complete.
+    private func receiveRequestLine(_ connection: NWConnection, buffer: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 16 * 1024) { [weak self] data, _, isComplete, error in
             guard let self else { return }
-            let line = data.flatMap { String(data: $0, encoding: .utf8) }?.split(separator: "\r\n").first.map(String.init) ?? ""
-            let code = LoopbackListener.code(fromRequestLine: line, flowId: self.flowId)
-            let matched = code != nil || LoopbackListener.isReturn(line, flowId: self.flowId)
-            let body = matched ? LoopbackListener.returnPage : ""
-            let status = matched ? "200 OK" : "404 Not Found"
-            let response = "HTTP/1.1 \(status)\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
-            connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
-            if matched { self.onCode?(code) }
+            var buffer = buffer
+            if let data { buffer.append(data) }
+            let lineEnd = buffer.range(of: Data("\r\n".utf8))
+            if lineEnd == nil, error == nil, !isComplete, buffer.count < 16 * 1024 {
+                self.receiveRequestLine(connection, buffer: buffer)
+                return
+            }
+            let line = lineEnd.flatMap { String(data: buffer[..<$0.lowerBound], encoding: .utf8) } ?? ""
+            self.respond(connection, requestLine: line)
         }
+    }
+
+    private func respond(_ connection: NWConnection, requestLine line: String) {
+        let code = LoopbackListener.code(fromRequestLine: line, flowId: flowId)
+        let matched = code != nil || LoopbackListener.isReturn(line, flowId: flowId)
+        let body = matched ? LoopbackListener.returnPage : ""
+        let status = matched ? "200 OK" : "404 Not Found"
+        let response = "HTTP/1.1 \(status)\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
+        connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
+        if matched { onCode?(code) }
     }
 
     static func isReturn(_ requestLine: String, flowId: String) -> Bool {

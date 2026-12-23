@@ -16,10 +16,17 @@ struct Server: Codable, Equatable {
         self.origin = parts.url ?? origin
     }
 
-    /// `host[:port]`: the authority of the local origin and the name of the server's folder.
-    var key: String {
+    /// `host[:port]` of the server.
+    var authority: String {
         let host = origin.host ?? ""
         return origin.port.map { "\(host):\($0)" } ?? host
+    }
+
+    /// The authority of the local origin and the name of the server's folders. Plain http
+    /// gets its own, so it never shares a session or storage with https on the same host;
+    /// `_` cannot appear in a DNS host name, so it never collides with a real one.
+    var key: String {
+        origin.scheme == "http" ? "http_.\(authority)" : authority
     }
 
     /// One local origin per server keeps each server's IndexedDB and localStorage apart.

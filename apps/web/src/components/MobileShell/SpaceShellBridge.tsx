@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { execAsync } from "@will-be-done/hyperdb";
 import {
   useAsyncDispatch,
   useAsyncSelector,
+  useDB,
 } from "@will-be-done/hyperdb/react";
 import {
   createTasksFromSharedItems,
@@ -21,6 +23,7 @@ export function SpaceShellBridge({ spaceId }: { spaceId: string }) {
 function Bridge({ spaceId }: { spaceId: string }) {
   const shell = window.mobileShell!;
   const canEdit = useCanEditSpace();
+  const db = useDB();
   const dispatch = useAsyncDispatch();
   const [today, setToday] = useState(() => getDMY(new Date()));
 
@@ -47,6 +50,8 @@ function Bridge({ spaceId }: { spaceId: string }) {
         const items = await shell.takeSharedItems();
         if (items.length === 0) return;
         await dispatch(createTasksFromSharedItems({ items }));
+        // The queue is the only copy until the tasks reach storage.
+        await execAsync(db.waitForPersistence());
         await shell.ackSharedItems(items.map((item) => item.id));
         toast.success(
           items.length === 1
@@ -65,7 +70,7 @@ function Bridge({ spaceId }: { spaceId: string }) {
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [canEdit, dispatch, shell]);
+  }, [canEdit, db, dispatch, shell]);
 
   useEffect(() => {
     if (!summary) return;

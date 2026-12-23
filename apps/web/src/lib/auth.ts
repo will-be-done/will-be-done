@@ -45,6 +45,7 @@ export const authUtils = {
     localStorage.removeItem(AUTH_TOKEN_KEY);
     localStorage.removeItem(USER_ID_KEY);
     authUtils.removeLastUsedSpaceId();
+    void window.mobileShell?.publishWidget(null).catch(() => {});
     queryClient.clear();
     // Reset WebSocket to force reconnection with new auth state
     resetWsClient();

@@ -25,7 +25,9 @@ struct TodayProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<TodayEntry>) -> Void) {
         // The app reloads the timeline whenever it publishes; midnight makes yesterday's list stale.
-        let midnight = Calendar.current.startOfDay(for: Date().addingTimeInterval(86400))
+        let calendar = Calendar.current
+        let midnight = calendar.dateInterval(of: .day, for: Date())?.end
+            ?? calendar.startOfDay(for: calendar.date(byAdding: .day, value: 1, to: Date())!)
         completion(Timeline(entries: [TodayEntry(date: Date(), snapshot: WidgetSnapshot.read())], policy: .after(midnight)))
     }
 }
@@ -84,8 +86,10 @@ struct TodayWidgetView: View {
                             }
                         }
                     }
-                    if todo.count > limit {
-                        Text("+\(todo.count - limit) more").font(.caption).foregroundStyle(.secondary)
+                    // The snapshot lists at most 20 tasks; the totals count them all.
+                    let more = snapshot.total - snapshot.doneCount - min(todo.count, limit)
+                    if more > 0 {
+                        Text("+\(more) more").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 0)
                 }

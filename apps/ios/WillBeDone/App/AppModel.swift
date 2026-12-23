@@ -63,6 +63,7 @@ final class AppModel: ObservableObject {
     func changeServer() {
         updating?.cancel()
         updating = nil
+        WidgetSnapshot.clear()
         phase = .setup(error: nil)
     }
 

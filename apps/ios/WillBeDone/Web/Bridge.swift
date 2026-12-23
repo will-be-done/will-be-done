@@ -122,6 +122,10 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             return nil
         case "publishWidget":
             guard let snapshot = args["snapshot"] else { throw BridgeError.badArguments }
+            if snapshot is NSNull {
+                WidgetSnapshot.clear()
+                return nil
+            }
             let data = try JSONSerialization.data(withJSONObject: snapshot)
             _ = try JSONDecoder().decode(WidgetSnapshot.self, from: data)
             try data.write(to: AppGroup.widgetFile, options: .atomic)
@@ -157,5 +161,13 @@ enum BridgeError: LocalizedError {
         case .badArguments: "Invalid arguments"
         case let .unknownMethod(name): "Unknown method \(name)"
         }
+    }
+}
+
+extension WidgetSnapshot {
+    /// Leaving an account or a server must not leave its tasks on the Home Screen.
+    static func clear() {
+        try? FileManager.default.removeItem(at: AppGroup.widgetFile)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }

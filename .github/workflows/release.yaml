@@ -258,6 +258,17 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Select Xcode 26
+        if: steps.credentials.outputs.present == 'true'
+        run: |
+          # App Store Connect takes only builds made with the iOS 26 SDK or later.
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then
+            echo "::error::No Xcode 26 on this runner"
+            exit 1
+          fi
+          echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
+
       - name: Archive and upload to TestFlight
         if: steps.credentials.outputs.present == 'true'
         working-directory: apps/ios

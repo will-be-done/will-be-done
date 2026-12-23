@@ -17,6 +17,15 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Select Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then
+            echo "::error::No Xcode 26 on this runner"
+            exit 1
+          fi
+          echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -28,8 +37,11 @@ jobs:
         working-directory: apps/ios
         run: |
           set -o pipefail
+          # Simulator names change with each Xcode; take any available iPhone.
+          SIMULATOR=$(xcrun simctl list devices available --json \
+            | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
           xcodebuild test \
             -project WillBeDone.xcodeproj \
             -scheme WillBeDone \
-            -destination "platform=iOS Simulator,name=iPhone 16" \
+            -destination "id=$SIMULATOR" \
             CODE_SIGN_IDENTITY=-
