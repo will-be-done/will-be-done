@@ -88,10 +88,9 @@ then the sign-in page shows only email and password. The examples below use
    create a project, or pick an existing one.
 2. Go to **Google Auth Platform → Branding** (called **OAuth consent screen**
    in older consoles) and fill in the app name and support email.
-3. Under **Audience**, choose **External**. A new app starts in **Testing**:
-   only the Google accounts you add under **Test users** can sign in. To let
-   anyone sign in, choose **Publish app**. Will Be Done asks only for the
-   account's email, so Google does not require a verification review.
+3. Under **Audience**, choose **External**, then **Publish app**. Will Be Done
+   asks only for the account's email, so Google does not require a
+   verification review.
 4. Under **Clients**, choose **Create client** (or **Create credentials →
    OAuth client ID** on the **Credentials** page), and choose **Web
    application** as the type.
@@ -108,9 +107,12 @@ then the sign-in page shows only email and password. The examples below use
 
 ### Configure the server
 
-Pass the client ID, the client secret, and your server's address to the
-container, then recreate it. With the Docker command, remove the old container
-with `docker rm -f will-be-done` and start it again with the new variables:
+Add the client ID, the client secret, and your server's address to the
+command or Compose file you already use, then recreate the container. Keep
+every variable you set before, such as the calendar key or attachment storage
+settings: a container started without them loses those features. With the
+Docker command, remove the old container with `docker rm -f will-be-done` and
+run your command again with the new variables, for example:
 
 ```sh
 docker run -d \
@@ -148,6 +150,12 @@ start and its log (`docker logs will-be-done`) says why.
 Once the server is back, the sign-in page shows **Continue with Google**. The
 desktop app signs in with Google through the same server.
 
+Anyone who can reach your server can create an account on it, with Google or
+with a password. Don't rely on Google's **Testing** status or **Test users**
+list to stop that: for an app that asks only for an email, Google can let
+other accounts through. To keep a server private, limit who can reach it, for
+example with a VPN or your reverse proxy.
+
 ### Existing accounts
 
 Google sign-in creates a new account for an email the server doesn't know
@@ -161,7 +169,7 @@ signs in to the same account.
   console must match `WBD_GOOGLE_PUBLIC_APP_URL` plus
   `/api/auth/google/callback` exactly, including `https://` and any port.
 - **`access_denied` or "app has not completed verification"**: the app is
-  still in Testing. Add the account under **Test users**, or publish the app.
+  still in Testing. Publish it under **Audience**.
 - **No Google button**: the variables did not reach the container. Check them
   with `docker inspect will-be-done` and recreate the container; restarting it
   keeps the old variables.
