@@ -2,7 +2,11 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { asyncDispatch } from "@will-be-done/hyperdb";
 import { z } from "zod";
-import { DurationMinutesSchema, TaskTimeSchema } from "../http/schemas";
+import {
+  DurationMinutesSchema,
+  RepeatRuleSchema,
+  TaskTimeSchema,
+} from "../http/schemas";
 import {
   DatabaseAccessDeniedError,
   SpaceReadOnlyError,
@@ -13,30 +17,44 @@ import {
   ResourceNotFoundError,
 } from "../services/errors";
 import {
+  addChecklistItems,
   addComments,
   changeSchedules,
+  convertItems,
   createFolderWithProjects,
+  createNotes,
   createProjectWithTasks,
+  createSections,
   createTasks,
+  deleteChecklistItems,
   deleteComments,
   deleteFolders,
+  deleteItems,
   deleteProjects,
-  deleteTasks,
-  moveTasks,
+  deleteSections,
+  moveItems,
+  restoreTrash,
+  updateChecklistItems,
   updateComments,
   updateFolders,
+  updateNotes,
   updateProjects,
+  updateSections,
   updateTasks,
 } from "./bulk";
 import { openSpace, type McpCaller, type SpaceDatabase } from "./space";
 import {
   agendaMaxDays,
   renderAgenda,
+  itemLinesById,
+  renderItemLines,
   renderItems,
   renderProject,
   renderProjects,
   renderSearch,
   renderTasks,
+  renderTrash,
+  trashPageMax,
 } from "./views";
 
 const maxBatch = 100;
@@ -48,6 +66,9 @@ const instructions = `Will Be Done is a task manager.
 - Daily list: the tasks scheduled for a date (YYYY-MM-DD), optionally at a time (HH:mm, no time zone).
 - Stash: unscheduled tasks the user keeps at hand.
 - Comment: a dated remark on a task, note or template, with one level of replies. get_items shows them.
+- Trash: deleted tasks and notes stay there for 30 days. list_trash shows them; restore_trash brings them back.
+- convert_items turns a task, note or template into another kind under a new ID; use the new ID afterwards.
+Titles and descriptions are Markdown. Lines mark "description" and "N comments" when get_items has more to show.
 Read with list_projects, get_project, get_agenda, search and get_items; every line carries IDs you can pass to write tools.
 Write tools take arrays: put every change of one request into a single call. A batch is all or nothing.
 Dates are the user's local dates; resolve "today" and "next week" yourself before calling.`;
@@ -63,9 +84,16 @@ const NatureSchema = z
   .enum(["red", "green", "unknown"])
   .describe("red: must do, green: nice to do");
 
+const TitleSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .describe("Markdown, usually plain text");
+const ContentSchema = z.string().describe("Description, Markdown");
+
 const NewTaskFields = {
-  title: z.string().trim().min(1),
-  content: z.string().optional().describe("Description, plain text"),
+  title: TitleSchema,
+  content: ContentSchema.optional(),
   nature: NatureSchema.optional(),
   durationMinutes: DurationMinutesSchema.optional(),
   date: DateSchema.optional().describe("Schedule on this date"),
@@ -167,18 +195,23 @@ export function createMcpServer(caller: McpCaller) {
         projectId: z.string(),
         sectionId: z.string().optional(),
         offset: z.number().int().min(0).optional(),
+        includeDone: z
+          .boolean()
+          .default(false)
+          .describe(
+            "Also show the most recently completed tasks of each section",
+          ),
       },
       annotations: readOnly,
     },
-    ({ spaceId, projectId, sectionId, offset }) =>
+    ({ spaceId, projectId, sectionId, offset, includeDone }) =>
       run(spaceId, (db) =>
-        renderProject(
-          db,
-          projectId,
-          sectionId === undefined
-            ? undefined
-            : { sectionId, offset: offset ?? 0 },
-        ),
+        renderProject(db, projectId, {
+          includeDone,
+          ...(sectionId === undefined
+            ? {}
+            : { page: { sectionId, offset: offset ?? 0 } }),
+        }),
       ),
   );
 
@@ -292,8 +325,8 @@ export function createMcpServer(caller: McpCaller) {
           .array(
             z.object({
               id: z.string(),
-              title: z.string().trim().min(1).optional(),
-              content: z.string().nullable().optional(),
+              title: TitleSchema.optional(),
+              content: ContentSchema.nullable().optional(),
               state: z.enum(["todo", "done"]).optional(),
               nature: NatureSchema.nullable().optional(),
               durationMinutes: DurationMinutesSchema.nullable().optional(),
@@ -359,11 +392,84 @@ export function createMcpServer(caller: McpCaller) {
   );
 
   server.registerTool(
-    "move_tasks",
+    "create_notes",
     {
-      title: "Move tasks",
+      title: "Create notes",
       description:
-        "Move up to 100 todo tasks to the end of other sections, in one call.",
+        "Create up to 100 notes in one call, at the end of their sections. A note has a title and a description, but no state, schedule or checklist. Without sectionId a note goes to the inbox.",
+      inputSchema: {
+        ...spaceIdField,
+        notes: z
+          .array(
+            z.object({
+              title: TitleSchema,
+              content: ContentSchema.optional(),
+              sectionId: z.string().optional(),
+            }),
+          )
+          .min(1)
+          .max(maxBatch),
+      },
+      annotations: write,
+    },
+    ({ spaceId, notes }) =>
+      run(
+        spaceId,
+        async (db) => {
+          const ids = await asyncDispatch(db, createNotes({ notes }));
+          return readBack(
+            `Created ${ids.length} notes`,
+            () => renderItemLines(db, ids),
+            ids,
+          );
+        },
+        writeCall,
+      ),
+  );
+
+  server.registerTool(
+    "update_notes",
+    {
+      title: "Update notes",
+      description:
+        "Change the title or description of up to 100 notes in one call. content: null clears the description.",
+      inputSchema: {
+        ...spaceIdField,
+        updates: z
+          .array(
+            z.object({
+              id: z.string(),
+              title: TitleSchema.optional(),
+              content: ContentSchema.nullable().optional(),
+            }),
+          )
+          .min(1)
+          .max(maxBatch),
+      },
+      annotations: { ...write, idempotentHint: true },
+    },
+    ({ spaceId, updates }) =>
+      run(
+        spaceId,
+        async (db) => {
+          await asyncDispatch(db, updateNotes({ updates }));
+          return readBack(`Updated ${updates.length} notes`, () =>
+            renderItemLines(
+              db,
+              updates.map((update) => update.id),
+            ),
+          );
+        },
+        writeCall,
+      ),
+  );
+
+  server.registerTool(
+    "move_items",
+    {
+      title: "Move items",
+      description:
+        "Move up to 100 tasks, notes or recurring templates to the end of other sections, in one call. Completed tasks move too, and stay sorted by completion.",
       inputSchema: {
         ...spaceIdField,
         moves: z
@@ -377,9 +483,9 @@ export function createMcpServer(caller: McpCaller) {
       run(
         spaceId,
         async (db) => {
-          await asyncDispatch(db, moveTasks({ moves }));
-          return readBack(`Moved ${moves.length} tasks`, () =>
-            renderTasks(
+          await asyncDispatch(db, moveItems({ moves }));
+          return readBack(`Moved ${moves.length} items`, () =>
+            renderItemLines(
               db,
               moves.map((move) => move.id),
             ),
@@ -390,11 +496,61 @@ export function createMcpServer(caller: McpCaller) {
   );
 
   server.registerTool(
-    "delete_tasks",
+    "convert_items",
     {
-      title: "Delete tasks",
+      title: "Convert items",
       description:
-        "Move up to 100 tasks to the trash, where the user can restore them.",
+        "Turn up to 100 tasks, notes or recurring templates into another kind, in one call. Each gets a new ID; its title, description, comments and files follow it, and a template's checklist becomes the task's and back. A task loses its schedule, stash entry and mindmap places when it becomes a template, and also its checklist when it becomes a note. A template needs repeatRule.",
+      inputSchema: {
+        ...spaceIdField,
+        conversions: z
+          .array(
+            z.object({
+              id: z.string(),
+              to: z.enum(["task", "note", "template"]),
+              repeatRule: RepeatRuleSchema.optional().describe(
+                "RFC 5545 recurrence rule, such as FREQ=WEEKLY;BYDAY=MO; required for a template",
+              ),
+            }),
+          )
+          .min(1)
+          .max(maxBatch),
+      },
+      annotations: { ...write, destructiveHint: true },
+    },
+    ({ spaceId, conversions }) =>
+      run(
+        spaceId,
+        async (db) => {
+          const converted = await asyncDispatch(
+            db,
+            convertItems({ conversions }),
+          );
+          const newIds = converted.map((c) => c.to);
+          return readBack(
+            `Converted ${converted.length} items; the old IDs are gone`,
+            async () => {
+              const lines = await itemLinesById(db, newIds);
+              return converted
+                .map(
+                  ({ from, to }) =>
+                    `- ${from} → ${lines.get(to)?.slice(2) ?? to}`,
+                )
+                .join("\n");
+            },
+            newIds,
+          );
+        },
+        writeCall,
+      ),
+  );
+
+  server.registerTool(
+    "delete_items",
+    {
+      title: "Delete items",
+      description:
+        "Move up to 100 tasks or notes to the trash, where the user can restore them. Recurring templates have no trash and are refused.",
       inputSchema: {
         ...spaceIdField,
         ids: z.array(z.string()).min(1).max(maxBatch),
@@ -405,8 +561,169 @@ export function createMcpServer(caller: McpCaller) {
       run(
         spaceId,
         async (db) => {
-          await asyncDispatch(db, deleteTasks({ ids }));
-          return `Moved ${ids.length} tasks to the trash.`;
+          await asyncDispatch(db, deleteItems({ ids }));
+          return `Moved ${ids.length} items to the trash. restore_trash with the same IDs undoes this.`;
+        },
+        writeCall,
+      ),
+  );
+
+  server.registerTool(
+    "list_trash",
+    {
+      title: "List trash",
+      description:
+        "Deleted tasks and notes, most recently deleted first, with where they were. Items stay 30 days.",
+      inputSchema: {
+        ...spaceIdField,
+        limit: z.number().int().min(1).max(trashPageMax).default(50),
+        cursor: z
+          .string()
+          .optional()
+          .describe("Continue where a previous list_trash said"),
+      },
+      annotations: readOnly,
+    },
+    ({ spaceId, limit, cursor }) =>
+      run(spaceId, (db) =>
+        renderTrash(db, { limit, ...(cursor === undefined ? {} : { cursor }) }),
+      ),
+  );
+
+  server.registerTool(
+    "restore_trash",
+    {
+      title: "Restore from trash",
+      description:
+        "Restore up to 100 deleted tasks or notes in one call, by the IDs they had. Each goes back to its section, or to the inbox when the section is gone, with its schedule, stash and checklist.",
+      inputSchema: {
+        ...spaceIdField,
+        ids: z.array(z.string()).min(1).max(maxBatch),
+      },
+      annotations: write,
+    },
+    ({ spaceId, ids }) =>
+      run(
+        spaceId,
+        async (db) => {
+          await asyncDispatch(db, restoreTrash({ ids }));
+          return readBack(
+            `Restored ${ids.length} items`,
+            () => renderItemLines(db, ids),
+            ids,
+          );
+        },
+        writeCall,
+      ),
+  );
+
+  const ChecklistTextSchema = z.string().trim().min(1).describe("Markdown");
+  const checklistReadBack = (db: SpaceDatabase, done: string, ids: string[]) =>
+    readBack(done, () => renderItems(db, ids));
+
+  server.registerTool(
+    "add_checklist_items",
+    {
+      title: "Add checklist items",
+      description:
+        "Add up to 100 checklist items to tasks or recurring templates in one call, at the end of each checklist.",
+      inputSchema: {
+        ...spaceIdField,
+        items: z
+          .array(
+            z.object({
+              itemId: z.string().describe("Task or template ID"),
+              text: ChecklistTextSchema,
+              done: z.boolean().optional(),
+            }),
+          )
+          .min(1)
+          .max(maxBatch),
+      },
+      annotations: write,
+    },
+    ({ spaceId, items }) =>
+      run(
+        spaceId,
+        async (db) => {
+          const parentIds = await asyncDispatch(
+            db,
+            addChecklistItems({ items }),
+          );
+          return checklistReadBack(
+            db,
+            `Added ${items.length} checklist items`,
+            parentIds,
+          );
+        },
+        writeCall,
+      ),
+  );
+
+  server.registerTool(
+    "update_checklist_items",
+    {
+      title: "Update checklist items",
+      description:
+        "Change the text of, check or uncheck up to 100 checklist items in one call. get_items lists their IDs.",
+      inputSchema: {
+        ...spaceIdField,
+        updates: z
+          .array(
+            z.object({
+              id: z.string(),
+              text: ChecklistTextSchema.optional(),
+              state: z.enum(["todo", "done"]).optional(),
+            }),
+          )
+          .min(1)
+          .max(maxBatch),
+      },
+      annotations: { ...write, idempotentHint: true },
+    },
+    ({ spaceId, updates }) =>
+      run(
+        spaceId,
+        async (db) => {
+          const parentIds = await asyncDispatch(
+            db,
+            updateChecklistItems({ updates }),
+          );
+          return checklistReadBack(
+            db,
+            `Updated ${updates.length} checklist items`,
+            parentIds,
+          );
+        },
+        writeCall,
+      ),
+  );
+
+  server.registerTool(
+    "delete_checklist_items",
+    {
+      title: "Delete checklist items",
+      description:
+        "Delete up to 100 checklist items for good. There is no trash for them.",
+      inputSchema: {
+        ...spaceIdField,
+        ids: z.array(z.string()).min(1).max(maxBatch),
+      },
+      annotations: { ...write, destructiveHint: true },
+    },
+    ({ spaceId, ids }) =>
+      run(
+        spaceId,
+        async (db) => {
+          const parentIds = await asyncDispatch(
+            db,
+            deleteChecklistItems({ ids }),
+          );
+          return checklistReadBack(
+            db,
+            `Deleted ${ids.length} checklist items`,
+            parentIds,
+          );
         },
         writeCall,
       ),
@@ -655,6 +972,83 @@ export function createMcpServer(caller: McpCaller) {
       ),
   );
 
+  const afterSectionIdField = z
+    .string()
+    .nullable()
+    .optional()
+    .describe("Place after this section of the project; null puts it first");
+
+  server.registerTool(
+    "create_sections",
+    {
+      title: "Create sections",
+      description:
+        "Add up to 100 sections to projects in one call, last unless afterSectionId says where. The inbox has one section and takes no more.",
+      inputSchema: {
+        ...spaceIdField,
+        sections: z
+          .array(
+            z.object({
+              projectId: z.string(),
+              title: z.string().trim().min(1),
+              afterSectionId: afterSectionIdField,
+            }),
+          )
+          .min(1)
+          .max(maxBatch),
+      },
+      annotations: write,
+    },
+    ({ spaceId, sections }) =>
+      run(
+        spaceId,
+        async (db) => {
+          const ids = await asyncDispatch(db, createSections({ sections }));
+          return readBack(
+            `Created ${ids.length} sections`,
+            () => renderProjects(db),
+            ids,
+          );
+        },
+        writeCall,
+      ),
+  );
+
+  server.registerTool(
+    "update_sections",
+    {
+      title: "Update sections",
+      description:
+        "Rename, reorder or move up to 100 sections to other projects, with their items, in one call. A section moved to another project goes last unless afterSectionId says where. The inbox section cannot move.",
+      inputSchema: {
+        ...spaceIdField,
+        updates: z
+          .array(
+            z.object({
+              id: z.string(),
+              title: z.string().trim().min(1).optional(),
+              projectId: z.string().optional(),
+              afterSectionId: afterSectionIdField,
+            }),
+          )
+          .min(1)
+          .max(maxBatch),
+      },
+      annotations: { ...write, idempotentHint: true },
+    },
+    ({ spaceId, updates }) =>
+      run(
+        spaceId,
+        async (db) => {
+          await asyncDispatch(db, updateSections({ updates }));
+          return readBack(`Updated ${updates.length} sections`, () =>
+            renderProjects(db),
+          );
+        },
+        writeCall,
+      ),
+  );
+
   server.registerTool(
     "delete_projects",
     {
@@ -672,7 +1066,30 @@ export function createMcpServer(caller: McpCaller) {
         spaceId,
         async (db) => {
           await asyncDispatch(db, deleteProjects({ ids }));
-          return `Deleted ${ids.length} projects; their tasks and notes are in the trash.`;
+          return `Deleted ${ids.length} projects; their tasks and notes are in the trash (list_trash), and restore_trash puts them in the inbox.`;
+        },
+        writeCall,
+      ),
+  );
+
+  server.registerTool(
+    "delete_sections",
+    {
+      title: "Delete sections",
+      description:
+        "Delete up to 100 sections. Their tasks and notes go to the trash, where the user can restore them into the inbox. Refused for the inbox section and for sections with recurring templates.",
+      inputSchema: {
+        ...spaceIdField,
+        ids: z.array(z.string()).min(1).max(maxBatch),
+      },
+      annotations: { ...write, destructiveHint: true },
+    },
+    ({ spaceId, ids }) =>
+      run(
+        spaceId,
+        async (db) => {
+          await asyncDispatch(db, deleteSections({ ids }));
+          return `Deleted ${ids.length} sections; their tasks and notes are in the trash (list_trash), and restore_trash puts them in the inbox.`;
         },
         writeCall,
       ),

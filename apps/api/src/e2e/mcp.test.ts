@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { asyncDispatch, selectAsync } from "@will-be-done/hyperdb";
-import { trashedTasks } from "@will-be-done/slices/space";
+import { asyncDispatch } from "@will-be-done/hyperdb";
+import { generateTasksForTemplate } from "@will-be-done/slices/space";
 import { spaceDBConfig } from "../db/configs";
 import { getHyperDB, getMainHyperDB } from "../db/db";
 import {
@@ -115,8 +115,16 @@ test("plans a day through bulk tools and reads it back", async () => {
     "create_tasks",
     "update_tasks",
     "schedule_tasks",
-    "move_tasks",
-    "delete_tasks",
+    "create_notes",
+    "update_notes",
+    "move_items",
+    "convert_items",
+    "delete_items",
+    "list_trash",
+    "restore_trash",
+    "add_checklist_items",
+    "update_checklist_items",
+    "delete_checklist_items",
     "add_comments",
     "update_comments",
     "delete_comments",
@@ -124,7 +132,10 @@ test("plans a day through bulk tools and reads it back", async () => {
     "create_folder",
     "update_projects",
     "update_folders",
+    "create_sections",
+    "update_sections",
     "delete_projects",
+    "delete_sections",
     "delete_folders",
   ]);
 
@@ -143,7 +154,7 @@ test("plans a day through bulk tools and reads it back", async () => {
         checklist: ["Outline", "Draft"],
       },
       { title: "Buy milk", stash: true },
-      { title: "Inbox thought" },
+      { title: "Inbox *thought*" },
     ],
   });
   expect(created.isError).toBe(false);
@@ -216,15 +227,33 @@ test("plans a day through bulk tools and reads it back", async () => {
     "unknown",
   ]);
 
-  const moved = await call(client, "move_tasks", {
+  const moved = await call(client, "move_items", {
     moves: [{ id: thoughtId, sectionId: projectSection.id }],
   });
   expect(moved.isError).toBe(false);
+  // Lines say when get_items has a description or comments to show.
+  await call(client, "update_tasks", {
+    updates: [{ id: thoughtId, content: "Why it *matters*" }],
+  });
+  await call(client, "add_comments", {
+    comments: [{ itemId: thoughtId, text: "Agreed" }],
+  });
   const projectView = await call(client, "get_project", {
     projectId: project.id,
   });
+  // Titles read as plain text, not Markdown.
   expect(projectView.text).toContain(
-    `## ${projectSection.title} (${projectSection.id}) · 1 items\n- [ ] Inbox thought (${thoughtId}) · stash`,
+    `## ${projectSection.title} (${projectSection.id}) · 1 items\n- [ ] Inbox thought (${thoughtId}) · stash · description · 1 comment`,
+  );
+  expect(projectView.text).not.toContain("done, latest first");
+  const withDone = await call(client, "get_project", {
+    projectId: project.id,
+    includeDone: true,
+  });
+  expect(withDone.text).toMatch(
+    new RegExp(
+      `· 1 comment\\ndone, latest first · 1:\\n- \\[x\\] Write the spec \\(${specId}\\) · checklist 0/2 · done \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d UTC`,
+    ),
   );
   // A cut-off section continues from an offset.
   const rest = await call(client, "get_project", {
@@ -242,10 +271,29 @@ test("plans a day through bulk tools and reads it back", async () => {
   const search = await call(client, "search", { query: "milk" });
   expect(search.text).toContain(`Buy milk (${milkId})`);
 
-  expect((await call(client, "delete_tasks", { ids: [milkId] })).isError).toBe(
-    false,
+  expect((await call(client, "delete_items", { ids: [milkId] })).text).toBe(
+    "Moved 1 items to the trash. restore_trash with the same IDs undoes this.",
   );
   expectResponseStatus(await getTask(space.id, milkId, options), 404);
+  const trash = await call(client, "list_trash", {});
+  expect(trash.text).toMatch(
+    new RegExp(`- \\[ \\] Buy milk \\(${milkId}\\) · trashed .+ UTC · was in `),
+  );
+  expect(
+    await call(client, "restore_trash", { ids: [milkId, specId] }),
+  ).toEqual({
+    isError: true,
+    text: `Nothing was applied. Entry #2: item ${specId} is not in the trash`,
+  });
+  expect((await call(client, "restore_trash", { ids: [milkId] })).text).toMatch(
+    new RegExp(
+      `^Restored 1 items:\\n- \\[ \\] Buy milk \\(${milkId}\\) · 2026-12-04`,
+    ),
+  );
+  expectResponseStatus(await getTask(space.id, milkId, options), 200);
+  expect((await call(client, "list_trash", {})).text).toBe(
+    "The trash is empty.",
+  );
   await client.close();
 });
 
@@ -413,7 +461,7 @@ test("organizes projects into folders and deletes into the trash", async () => {
   });
 
   // Templates can't be trashed, so their project is kept.
-  expectResponseStatus(
+  const template = expectResponseStatus(
     await createTaskTemplate(
       space.id,
       projectSection.id,
@@ -421,7 +469,21 @@ test("organizes projects into folders and deletes into the trash", async () => {
       requestOptions(authorization),
     ),
     201,
+  ).data.template;
+  const spaceDb = (await getHyperDB(spaceDBConfig(space.id))).db;
+  await asyncDispatch(
+    spaceDb,
+    generateTasksForTemplate({
+      templateId: template.id,
+      toDate: Date.now() + 8 * 86_400_000,
+    }),
   );
+  expect(
+    (await call(client, "get_project", { projectId: project.id })).text,
+  ).toContain(`- [ ] Weekly (`);
+  expect(
+    (await call(client, "get_project", { projectId: project.id })).text,
+  ).toContain(`from template (${template.id})`);
   const inboxId = projects.find((p) => p.isInbox)!.id;
   expect(
     (await call(client, "delete_projects", { ids: [hiringId, project.id] }))
@@ -439,11 +501,19 @@ test("organizes projects into folders and deletes into the trash", async () => {
     (await call(client, "delete_projects", { ids: [hiringId] })).isError,
   ).toBe(false);
   expectResponseStatus(await getTask(space.id, postJobId, options), 404);
-  const trash = await selectAsync(
-    (await getHyperDB(spaceDBConfig(space.id))).db,
-    { selector: trashedTasks, args: {} },
+  // Its section is gone, so restoring puts it in the inbox.
+  expect((await call(client, "list_trash", {})).text).toContain(
+    `- [ ] Post job (${postJobId}) · trashed `,
   );
-  expect(trash.map((row) => row.id)).toContain(postJobId);
+  expect((await call(client, "list_trash", {})).text).toContain(
+    "· restores to the inbox",
+  );
+  expect(
+    (await call(client, "restore_trash", { ids: [postJobId] })).isError,
+  ).toBe(false);
+  expect(
+    (await call(client, "get_project", { projectId: inboxId })).text,
+  ).toContain(`- [ ] Post job (${postJobId})`);
 
   // Deleting the folder keeps what was inside it.
   expect(
@@ -463,6 +533,244 @@ test("organizes projects into folders and deletes into the trash", async () => {
       ["Launch", null],
     ]),
   );
+  await client.close();
+});
+
+const sectionOrder = (projectView: string) =>
+  [...projectView.matchAll(/^## .+ \(([0-9a-f-]{36})\)/gm)].map((m) => m[1]);
+
+test("edits notes, sections and checklists in batches", async () => {
+  const authorization = await createAuthorization();
+  const { space, project, projectSection, options } =
+    await createSectionFixture(authorization);
+  const { client } = await connectAgent(authorization);
+  const before = sectionOrder(
+    (await call(client, "get_project", { projectId: project.id })).text,
+  );
+
+  const sections = await call(client, "create_sections", {
+    sections: [
+      { projectId: project.id, title: "Later" },
+      { projectId: project.id, title: "First", afterSectionId: null },
+    ],
+  });
+  expect(sections.isError).toBe(false);
+  const laterId = idOf(sections.text, "section: Later");
+  const firstId = idOf(sections.text, "section: First");
+  const order = async () =>
+    sectionOrder(
+      (await call(client, "get_project", { projectId: project.id })).text,
+    );
+  expect(await order()).toEqual([firstId, ...before, laterId]);
+  expect(
+    (
+      await call(client, "update_sections", {
+        updates: [
+          { id: firstId, title: "Top" },
+          { id: laterId, afterSectionId: firstId },
+        ],
+      })
+    ).text,
+  ).toContain(`- section: Top (${firstId})`);
+  expect(await order()).toEqual([firstId, laterId, ...before]);
+
+  const inboxId = expectResponseStatus(
+    await listProjects(space.id, options),
+    200,
+  ).data.projects.find((p) => p.isInbox)!.id;
+  const [inboxSectionId] = sectionOrder(
+    (await call(client, "get_project", { projectId: inboxId })).text,
+  );
+  expect(
+    (
+      await call(client, "create_sections", {
+        sections: [{ projectId: inboxId, title: "More" }],
+      })
+    ).text,
+  ).toContain("Entry #1: the inbox cannot have more sections");
+  expect(
+    (
+      await call(client, "update_sections", {
+        updates: [{ id: inboxSectionId, afterSectionId: null }],
+      })
+    ).text,
+  ).toContain("Entry #1: the inbox section cannot be moved");
+  expect(
+    (await call(client, "delete_sections", { ids: [inboxSectionId] })).text,
+  ).toContain("Entry #1: the inbox section cannot be deleted");
+
+  const notes = await call(client, "create_notes", {
+    notes: [
+      { title: "Vendors", content: "Acme", sectionId: firstId },
+      { title: "Loose idea" },
+    ],
+  });
+  const vendorsId = idOf(notes.text, "note: Vendors");
+  const ideaId = idOf(notes.text, "note: Loose idea");
+  expect(notes.text).toContain(
+    `- note: Vendors (${vendorsId}) · description · in ${project.title} / Top`,
+  );
+  const renamed = await call(client, "update_notes", {
+    updates: [{ id: vendorsId, title: "Vendor list", content: null }],
+  });
+  expect(renamed.text).toContain(
+    `- note: Vendor list (${vendorsId}) · in ${project.title} / Top`,
+  );
+
+  const tasks = await call(client, "create_tasks", {
+    tasks: [
+      { title: "Pack", sectionId: laterId, checklist: ["Socks"] },
+      { title: "Old", sectionId: projectSection.id },
+    ],
+  });
+  const packId = idOf(tasks.text, "Pack");
+  const oldId = idOf(tasks.text, "Old");
+  await call(client, "update_tasks", {
+    updates: [{ id: oldId, state: "done" }],
+  });
+  // A done task moves with notes, and stays done.
+  const moved = await call(client, "move_items", {
+    moves: [
+      { id: oldId, sectionId: laterId },
+      { id: ideaId, sectionId: laterId },
+    ],
+  });
+  expect(moved.text).toMatch(
+    new RegExp(
+      `- \\[x\\] Old \\(${oldId}\\) · done .+ UTC · in .+ / Later\n- note: Loose idea \\(${ideaId}\\) · in .+ / Later`,
+    ),
+  );
+
+  const added = await call(client, "add_checklist_items", {
+    items: [
+      { itemId: packId, text: "Shoes", done: true },
+      { itemId: packId, text: "Hat" },
+    ],
+  });
+  expect(added.text).toMatch(
+    /checklist 1\/3 .+\nchecklist:\n- \[ \] Socks \(.+\)\n- \[x\] Shoes \(.+\)\n- \[ \] Hat \(.+\)/,
+  );
+  const socksId = idOf(added.text, "Socks");
+  const hatId = idOf(added.text, "Hat");
+  expect(
+    (
+      await call(client, "add_checklist_items", {
+        items: [{ itemId: vendorsId, text: "No" }],
+      })
+    ).text,
+  ).toContain("Entry #1: notes have no checklist");
+  expect(
+    (
+      await call(client, "update_checklist_items", {
+        updates: [{ id: socksId, text: "Wool socks", state: "done" }],
+      })
+    ).text,
+  ).toContain(`- [x] Wool socks (${socksId})`);
+  const deleted = await call(client, "delete_checklist_items", {
+    ids: [hatId],
+  });
+  expect(deleted.text).not.toContain("Hat");
+
+  // Deleting a section trashes its tasks and notes.
+  expect(
+    (await call(client, "delete_sections", { ids: [laterId] })).isError,
+  ).toBe(false);
+  const trash = (await call(client, "list_trash", {})).text;
+  for (const id of [packId, oldId, ideaId]) expect(trash).toContain(id);
+  expect(await order()).toEqual([firstId, ...before]);
+  expect((await call(client, "delete_items", { ids: [vendorsId] })).text).toBe(
+    "Moved 1 items to the trash. restore_trash with the same IDs undoes this.",
+  );
+  await client.close();
+});
+
+test("converts between tasks, notes and templates", async () => {
+  const authorization = await createAuthorization();
+  const { space, project, projectSection, options } =
+    await createSectionFixture(authorization);
+  const { client } = await connectAgent(authorization);
+
+  const taskId = idOf(
+    (
+      await call(client, "create_tasks", {
+        tasks: [{ title: "Idea", sectionId: projectSection.id }],
+      })
+    ).text,
+    "Idea",
+  );
+  await call(client, "add_comments", {
+    comments: [{ itemId: taskId, text: "Keep this" }],
+  });
+
+  const toNote = await call(client, "convert_items", {
+    conversions: [{ id: taskId, to: "note" }],
+  });
+  const noteId = idOf(toNote.text, "note: Idea");
+  expect(toNote.text).toBe(
+    `Converted 1 items; the old IDs are gone:\n- ${taskId} → note: Idea (${noteId}) · 1 comment · in ${project.title} / ${projectSection.title}`,
+  );
+  expectResponseStatus(await getTask(space.id, taskId, options), 404);
+  expect(
+    (
+      await call(client, "convert_items", {
+        conversions: [{ id: noteId, to: "note" }],
+      })
+    ).text,
+  ).toContain(`Entry #1: ${noteId} is already a note`);
+
+  const toTask = await call(client, "convert_items", {
+    conversions: [{ id: noteId, to: "task" }],
+  });
+  const backId = idOf(toTask.text, "\\[ \\] Idea");
+  expect(toTask.text).toContain(
+    `- ${noteId} → [ ] Idea (${backId}) · 1 comment`,
+  );
+  await call(client, "add_checklist_items", {
+    items: [{ itemId: backId, text: "Step" }],
+  });
+
+  expect(
+    (
+      await call(client, "convert_items", {
+        conversions: [{ id: backId, to: "template" }],
+      })
+    ).text,
+  ).toContain("Entry #1: a template needs a repeatRule");
+  expect(
+    (
+      await call(client, "convert_items", {
+        conversions: [{ id: backId, to: "template", repeatRule: "nonsense" }],
+      })
+    ).isError,
+  ).toBe(true);
+  const toTemplate = await call(client, "convert_items", {
+    conversions: [
+      { id: backId, to: "template", repeatRule: "FREQ=WEEKLY;BYDAY=MO" },
+    ],
+  });
+  const templateId = idOf(toTemplate.text, "template: Idea");
+  expect(toTemplate.text).toContain(
+    `- ${backId} → template: Idea (${templateId}) · repeats FREQ=WEEKLY;BYDAY=MO · 1 comment`,
+  );
+  const details = (await call(client, "get_items", { ids: [templateId] })).text;
+  expect(details).toContain("checklist:\n- [ ] Step");
+  expect(details).toContain("Keep this");
+
+  // Templates have no trash, so their sections and themselves are refused.
+  expect(
+    (await call(client, "delete_items", { ids: [templateId] })).text,
+  ).toContain("Entry #1: " + templateId + " is a recurring template");
+  expect(
+    (await call(client, "delete_sections", { ids: [projectSection.id] })).text,
+  ).toContain("has recurring templates; move them with move_items");
+
+  const toNoteAgain = await call(client, "convert_items", {
+    conversions: [{ id: templateId, to: "note" }],
+  });
+  const lastId = idOf(toNoteAgain.text, "note: Idea");
+  expect(
+    (await call(client, "get_items", { ids: [templateId, lastId] })).text,
+  ).toMatch(new RegExp(`### Not found: ${templateId}\n\n### Note: Idea`));
   await client.close();
 });
 

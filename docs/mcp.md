@@ -52,14 +52,19 @@ Tools return an indented outline, not JSON, at roughly a third of the tokens:
 
 ```
 ## Week (0199…) · 2 items
-- [ ] Write spec (0199…) · 2026-12-03 09:30 · red · checklist 1/3
-- note: Vendors (0199…)
+- [ ] Write spec (0199…) · 2026-12-03 09:30 · red · checklist 1/3 · 2 comments
+- note: Vendors (0199…) · description
 ```
 
 - Every line carries the item's ID in parentheses; that is the contract write
   tools rely on.
 - Leave out what the model rarely needs: order tokens, timestamps, `unknown`
   nature, done tasks (unless asked).
+- Titles are stored as Markdown but shown as plain text; an escaped URL costs
+  tokens and reads wrong. Descriptions and comments stay Markdown, and tool
+  schemas say that what the model writes is Markdown.
+- Lines say when `get_items` has more: `description` and `N comments`, beside
+  the checklist count. `get_items` itself leaves them out.
 - Creators show only when they differ from the caller: `by <email>` for another
   member, `via <agent>` for another assistant. What the calling assistant made
   itself carries no marker, so a one-person space pays nothing for them.
@@ -67,10 +72,10 @@ Tools return an indented outline, not JSON, at roughly a third of the tokens:
   `via you`, because in a thread it matters whether the user or the assistant
   answered.
 - Comments appear only in `get_items`, under their item, with replies
-  indented. Views don't count them; reading every comment of a project view
-  would cost more than it saves.
-- Write tools answer with the current lines of the tasks they touched, so the
-  model sees the result without another read.
+  indented. Views show only their count, read for the items on screen.
+- Write tools answer with the current lines of the items they touched, so the
+  model sees the result without another read. `convert_items` writes a new
+  row, so it answers `old-id → new line`; the old ID is gone.
 - Caps are explicit. A view that hits its cap says `…N more` and how to get
   them; never truncate silently.
 
@@ -94,13 +99,16 @@ refuse viewers), record the member profile, and run due recurring-task
 generation for members who can write, so "what's today" includes recurring
 tasks. It does not use `getSpaceDatabase`, which skips the write check.
 
-## Deleting projects
+## Deleting projects and sections
 
-`delete_projects` trashes a project's tasks and notes before deleting it, so
-the user can restore them (into the inbox, since the section is gone). The app
+`delete_projects` and `delete_sections` trash the tasks and notes inside
+before deleting, so they can be restored (into the inbox, since the section
+is gone).
+`restore_trash` takes the IDs the items had, so an assistant can undo its own
+deletes, and `list_trash` pages the trash newest first. The app
 and v1 delete them for good behind an in-session Undo, which an assistant does
-not have. Templates cannot be trashed, so a project that still has one is
-refused. Deleting a folder or project lifts its children into its place.
+not have. Templates cannot be trashed, so `delete_items` refuses them and a
+project or section that still has one is refused. Deleting a folder or project lifts its children into its place.
 
 ## Transport and auth
 
