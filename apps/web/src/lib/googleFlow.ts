@@ -67,9 +67,18 @@ const POLL_INTERVAL_MS = 2000;
 const MAX_CONSECUTIVE_POLL_FAILURES = 3;
 export const DEFAULT_GOOGLE_ERROR = "Google sign-in failed. Please try again.";
 
+// The desktop or iOS app, which opens Google outside the web view and returns
+// the code from its loopback listener.
+export type NativeGoogleAuth = {
+  runGoogleAuth?: (url: string) => Promise<string | null>;
+};
+
+export const nativeGoogleAuth = (): NativeGoogleAuth | undefined =>
+  window.mobileShell ?? window.desktopApi ?? window.api;
+
 export const runGoogleFlow = (
   intent: "signin" | "link",
-  desktop: Window["desktopApi"],
+  desktop: NativeGoogleAuth | undefined,
   current: ActiveGoogleFlow,
 ) =>
   Effect.gen(function* () {
@@ -91,7 +100,7 @@ export const runGoogleFlow = (
       if (!desktop.runGoogleAuth) {
         return yield* new GoogleFlowError({
           reason: "request_failed",
-          message: "Update the desktop app to continue with Google.",
+          message: "Update the app to continue with Google.",
         });
       }
       const runGoogleAuth = desktop.runGoogleAuth;

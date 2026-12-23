@@ -79,8 +79,8 @@ importers:
         specifier: ^1.4.0
         version: 1.4.0
       '@will-be-done/hyperdb':
-        specifier: ^0.15.0
-        version: 0.15.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+        specifier: ^0.16.0
+        version: 0.16.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@will-be-done/slices':
         specifier: workspace:*
         version: link:../slices
@@ -147,7 +147,7 @@ importers:
         version: 9.39.4
       '@types/bun':
         specifier: latest
-        version: 1.4.5
+        version: 1.5.0
       '@typescript/native-preview':
         specifier: ^7.0.0-dev.20260304.1
         version: 7.0.0-dev.20260624.1
@@ -295,8 +295,8 @@ importers:
   apps/slices:
     dependencies:
       '@will-be-done/hyperdb':
-        specifier: ^0.15.0
-        version: 0.15.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+        specifier: ^0.16.0
+        version: 0.16.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       date-fns:
         specifier: ^4.1.0
         version: 4.4.0
@@ -494,11 +494,11 @@ importers:
         specifier: workspace:*
         version: link:../api
       '@will-be-done/hyperdb':
-        specifier: ^0.15.0
-        version: 0.15.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+        specifier: ^0.16.0
+        version: 0.16.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@will-be-done/hyperdb-devtool':
         specifier: ^0.5.0
-        version: 0.5.0(@will-be-done/hyperdb@0.15.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(csstype@3.2.3)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+        version: 0.5.0(@will-be-done/hyperdb@0.16.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(csstype@3.2.3)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@will-be-done/slices':
         specifier: workspace:*
         version: link:../slices
@@ -634,7 +634,7 @@ importers:
         version: 9.39.4
       '@types/bun':
         specifier: latest
-        version: 1.4.5
+        version: 1.5.0
       '@types/node':
         specifier: ^24.10.1
         version: 24.13.2
@@ -4453,8 +4453,8 @@ packages:
   '@types/blessed@0.1.27':
     resolution: {integrity: sha512-ZOQGjLvWDclAXp0rW5iuUBXeD6Gr1PkitN7tj7/G8FCoSzTsij6OhXusOzMKhwrZ9YlL2Pmu0d6xJ9zVvk+Hsg==}
 
-  '@types/bun@1.4.5':
-    resolution: {integrity: sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q==}
+  '@types/bun@1.5.0':
+    resolution: {integrity: sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ==}
 
   '@types/cacheable-request@6.0.3':
     resolution: {integrity: sha512-IQ3EbTzGxIigb1I3qPZc1rWJnH0BmSKv5QYTalEwweFvyBDLSAe24zP0le/hyi7ecGfZVlIVAg4BZqb8WBwKqw==}
@@ -4710,8 +4710,8 @@ packages:
       react: 19.2.7
       react-dom: 19.2.7
 
-  '@will-be-done/hyperdb@0.15.0':
-    resolution: {integrity: sha512-qEjQA0PIDrXFaMiFO0Ml4WoOdHy0hBZHPTXk/1cDuQhMqutopBbj52S5ugdKexeP7lwwQ8MXwhZjI2r1QXI4zQ==}
+  '@will-be-done/hyperdb@0.16.0':
+    resolution: {integrity: sha512-8GD1B8I4KVLWOB64DHoLiwwBZg07hpM1XW57Kx31fHl0tNMBi2AlPIewWBoIdPhxzJQuPS3RRJuwoGeaAZd25w==}
     peerDependencies:
       react: 19.2.7
       react-dom: 19.2.7
@@ -5037,8 +5037,8 @@ packages:
     resolution: {integrity: sha512-RLyJhB7Si3YkzKR9ubQslWuXW3Vhs3CGe1i+SeixBZ0qTd1mk3XBmssvY22TlB6CS5blyko8Gu1JzpYk8UkYAg==}
     engines: {node: '>=14.0.0'}
 
-  bun-types@1.4.5:
-    resolution: {integrity: sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg==}
+  bun-types@1.5.0:
+    resolution: {integrity: sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w==}
 
   bytes@3.1.2:
     resolution: {integrity: sha512-/Nf7TyzTx6S3yRJObOAV7956r8cr2+Oj8AC5dt8wSP3BQAoeX58NoHyCU8P8zGkNXStjTSi6fzO6F0pBdcYbEg==}
@@ -8651,6 +8651,7 @@ packages:
 
   tw-animate-css@1.4.0:
     resolution: {integrity: sha512-7bziOlRqH0hJx80h/3mbicLW7o8qLsH5+RaLR2t+OHM3D0JlWGODQKQ4cxbK7WlvmUxpcj6Kgu6EKqjrGFe3QQ==}
+    deprecated: Versions prior to 1.5.0 are no longer maintained. Please update to version 1.5.0+
 
   type-check@0.4.0:
     resolution: {integrity: sha512-XleUoc9uwGXqjWwXaUTZAmzMcFZ5858QA2vvx1Ur5xIcixXIP+8LnFDgRplU30us6teqdlskFfu+ae4K79Ooew==}
@@ -13544,9 +13545,9 @@ snapshots:
     dependencies:
       '@types/node': 24.13.2
 
-  '@types/bun@1.4.5':
+  '@types/bun@1.5.0':
     dependencies:
-      bun-types: 1.4.5
+      bun-types: 1.5.0
 
   '@types/cacheable-request@6.0.3':
     dependencies:
@@ -13859,16 +13860,16 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.1.0
 
-  '@will-be-done/hyperdb-devtool@0.5.0(@will-be-done/hyperdb@0.15.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(csstype@3.2.3)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)':
+  '@will-be-done/hyperdb-devtool@0.5.0(@will-be-done/hyperdb@0.16.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(csstype@3.2.3)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)':
     dependencies:
-      '@will-be-done/hyperdb': 0.15.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      '@will-be-done/hyperdb': 0.16.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       goober: 2.1.19(csstype@3.2.3)
       react: 19.2.7
       react-dom: 19.2.7(react@19.2.7)
     transitivePeerDependencies:
       - csstype
 
-  '@will-be-done/hyperdb@0.15.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)':
+  '@will-be-done/hyperdb@0.16.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)':
     dependencies:
       neverthrow: 8.2.0
       react: 19.2.7
@@ -14370,7 +14371,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  bun-types@1.4.5:
+  bun-types@1.5.0:
     dependencies:
       '@types/node': 24.13.2
       undici-types: 8.3.0

@@ -168,7 +168,13 @@ export function createServer({
 
   if (serveFrontend) {
     const publicRoot = path.join(__dirname, "..", "public");
-    const serviceWorkerPath = path.join(publicRoot, "sw.js");
+    // Each controls how clients cache the rest of the frontend: the service
+    // worker in browsers, the shell manifest in the iOS app.
+    const uncachedPaths = new Set(
+      ["sw.js", "shell-manifest.json"].map((name) =>
+        path.join(publicRoot, name),
+      ),
+    );
     server.register(async (frontend) => {
       frontend.addHook("onRoute", (route) => {
         route.config = { ...route.config, rateLimit: false };
@@ -176,9 +182,7 @@ export function createServer({
       frontend.register(staticPlugin, {
         root: publicRoot,
         setHeaders(response, filePath) {
-          if (filePath === serviceWorkerPath) {
-            // A service worker controls how the rest of the frontend is cached,
-            // so browsers and intermediary CDNs must always revalidate it.
+          if (uncachedPaths.has(filePath)) {
             response.setHeader(
               "Cache-Control",
               "no-cache, no-store, must-revalidate",

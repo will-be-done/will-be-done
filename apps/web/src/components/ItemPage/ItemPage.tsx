@@ -34,6 +34,7 @@ import { isEditingText } from "@/utils/isEditingText";
 import { cn } from "@/lib/utils";
 import { useItemReplacement } from "@/components/ItemDetails/useItemReplacement.ts";
 import { itemPageLocation, useOpenItemPage } from "./useOpenItemPage.ts";
+import { serverOrigin } from "@/lib/shell";
 
 const kindLabel = (item: Item) =>
   isNote(item) ? "Note" : isTaskTemplate(item) ? "Repeating task" : "Task";
@@ -160,7 +161,7 @@ export function ItemView({
                 void copyLink(
                   new URL(
                     router.buildLocation(pageLocation).href,
-                    window.location.origin,
+                    serverOrigin(),
                   ).href,
                 )
               }

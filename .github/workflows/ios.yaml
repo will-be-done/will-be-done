@@ -1,0 +1,35 @@
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/ios/**", ".github/workflows/ios.yaml"]
+  pull_request:
+    branches: [main]
+    paths: ["apps/ios/**", ".github/workflows/ios.yaml"]
+
+jobs:
+  test:
+    runs-on: macos-15
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        working-directory: apps/ios
+        run: xcodegen generate
+
+      - name: Test
+        working-directory: apps/ios
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project WillBeDone.xcodeproj \
+            -scheme WillBeDone \
+            -destination "platform=iOS Simulator,name=iPhone 16" \
+            CODE_SIGN_IDENTITY=-

@@ -1208,7 +1208,7 @@ export const pasteMindmapOutline = action({
 
 // New items go to the given section, or to the first section of the chosen
 // project or of the inbox, whose original section can be deleted.
-function* sectionForNewItem(
+export function* sectionForNewItem(
   projectId: string | undefined,
   projectSectionId?: string,
 ): ActionGenerator<string> {
