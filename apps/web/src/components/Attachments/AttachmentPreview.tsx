@@ -96,7 +96,7 @@ export function AttachmentPreview({
       <div className="fixed inset-0 bg-black/90" aria-hidden="true" />
       <DialogPanel
         data-testid="attachment-preview"
-        className="fixed inset-0 flex flex-col"
+        className="fixed inset-0 flex flex-col safe-area-p"
         onClick={onClose}
       >
         <div className="flex shrink-0 items-center justify-between p-3">

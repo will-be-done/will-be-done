@@ -13,11 +13,13 @@ import type { AppRouter } from "@will-be-done/api";
 import { authUtils } from "./auth";
 import { isDemoMode } from "./demoMode";
 import { queryClient } from "./query";
+import { serverOrigin } from "./shell";
 
 // Create WebSocket URL with auth token
 function getWsUrl(): string {
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  const host = window.location.host;
+  const server = new URL(serverOrigin());
+  const protocol = server.protocol === "https:" ? "wss:" : "ws:";
+  const host = server.host;
   const token = authUtils.getToken();
   const baseUrl = `${protocol}//${host}/api/trpc`;
 

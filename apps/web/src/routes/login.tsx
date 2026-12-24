@@ -15,6 +15,7 @@ import {
   PopoverContent,
 } from "@/components/ui/popover";
 import { BackgroundOrbs } from "@/components/Layout/BackgroundOrbs.tsx";
+import { serverHost } from "@/lib/shell";
 import {
   captureWebAnalytics,
   captureWebAnalyticsOnce,
@@ -283,6 +284,18 @@ function LoginPage() {
       {isElectron() && (
         <div className="fixed top-4 left-1/2 z-[60] -translate-x-1/2 [app-region:no-drag]">
           <ServerIndicator />
+        </div>
+      )}
+
+      {window.mobileShell && (
+        <div className="fixed top-[calc(1rem+env(safe-area-inset-top))] left-1/2 z-[60] -translate-x-1/2">
+          <button
+            onClick={() => void window.mobileShell?.changeServer()}
+            className="flex cursor-pointer items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1.5 text-[12px] text-slate-400 ring-1 ring-white/[0.08] transition-all hover:bg-white/[0.07] hover:text-slate-300"
+          >
+            <span className="max-w-[180px] truncate">{serverHost()}</span>
+            <span className="text-slate-500">Change</span>
+          </button>
         </div>
       )}
 

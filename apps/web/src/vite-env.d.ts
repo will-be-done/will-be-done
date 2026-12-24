@@ -2,6 +2,7 @@
 /// <reference types="vite-plugin-pwa/react" />
 
 import type { InstalledDesktopAPI } from "@will-be-done/slices/desktop";
+import type { MobileShellAPI } from "@will-be-done/slices/mobile";
 
 declare global {
   interface ImportMetaEnv {
@@ -21,5 +22,6 @@ declare global {
   interface Window {
     api?: InstalledDesktopAPI;
     desktopApi?: InstalledDesktopAPI;
+    mobileShell?: MobileShellAPI;
   }
 }

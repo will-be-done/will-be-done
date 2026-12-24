@@ -233,3 +233,86 @@ jobs:
           draft: true
           generate_release_notes: true
           files: release-assets/*
+
+  testflight:
+    needs: validate-tag
+    runs-on: macos-15
+    # The App Store Connect key reaches only the archive step, not checkout or tooling.
+    steps:
+      - name: Check Apple credentials
+        id: credentials
+        env:
+          PRESENT: ${{ secrets.APPLE_TEAM_ID != '' && secrets.APP_STORE_CONNECT_KEY_ID != '' && secrets.APP_STORE_CONNECT_ISSUER_ID != '' && secrets.APP_STORE_CONNECT_KEY != '' }}
+        run: |
+          if [ "$PRESENT" = "true" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Apple secrets are not set; skipping the TestFlight upload."
+          fi
+
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        if: steps.credentials.outputs.present == 'true'
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode 26
+        if: steps.credentials.outputs.present == 'true'
+        run: |
+          # App Store Connect takes only builds made with the iOS 26 SDK or later.
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then
+            echo "::error::No Xcode 26 on this runner"
+            exit 1
+          fi
+          echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
+
+      - name: Generate project
+        if: steps.credentials.outputs.present == 'true'
+        working-directory: apps/ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Archive and upload to TestFlight
+        if: steps.credentials.outputs.present == 'true'
+        working-directory: apps/ios
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          VERSION: ${{ needs.validate-tag.outputs.version }}
+        run: |
+          set -o pipefail
+          KEY_PATH="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          trap 'rm -f "$KEY_PATH"' EXIT
+          echo "$ASC_KEY" | base64 --decode > "$KEY_PATH"
+          AUTH=(-allowProvisioningUpdates
+            -authenticationKeyPath "$KEY_PATH"
+            -authenticationKeyID "$ASC_KEY_ID"
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild archive \
+            -project WillBeDone.xcodeproj \
+            -scheme WillBeDone \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/WillBeDone.xcarchive" \
+            "${AUTH[@]}" \
+            WBD_DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            WBD_VERSION="$VERSION" \
+            WBD_BUILD_NUMBER="$GITHUB_RUN_NUMBER"
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/WillBeDone.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            "${AUTH[@]}"
+          rm -f "$KEY_PATH"

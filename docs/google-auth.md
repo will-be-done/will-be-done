@@ -1,8 +1,10 @@
 # Enable Google sign-in
 
 Configure one Google OAuth web client for each deployment. The same client supports
-browser and desktop sign-in. Desktop opens Google in the system browser and
-receives the result on a temporary `127.0.0.1` port that only it listens on.
+browser, desktop, and iOS sign-in. Desktop opens Google in the system browser and
+receives the result on a temporary `127.0.0.1` port that only it listens on. The
+iOS app runs the same loopback flow inside the system sign-in sheet
+(`ASWebAuthenticationSession`), because Google refuses OAuth in web views.
 
 1. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview) in
    your Google Cloud project. Configure the app branding, audience, and consent

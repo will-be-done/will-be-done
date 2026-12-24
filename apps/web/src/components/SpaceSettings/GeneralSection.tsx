@@ -22,18 +22,20 @@ export function GeneralSection() {
 
   return (
     <>
-      <SettingsGroup title="Storage">
-        <SettingsRow
-          title="IndexedDB storage"
-          description="Use the IndexedDB HyperDB driver for every local database instead of wa-sqlite."
-        >
-          <SettingsSwitch
-            label="Use IndexedDB storage"
-            checked={indexedDBEnabled}
-            onChange={toggleIndexedDB}
-          />
-        </SettingsRow>
-      </SettingsGroup>
+      {persistentDriverKind !== "native-sqlite" && (
+        <SettingsGroup title="Storage">
+          <SettingsRow
+            title="IndexedDB storage"
+            description="Use the IndexedDB HyperDB driver for every local database instead of wa-sqlite."
+          >
+            <SettingsSwitch
+              label="Use IndexedDB storage"
+              checked={indexedDBEnabled}
+              onChange={toggleIndexedDB}
+            />
+          </SettingsRow>
+        </SettingsGroup>
+      )}
       <SettingsGroup title="Developer">
         <SettingsRow
           title="HyperDB Devtool"

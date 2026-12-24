@@ -13,6 +13,7 @@ import { useDevtoolsEnabled } from "@/lib/devtools";
 import { Toaster } from "@/components/ui/sonner";
 import { EmailVerificationReminder } from "@/components/Auth/EmailVerificationReminder";
 import { PwaUpdateController } from "@/components/PwaUpdateController";
+import { ShellUpdateController } from "@/components/MobileShell/ShellUpdateController";
 
 const HyperDBDevtools = lazy(() =>
   import("@will-be-done/hyperdb-devtool/react").then(({ HyperDBDevtools }) => ({
@@ -50,7 +51,7 @@ function ApplicationRoot() {
     <>
       <Outlet />
       <EmailVerificationReminder />
-      <PwaUpdateController />
+      {window.mobileShell ? <ShellUpdateController /> : <PwaUpdateController />}
       <Toaster />
       <PromptDialogHost />
       {devtoolsEnabled && (

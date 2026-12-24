@@ -101,7 +101,9 @@ describe("API process", () => {
     try {
       const run = startApi(port);
       expect(await run.exited()).toBe(1);
-      expect(run.output()).toContain(`Is port ${port} in use?`);
+      // Bun 1.4 says "Is port N in use?", 1.5 "address already in use …:N".
+      expect(run.output()).toMatch(/in use/);
+      expect(run.output()).toContain(String(port));
       expect(run.output()).not.toContain("Server started");
     } finally {
       await holder.stop(true);

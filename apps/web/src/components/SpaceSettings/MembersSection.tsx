@@ -21,6 +21,7 @@ import {
   SettingsSwitch,
   settingsButtonClass,
 } from "./SettingsUI";
+import { serverOrigin } from "@/lib/shell";
 
 type InviteRole = Exclude<SpaceRole, "owner">;
 const inviteRoles: InviteRole[] = ["admin", "editor", "viewer"];
@@ -77,8 +78,7 @@ function RoleSelect({
   );
 }
 
-const inviteLink = (token: string) =>
-  `${window.location.origin}/invite#token=${token}`;
+const inviteLink = (token: string) => `${serverOrigin()}/invite#token=${token}`;
 
 function CopyLink({ link }: { link: string }) {
   const [copied, setCopied] = useState<string | null>(null);

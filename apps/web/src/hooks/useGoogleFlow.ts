@@ -22,6 +22,7 @@ import {
   DEFAULT_GOOGLE_ERROR,
   GoogleAuthApi,
   GoogleFlowError,
+  nativeGoogleAuth,
   runGoogleFlow,
   type ActiveGoogleFlow,
 } from "@/lib/googleFlow";
@@ -55,7 +56,11 @@ const GoogleAuthApiLive = Layer.succeed(GoogleAuthApi, {
       [
         call(() => trpcClient.google.cancel.mutate(flow)),
         call(async () =>
-          (window.desktopApi ?? window.api)?.cancelGoogleAuth?.(flow.id),
+          (
+            window.mobileShell ??
+            window.desktopApi ??
+            window.api
+          )?.cancelGoogleAuth?.(flow.id),
         ),
       ],
       (request) => Effect.ignore(request),
@@ -125,7 +130,7 @@ export function useGoogleFlow(
       name: "google_auth_started",
       properties: { source },
     });
-    const desktop = window.desktopApi ?? window.api;
+    const desktop = nativeGoogleAuth();
     const popup = desktop
       ? undefined
       : (window.open("about:blank", "_blank") ?? undefined);

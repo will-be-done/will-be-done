@@ -3,6 +3,13 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Keeps content clear of the notch and home indicator where the page runs
+   edge to edge (the iOS app); zero everywhere else. */
+@utility safe-area-p {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
 @font-face {
   font-family: "InterVariable";
   font-style: normal;

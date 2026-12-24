@@ -16,7 +16,7 @@ export const GlobalLayout = ({ children }: { children?: React.ReactNode }) => {
       />
 
       {/* Content */}
-      <div className="relative w-full h-full flex">{children}</div>
+      <div className="relative w-full h-full flex safe-area-p">{children}</div>
 
       <MobileTaskToolbar />
     </div>

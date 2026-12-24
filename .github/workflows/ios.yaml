@@ -1,0 +1,56 @@
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/ios/**", ".github/workflows/ios.yaml"]
+  pull_request:
+    branches: [main]
+    paths: ["apps/ios/**", ".github/workflows/ios.yaml"]
+
+jobs:
+  test:
+    runs-on: macos-15
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then
+            echo "::error::No Xcode 26 on this runner"
+            exit 1
+          fi
+          echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        working-directory: apps/ios
+        run: xcodegen generate
+
+      - name: Test
+        working-directory: apps/ios
+        run: |
+          set -o pipefail
+          # Simulator names change with each Xcode. Take an iPhone on the newest iOS
+          # runtime: older runtimes lack libraries the current SDK links against.
+          SIMULATOR=$(xcrun simctl list devices available --json | jq -r '
+            [.devices | to_entries[]
+              | select(.key | test("iOS-[0-9]+-[0-9]+$"))
+              | (.key | capture("iOS-(?<major>[0-9]+)-(?<minor>[0-9]+)$")
+                  | [(.major | tonumber), (.minor | tonumber)]) as $version
+              | .value[] | select(.name | startswith("iPhone"))
+              | {version: $version, udid}]
+            | sort_by(.version) | last.udid')
+          echo "Simulator: $SIMULATOR"
+          test -n "$SIMULATOR" && test "$SIMULATOR" != null
+          xcodebuild test \
+            -project WillBeDone.xcodeproj \
+            -scheme WillBeDone \
+            -destination "id=$SIMULATOR" \
+            CODE_SIGN_IDENTITY=-

@@ -1,4 +1,5 @@
 import { takeFragmentToken } from "./fragmentToken";
+import { serverOrigin } from "./shell";
 
 // Public links read as `/shared#token=…`.
 const storageKey = "will-be-done:guest-links";
@@ -8,7 +9,7 @@ const openedToken = takeFragmentToken("/shared");
 export const getOpenedGuestToken = () => openedToken;
 
 export const publicLinkUrl = (token: string) =>
-  `${window.location.origin}/shared#token=${token}`;
+  `${serverOrigin()}/shared#token=${token}`;
 
 // Public links opened in this browser, by space, so a reload or a link inside
 // the space still opens it as a guest.
