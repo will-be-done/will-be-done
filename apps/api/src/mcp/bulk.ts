@@ -2,6 +2,12 @@ import { selectFrom, v, type ActionGenerator } from "@will-be-done/hyperdb";
 import {
   addToStash,
   attachmentParentExists,
+  checklistItemById,
+  convertNoteToTask,
+  convertTaskToNote,
+  createNoteInSection,
+  createTaskFromTemplate,
+  createTaskTemplateFromTask,
   commentById,
   createComment,
   createItem,
@@ -15,35 +21,47 @@ import {
   deleteProjects as deleteProjectRows,
   deleteProjectSections,
   deleteComments as deleteCommentRows,
+  deleteItems as deleteChecklistRows,
   EmptyCommentError,
   inboxProjectSectionId,
   moveProjectTreeNode,
+  noteById,
   noteType,
   notesTable,
   projectById,
   projectFolderById,
-  projectSectionsByProjectIds,
   projectSectionById,
   projectSectionsByProjectId,
   removeFromDailyList,
   removeFromStash,
+  restoreTrashedTasks,
   scheduleTask,
+  setChecklistItemState,
   setDailyEntryTime,
   stashEntryByTaskId,
   syncItemRichText,
   taskById,
   tasksTable,
+  taskTemplateById,
   taskTemplatesTable,
   taskTemplateType,
   taskType,
+  trashedTasksTable,
   trashNotes,
   trashTasks,
   updateProject,
   updateComment,
+  updateItem,
+  updateNote,
   updateProjectFolder,
+  updateProjectSection,
   updateTask,
+  updateTemplate,
   type Comment,
+  type Note,
+  type ProjectSection,
   type Task,
+  type TaskTemplate,
 } from "@will-be-done/slices/space";
 import { generateJitteredKeyBetween } from "fractional-indexing-jittered";
 import { action } from "../builders";
@@ -94,7 +112,7 @@ export interface ScheduleChange {
   stash?: boolean;
 }
 
-export interface TaskMove {
+export interface ItemMove {
   id: string;
   sectionId: string;
 }
@@ -311,38 +329,101 @@ function* lastOrderTokenOfSection(sectionId: string, movingId: string) {
     : tokens.reduce((max, token) => (token > max ? token : max));
 }
 
-export const moveTasks = action({
-  name: "mcpMoveTasks",
-  args: { moves: v.array(v.pass<TaskMove>()) },
+type FoundItem =
+  | { kind: "task"; task: Task }
+  | { kind: "note"; note: Note }
+  | { kind: "template"; template: TaskTemplate };
+
+function* requireItem(index: number, id: string): ActionGenerator<FoundItem> {
+  const task = yield* taskById({ id });
+  if (task) return { kind: "task", task };
+  const note = yield* noteById({ id });
+  if (note) return { kind: "note", note };
+  const template = yield* taskTemplateById({ id });
+  if (template) return { kind: "template", template };
+  throw new BatchEntryError(index, `item ${id} not found`);
+}
+
+function* requireSection(index: number, id: string) {
+  const section = yield* projectSectionById({ id });
+  if (!section) throw new BatchEntryError(index, `section ${id} not found`);
+  return section;
+}
+
+// Done tasks sort by completion, so a moved one changes only its section, as
+// in the app; everything else goes to the end.
+export const moveItems = action({
+  name: "mcpMoveItems",
+  args: { moves: v.array(v.pass<ItemMove>()) },
   handler: function* ({ moves }): ActionGenerator<void> {
     for (const [index, move] of moves.entries()) {
-      const task = yield* requireTask(index, move.id);
-      if (task.state === "done") {
-        throw new BatchEntryError(index, "completed tasks cannot be moved");
+      const item = yield* requireItem(index, move.id);
+      yield* requireSection(index, move.sectionId);
+      const projectSectionId = move.sectionId;
+      if (item.kind === "task" && item.task.state === "done") {
+        yield* updateTask({ id: move.id, task: { projectSectionId } });
+        continue;
       }
-      if (!(yield* projectSectionById({ id: move.sectionId }))) {
-        throw new BatchEntryError(index, `section ${move.sectionId} not found`);
+      const orderToken = generateJitteredKeyBetween(
+        yield* lastOrderTokenOfSection(move.sectionId, move.id),
+        null,
+      );
+      if (item.kind === "task") {
+        yield* updateTask({
+          id: move.id,
+          task: { projectSectionId, orderToken },
+        });
+      } else if (item.kind === "note") {
+        yield* updateNote({
+          id: move.id,
+          note: { projectSectionId, orderToken },
+        });
+      } else {
+        yield* updateTemplate({
+          id: move.id,
+          template: { projectSectionId, orderToken },
+        });
       }
-      yield* updateTask({
-        id: task.id,
-        task: {
-          projectSectionId: move.sectionId,
-          orderToken: generateJitteredKeyBetween(
-            yield* lastOrderTokenOfSection(move.sectionId, task.id),
-            null,
-          ),
-        },
-      });
     }
   },
 });
 
-export const deleteTasks = action({
-  name: "mcpDeleteTasks",
+// Trash rows keep the item's ID, so delete and restore take the same IDs.
+export const restoreTrash = action({
+  name: "mcpRestoreTrash",
   args: { ids: v.array(v.string()) },
   handler: function* ({ ids }): ActionGenerator<void> {
-    for (const [index, id] of ids.entries()) yield* requireTask(index, id);
-    yield* trashTasks({ ids });
+    const rows = yield* selectFrom(trashedTasksTable, "byId").where((q) =>
+      ids.map((id) => q.eq("id", id)),
+    );
+    const trashed = new Set(rows.map((row) => row.id));
+    for (const [index, id] of ids.entries()) {
+      if (!trashed.has(id)) {
+        throw new BatchEntryError(index, `item ${id} is not in the trash`);
+      }
+    }
+    yield* restoreTrashedTasks({ ids });
+  },
+});
+
+export const deleteItems = action({
+  name: "mcpDeleteItems",
+  args: { ids: v.array(v.string()) },
+  handler: function* ({ ids }): ActionGenerator<void> {
+    const taskIds: string[] = [];
+    const noteIds: string[] = [];
+    for (const [index, id] of ids.entries()) {
+      const item = yield* requireItem(index, id);
+      if (item.kind === "template") {
+        throw new BatchEntryError(
+          index,
+          `${id} is a recurring template, which has no trash; delete it in the app`,
+        );
+      }
+      (item.kind === "task" ? taskIds : noteIds).push(id);
+    }
+    yield* trashTasks({ ids: taskIds });
+    yield* trashNotes({ ids: noteIds });
   },
 });
 
@@ -503,7 +584,31 @@ export const updateFolders = action({
 });
 
 // Tasks and notes go to the trash first so the user can restore them (into
-// the inbox); templates can't be trashed, so a project holding one is refused.
+// the inbox); templates can't be trashed, so a section holding one is refused.
+function* trashSectionItems(index: number, sectionId: string, label: string) {
+  const template = yield* selectFrom(
+    taskTemplatesTable,
+    "byProjectSectionIdOrderStates",
+  )
+    .where((q) => q.eq("projectSectionId", sectionId))
+    .first();
+  if (template) {
+    throw new BatchEntryError(
+      index,
+      `${label} has recurring templates; move them with move_items or delete them in the app first`,
+    );
+  }
+  const tasks = yield* selectFrom(
+    tasksTable,
+    "byProjectSectionIdOrderStates",
+  ).where((q) => q.eq("projectSectionId", sectionId));
+  const notes = yield* selectFrom(notesTable, "byProjectSectionIdOrder").where(
+    (q) => q.eq("projectSectionId", sectionId),
+  );
+  yield* trashTasks({ ids: tasks.map((task) => task.id) });
+  yield* trashNotes({ ids: notes.map((note) => note.id) });
+}
+
 export const deleteProjects = action({
   name: "mcpDeleteProjects",
   args: { ids: v.array(v.string()) },
@@ -514,39 +619,153 @@ export const deleteProjects = action({
       if (project.isInbox) {
         throw new BatchEntryError(index, "the inbox cannot be deleted");
       }
-      const sections = yield* projectSectionsByProjectIds({
-        projectIds: [id],
-      });
-      const taskIds: string[] = [];
-      const noteIds: string[] = [];
-      for (const section of sections) {
-        const template = yield* selectFrom(
-          taskTemplatesTable,
-          "byProjectSectionIdOrderStates",
-        )
-          .where((q) => q.eq("projectSectionId", section.id))
-          .first();
-        if (template) {
-          throw new BatchEntryError(
-            index,
-            `project "${project.title}" has recurring templates; delete or move them in the app first`,
-          );
-        }
-        const tasks = yield* selectFrom(
-          tasksTable,
-          "byProjectSectionIdOrderStates",
-        ).where((q) => q.eq("projectSectionId", section.id));
-        taskIds.push(...tasks.map((task) => task.id));
-        const notes = yield* selectFrom(
-          notesTable,
-          "byProjectSectionIdOrder",
-        ).where((q) => q.eq("projectSectionId", section.id));
-        noteIds.push(...notes.map((note) => note.id));
+      for (const section of yield* projectSectionsByProjectId({
+        projectId: id,
+      })) {
+        yield* trashSectionItems(
+          index,
+          section.id,
+          `project "${project.title}"`,
+        );
       }
-      yield* trashTasks({ ids: taskIds });
-      yield* trashNotes({ ids: noteIds });
     }
     yield* deleteProjectRows({ ids });
+  },
+});
+
+export interface NewSection {
+  projectId: string;
+  title: string;
+  // null puts it first; absent, last.
+  afterSectionId?: string | null;
+}
+
+export interface SectionUpdate {
+  id: string;
+  title?: string;
+  projectId?: string;
+  afterSectionId?: string | null;
+}
+
+function* requireSectionProject(index: number, projectId: string) {
+  const project = yield* projectById({ id: projectId });
+  if (!project) {
+    throw new BatchEntryError(index, `project ${projectId} not found`);
+  }
+  if (project.isInbox) {
+    throw new BatchEntryError(index, "the inbox cannot have more sections");
+  }
+  return project;
+}
+
+// The neighbors a section lands between: after afterSectionId, first for null,
+// last when absent.
+function* sectionSlot(
+  index: number,
+  projectId: string,
+  afterSectionId: string | null | undefined,
+  movingId?: string,
+): ActionGenerator<[ProjectSection | null, ProjectSection | null]> {
+  const sections = (yield* projectSectionsByProjectId({ projectId })).filter(
+    (section) => section.id !== movingId,
+  );
+  if (afterSectionId === undefined) return [sections.at(-1) ?? null, null];
+  if (afterSectionId === null) return [null, sections[0] ?? null];
+  const at = sections.findIndex((section) => section.id === afterSectionId);
+  if (at === -1) {
+    throw new BatchEntryError(
+      index,
+      `section ${afterSectionId} is not another section of project ${projectId}`,
+    );
+  }
+  return [sections[at]!, sections[at + 1] ?? null];
+}
+
+export const createSections = action({
+  name: "mcpCreateSections",
+  args: { sections: v.array(v.pass<NewSection>()) },
+  handler: function* ({ sections }): ActionGenerator<string[]> {
+    const ids: string[] = [];
+    for (const [index, draft] of sections.entries()) {
+      yield* requireSectionProject(index, draft.projectId);
+      const section = yield* createProjectSection({
+        sectionDraft: { projectId: draft.projectId, title: draft.title },
+        position: yield* sectionSlot(
+          index,
+          draft.projectId,
+          draft.afterSectionId,
+        ),
+      });
+      ids.push(section.id);
+    }
+    return ids;
+  },
+});
+
+export const updateSections = action({
+  name: "mcpUpdateSections",
+  args: { updates: v.array(v.pass<SectionUpdate>()) },
+  handler: function* ({ updates }): ActionGenerator<string[]> {
+    const projectIds: string[] = [];
+    for (const [index, update] of updates.entries()) {
+      const section = yield* requireSection(index, update.id);
+      if (
+        update.title === undefined &&
+        update.projectId === undefined &&
+        update.afterSectionId === undefined
+      ) {
+        throw new BatchEntryError(index, "nothing to change");
+      }
+      const projectId = update.projectId ?? section.projectId;
+      const moves =
+        projectId !== section.projectId || update.afterSectionId !== undefined;
+      if (moves) {
+        if ((yield* projectById({ id: section.projectId }))?.isInbox) {
+          throw new BatchEntryError(index, "the inbox section cannot be moved");
+        }
+        yield* requireSectionProject(index, projectId);
+      }
+      const [before, after] = moves
+        ? yield* sectionSlot(
+            index,
+            projectId,
+            update.afterSectionId,
+            section.id,
+          )
+        : [];
+      yield* updateProjectSection({
+        projectSectionId: section.id,
+        section: {
+          ...(update.title === undefined ? {} : { title: update.title }),
+          ...(moves
+            ? {
+                projectId,
+                orderToken: generateJitteredKeyBetween(
+                  before?.orderToken ?? null,
+                  after?.orderToken ?? null,
+                ),
+              }
+            : {}),
+        },
+      });
+      projectIds.push(section.projectId, projectId);
+    }
+    return [...new Set(projectIds)];
+  },
+});
+
+export const deleteSections = action({
+  name: "mcpDeleteSections",
+  args: { ids: v.array(v.string()) },
+  handler: function* ({ ids }): ActionGenerator<void> {
+    for (const [index, id] of ids.entries()) {
+      const section = yield* requireSection(index, id);
+      if ((yield* projectById({ id: section.projectId }))?.isInbox) {
+        throw new BatchEntryError(index, "the inbox section cannot be deleted");
+      }
+      yield* trashSectionItems(index, id, `section "${section.title}"`);
+    }
+    yield* deleteProjectSections({ ids });
   },
 });
 
@@ -650,5 +869,203 @@ export const deleteComments = action({
   handler: function* ({ ids }): ActionGenerator<void> {
     for (const [index, id] of ids.entries()) yield* requireComment(index, id);
     yield* deleteCommentRows({ ids });
+  },
+});
+
+export interface NewNote {
+  title: string;
+  content?: string;
+  sectionId?: string;
+}
+
+export interface NoteUpdate {
+  id: string;
+  title?: string;
+  content?: string | null;
+}
+
+export const createNotes = action({
+  name: "mcpCreateNotes",
+  args: { notes: v.array(v.pass<NewNote>()) },
+  handler: function* ({ notes }): ActionGenerator<string[]> {
+    const ids: string[] = [];
+    for (const [index, draft] of notes.entries()) {
+      const sectionId = draft.sectionId ?? (yield* inboxProjectSectionId({}));
+      yield* requireSection(index, sectionId);
+      const note = yield* createNoteInSection({
+        projectSectionId: sectionId,
+        position: "append",
+        noteAttrs: {
+          title: draft.title,
+          ...(draft.content === undefined ? {} : { content: draft.content }),
+        },
+      });
+      ids.push(note.id);
+    }
+    return ids;
+  },
+});
+
+export const updateNotes = action({
+  name: "mcpUpdateNotes",
+  args: { updates: v.array(v.pass<NoteUpdate>()) },
+  handler: function* ({ updates }): ActionGenerator<void> {
+    for (const [index, update] of updates.entries()) {
+      if (!(yield* noteById({ id: update.id }))) {
+        throw new BatchEntryError(index, `note ${update.id} not found`);
+      }
+      if (update.title === undefined && update.content === undefined) {
+        throw new BatchEntryError(index, "nothing to change");
+      }
+      yield* updateNote({
+        id: update.id,
+        note: {
+          ...(update.title === undefined ? {} : { title: update.title }),
+          ...(update.content === undefined
+            ? {}
+            : { content: update.content ?? "" }),
+        },
+      });
+    }
+  },
+});
+
+export interface NewChecklistItem {
+  itemId: string;
+  text: string;
+  done?: boolean;
+}
+
+export interface ChecklistItemUpdate {
+  id: string;
+  text?: string;
+  state?: "todo" | "done";
+}
+
+function* requireChecklistItem(index: number, id: string) {
+  const item = yield* checklistItemById({ id });
+  if (!item) throw new BatchEntryError(index, `checklist item ${id} not found`);
+  return item;
+}
+
+// Returns the tasks and templates whose checklists changed, for the read-back.
+export const addChecklistItems = action({
+  name: "mcpAddChecklistItems",
+  args: { items: v.array(v.pass<NewChecklistItem>()) },
+  handler: function* ({ items }): ActionGenerator<string[]> {
+    for (const [index, draft] of items.entries()) {
+      const parent = yield* requireItem(index, draft.itemId);
+      if (parent.kind === "note") {
+        throw new BatchEntryError(index, "notes have no checklist");
+      }
+      const item = yield* createItem({
+        item: {
+          parentType: parent.kind === "task" ? taskType : taskTemplateType,
+          parentId: draft.itemId,
+          content: draft.text,
+        },
+      });
+      if (draft.done) {
+        yield* setChecklistItemState({ id: item.id, state: "done" });
+      }
+    }
+    return [...new Set(items.map((item) => item.itemId))];
+  },
+});
+
+export const updateChecklistItems = action({
+  name: "mcpUpdateChecklistItems",
+  args: { updates: v.array(v.pass<ChecklistItemUpdate>()) },
+  handler: function* ({ updates }): ActionGenerator<string[]> {
+    const parentIds: string[] = [];
+    for (const [index, update] of updates.entries()) {
+      const item = yield* requireChecklistItem(index, update.id);
+      if (update.text === undefined && update.state === undefined) {
+        throw new BatchEntryError(index, "nothing to change");
+      }
+      if (update.text !== undefined) {
+        yield* updateItem({ id: item.id, item: { content: update.text } });
+      }
+      if (update.state !== undefined) {
+        yield* setChecklistItemState({ id: item.id, state: update.state });
+      }
+      parentIds.push(item.parentId);
+    }
+    return [...new Set(parentIds)];
+  },
+});
+
+export const deleteChecklistItems = action({
+  name: "mcpDeleteChecklistItems",
+  args: { ids: v.array(v.string()) },
+  handler: function* ({ ids }): ActionGenerator<string[]> {
+    const parentIds: string[] = [];
+    for (const [index, id] of ids.entries()) {
+      parentIds.push((yield* requireChecklistItem(index, id)).parentId);
+    }
+    yield* deleteChecklistRows({ ids });
+    return [...new Set(parentIds)];
+  },
+});
+
+type ItemKind = FoundItem["kind"];
+
+export interface ItemConversion {
+  id: string;
+  to: ItemKind;
+  repeatRule?: string;
+}
+
+// Every conversion writes a new row with a new ID; comments, files, mindmap
+// places and (between tasks and templates) checklists follow it. Notes and
+// templates convert through a task.
+export const convertItems = action({
+  name: "mcpConvertItems",
+  args: { conversions: v.array(v.pass<ItemConversion>()) },
+  handler: function* ({
+    conversions,
+  }): ActionGenerator<{ from: string; to: string }[]> {
+    const converted: { from: string; to: string }[] = [];
+    for (const [index, conversion] of conversions.entries()) {
+      const item = yield* requireItem(index, conversion.id);
+      if (item.kind === conversion.to) {
+        throw new BatchEntryError(
+          index,
+          `${conversion.id} is already a ${item.kind}`,
+        );
+      }
+      if (conversion.to === "template" && conversion.repeatRule === undefined) {
+        throw new BatchEntryError(index, "a template needs a repeatRule");
+      }
+      if (conversion.to !== "template" && conversion.repeatRule !== undefined) {
+        throw new BatchEntryError(index, "repeatRule is only for templates");
+      }
+
+      let task: Task;
+      if (item.kind === "task") task = item.task;
+      else if (item.kind === "note") {
+        task = yield* convertNoteToTask({ noteId: item.note.id });
+      } else {
+        task = yield* createTaskFromTemplate({ taskTemplate: item.template });
+      }
+
+      let id = task.id;
+      if (conversion.to === "note") {
+        id = (yield* convertTaskToNote({ taskId: task.id })).id;
+      } else if (conversion.to === "template") {
+        const now = Date.now();
+        id = (yield* createTaskTemplateFromTask({
+          task,
+          now,
+          data: {
+            ...(task.nature === undefined ? {} : { nature: task.nature }),
+            repeatRule: conversion.repeatRule!,
+            repeatRuleDtStart: now,
+          },
+        })).id;
+      }
+      converted.push({ from: conversion.id, to: id });
+    }
+    return converted;
   },
 });
