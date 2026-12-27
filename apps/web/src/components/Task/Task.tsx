@@ -1,3 +1,4 @@
+import { taskDoneFeedback } from "@/lib/taskDoneFeedback";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import invariant from "tiny-invariant";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
@@ -347,6 +348,7 @@ export const PreloadedTaskComp = ({
       const [upKey, downKey] = getDOMSiblings(focusableItemKey);
 
       const taskState = item.state;
+      if (taskState === "todo") taskDoneFeedback();
       await dispatch(toggleTaskState({ taskId: taskId }));
       captureWebAnalytics({
         name: taskState === "todo" ? "task_completed" : "task_reopened",

@@ -62,15 +62,31 @@ export function CheckboxComp({
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) {
+  // Pop only when it becomes checked while shown, not for rows that mount done.
+  const [wasChecked, setWasChecked] = useState(checked);
+  const [animate, setAnimate] = useState(false);
+  if (checked !== wasChecked) {
+    setWasChecked(checked);
+    if (checked) setAnimate(true);
+  }
+
   return (
     <Checkbox.Root
       defaultChecked
-      className="flex size-4 items-center justify-center rounded-sm bg-input-bg ring-1 ring-ring mt-0.5 transition-all hover:ring-ring-hover data-[checked]:bg-input-checked data-[checked]:ring-input-checked flex-shrink-0 cursor-pointer"
+      className={clsx(
+        "flex size-4 items-center justify-center rounded-sm bg-input-bg ring-1 ring-ring mt-0.5 transition-all hover:ring-ring-hover data-[checked]:bg-input-checked data-[checked]:ring-input-checked flex-shrink-0 cursor-pointer",
+        animate && "data-[checked]:motion-safe:animate-check-pop",
+      )}
       tabIndex={-1}
       checked={checked}
       onCheckedChange={onChange}
     >
-      <Checkbox.Indicator className="flex text-white data-[unchecked]:hidden">
+      <Checkbox.Indicator
+        className={clsx(
+          "flex text-white data-[unchecked]:hidden",
+          animate && "motion-safe:animate-check-draw",
+        )}
+      >
         <CheckIcon className="size-2.5" />
       </Checkbox.Indicator>
     </Checkbox.Root>

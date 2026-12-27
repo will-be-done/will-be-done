@@ -1,3 +1,4 @@
+import { taskDoneFeedback } from "@/lib/taskDoneFeedback";
 import { useState, useCallback } from "react";
 import { Calendar, Clock, RefreshCw, Repeat2, StickyNote } from "lucide-react";
 import { format } from "date-fns";
@@ -127,6 +128,7 @@ export function TaskBody({
   }, [templateId, dispatch, withUndo]);
 
   const handleToggleState = useCallback(() => {
+    if (task.state === "todo") taskDoneFeedback();
     void (async () => {
       await dispatch(toggleTaskState({ taskId }));
       captureWebAnalytics({

@@ -1,3 +1,4 @@
+import { taskDoneFeedback } from "@/lib/taskDoneFeedback";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { draggable } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import {
@@ -299,7 +300,10 @@ export function MindmapNodeCard({
         {task && (
           <CheckboxComp
             checked={isDone}
-            onChange={() => void dispatch(toggleTaskState({ taskId: task.id }))}
+            onChange={() => {
+              if (!isDone) taskDoneFeedback();
+              void dispatch(toggleTaskState({ taskId: task.id }));
+            }}
           />
         )}
         {note && (

@@ -1,3 +1,4 @@
+import { taskDoneFeedback } from "@/lib/taskDoneFeedback";
 import { type RefObject, useMemo, useState } from "react";
 import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
 import {
@@ -298,18 +299,17 @@ export function useMindmapActions({
             const task = latestTask(ref.id);
             return task ? [task] : [];
           });
-          void dispatch(
-            setListItemsTaskState({
-              listItems: items,
-              state: tasks.some((task) => task.state === "todo")
-                ? "done"
-                : "todo",
-            }),
-          );
+          const state = tasks.some((task) => task.state === "todo")
+            ? "done"
+            : "todo";
+          if (state === "done") taskDoneFeedback();
+          void dispatch(setListItemsTaskState({ listItems: items, state }));
           return;
         }
         const task = taskOf(id);
-        if (task) void dispatch(toggleTaskState({ taskId: task.id }));
+        if (!task) return;
+        if (task.state === "todo") taskDoneFeedback();
+        void dispatch(toggleTaskState({ taskId: task.id }));
       },
       moveInTree: (id, direction) => {
         const move = treeMoveOf(latestRef.current.index, id, direction);

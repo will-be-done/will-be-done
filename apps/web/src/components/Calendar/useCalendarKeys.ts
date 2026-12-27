@@ -1,3 +1,4 @@
+import { taskDoneFeedback } from "@/lib/taskDoneFeedback";
 import { useEffect } from "react";
 import { addDays, parse } from "date-fns";
 import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
@@ -244,9 +245,10 @@ export function useCalendarKeys({
       if (event.isProjected) return;
 
       if (e.code === "Space") {
-        return run(
-          () => void dispatch(toggleTaskState({ taskId: event.taskId })),
-        );
+        return run(() => {
+          if (!event.isDone) taskDoneFeedback();
+          void dispatch(toggleTaskState({ taskId: event.taskId }));
+        });
       }
       if (removeKeys.has(e.code)) {
         return run(() => {

@@ -1,3 +1,4 @@
+import { taskDoneFeedback } from "@/lib/taskDoneFeedback";
 import { useMemo } from "react";
 import { useAsyncDispatch, useSelectAsync } from "@will-be-done/hyperdb/react";
 import {
@@ -226,6 +227,7 @@ export const useSelectionActions = () => {
         )
           ? "done"
           : "todo";
+        if (state === "done") taskDoneFeedback();
         await dispatch(
           setListItemsTaskState({ listItems: keys.map(toRef), state }),
         );
