@@ -1,5 +1,7 @@
 import "dotenv/config";
 import { Context, Effect, Layer, Schema } from "effect";
+import { parseSignInConfig } from "./sso/config";
+import { parseGoogleConfig } from "./sso/googleConfig";
 
 const optionalString = Schema.optional(Schema.String);
 const nonEmptyTrimmed = Schema.Trim.check(Schema.isMinLength(1));
@@ -128,8 +130,13 @@ export const parseEnvConfig = (env: NodeJS.ProcessEnv) => {
     );
   }
 
+  const google = parseGoogleConfig(parsed);
+
   return {
     ...parsed,
+    google,
+    // WBD_OIDC_* and WBD_PASSWORD_LOGIN; per-provider keys are dynamic.
+    signIn: parseSignInConfig(env, google !== null),
     WBD_DB_PATH: parsed.WBD_DB_PATH ?? `${parsed.WBD_STORAGE_PATH}/db`,
     WBD_ATTACHMENTS_PATH:
       parsed.WBD_ATTACHMENTS_PATH ?? `${parsed.WBD_STORAGE_PATH}/attachments`,

@@ -161,8 +161,8 @@ pnpm openapi:check
 CI regenerates it from `openapi.json` and fails when the committed client is
 stale.
 
-## Google sign-in
+## Sign-in providers
 
-Follow [Enable Google sign-in](../../docs/google-auth.md) to configure Google
-signup, login, and account linking for web and desktop. Google sign-in is disabled
-until all three `WBD_GOOGLE_*` variables are set.
+Follow [Sign-in providers](../../docs/sign-in-providers.md) to configure Google
+or your own OIDC identity provider (Authentik, Pocket ID, Authelia, Keycloak)
+for signup, login, and account linking. Each is off until its variables are set.

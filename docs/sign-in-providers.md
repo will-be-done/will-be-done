@@ -1,4 +1,35 @@
-# Enable Google sign-in
+# Sign-in providers
+
+Users can sign in with Google or with an OpenID Connect identity provider the
+server's admin runs. Both run on one flow (`apps/api/src/sso`), and the server
+can turn password sign-in off.
+
+## How it works
+
+- An identity is `(issuer, subject)` in the main DB's `user_identities`, never
+  an email or a provider slug, so renaming a slug or removing and re-adding a
+  provider keeps users' accounts. Its ID is a hash of the pair, so two accounts
+  racing to link one identity cannot both win. An account holds at most one
+  identity per issuer. Google links used to live on `users.googleSubject`;
+  startup moves them (`migrateGoogleIdentities`).
+- Flows live in `sign_in_flows`, bound to their provider. Desktop and iOS open
+  the launch URL in the system browser and get the result on a loopback
+  listener at `/google-auth`; every provider uses that path because installed
+  builds listen on it.
+- Installed desktop and iOS builds only open launch URLs they allowlist.
+  Builds that accept `/api/auth/oidc/<id>/launch` set `oidcSignIn` on their
+  bridge; the web app hides OIDC buttons on older ones and asks for an update.
+- An email that matches an account without this identity links only when the
+  IdP vouches for it (`email_verified`, or a Gmail/Workspace address for
+  Google) and the provider allows it: `WBD_OIDC_<ID>_LINK_BY_EMAIL=true`, or
+  password login is off. Otherwise someone who can set that email in an IdP
+  would take over the account.
+- With `WBD_PASSWORD_LOGIN=false` the server refuses password login, signup,
+  and reset; the password only confirms connecting and disconnecting providers.
+  A user without one sets it once in Account settings, and a forgotten one
+  cannot be replaced. Disconnecting needs another connected provider.
+
+## Enable Google sign-in
 
 Configure one Google OAuth web client for each deployment. The same client supports
 browser, desktop, and iOS sign-in. Desktop opens Google in the system browser and
@@ -94,3 +125,55 @@ automatically.
 If Google reports a redirect URI mismatch, compare its registered URI with
 the domain where sign-in started plus `/api/auth/google/callback`. Check the hostname,
 port, protocol, and trailing path exactly.
+
+## Enable an OIDC provider
+
+1. Create a confidential OAuth client in the IdP with the authorization code
+   flow, the `openid email profile` scopes, and this redirect URI, where
+   `<id>` is the provider's slug below:
+
+   ```text
+   https://todo.example.com/api/auth/oidc/<id>/callback
+   ```
+
+   The server authenticates with `client_secret_basic` and always sends PKCE.
+
+2. Set these variables on the API process. Slugs are lowercase letters, digits,
+   and underscores; the variables use the slug in upper case:
+
+   ```sh
+   WBD_OIDC_PROVIDERS=authentik
+   WBD_OIDC_PUBLIC_APP_URL=https://todo.example.com
+   WBD_OIDC_AUTHENTIK_ISSUER=https://auth.example.com/application/o/will-be-done/
+   WBD_OIDC_AUTHENTIK_CLIENT_ID=...
+   WBD_OIDC_AUTHENTIK_CLIENT_SECRET=...
+   WBD_OIDC_AUTHENTIK_NAME=Authentik       # button label, defaults to the slug
+   WBD_OIDC_AUTHENTIK_SIGNUP=true          # create accounts; default true
+   WBD_OIDC_AUTHENTIK_LINK_BY_EMAIL=false  # default false
+   ```
+
+   The issuer must match the IdP's discovery document exactly, including a
+   trailing slash. It must use HTTPS except on localhost. Missing variables
+   stop the API at startup; an unreachable IdP does not, and its discovery is
+   retried on the next sign-in. Callback failures are logged as
+   `[Sign-in] <id> callback failed`.
+
+Issuers and client settings per IdP:
+
+- **Authentik**: an OAuth2/OpenID provider with client type Confidential.
+  Issuer `https://<host>/application/o/<application slug>/`.
+- **Pocket ID**: an OIDC client with the callback URL. Issuer is the Pocket ID
+  URL, `https://<host>`.
+- **Authelia**: a client under `identity_providers.oidc.clients` with
+  `token_endpoint_auth_method: client_secret_basic` and the three scopes.
+  Issuer is the Authelia URL. Authelia sends the email only from userinfo,
+  which the server reads.
+- **Keycloak**: an OpenID Connect client with Client authentication on and the
+  standard flow. Issuer `https://<host>/realms/<realm>`.
+
+## Turn password sign-in off
+
+Set `WBD_PASSWORD_LOGIN=false` with Google or at least one OIDC provider
+configured. Existing password users get in by signing in with an IdP whose
+verified email matches their account, or by connecting the IdP in Account
+settings before the switch. API tokens and MCP keep working.

@@ -55,6 +55,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             serverOrigin: \(origin),
             runGoogleAuth: (url) => call("runGoogleAuth", { url }),
             cancelGoogleAuth: (flowId) => call("cancelGoogleAuth", { flowId }),
+            oidcSignIn: true,
             updateWebApp: () => call("updateWebApp"),
             changeServer: () => call("changeServer"),
             publishWidget: (snapshot) => call("publishWidget", { snapshot }),

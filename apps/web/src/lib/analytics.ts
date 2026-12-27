@@ -10,7 +10,7 @@ export type TaskCreationLocation =
   | "stash"
   | "calendar";
 
-/** Where a Google sign-in or account link was started. */
+/** Where a provider sign-in or account link was started. */
 export type GoogleAuthSource = "login" | "signup" | "account_settings";
 
 export type WebAnalyticsEvent =
@@ -36,12 +36,13 @@ export type WebAnalyticsEvent =
     }
   | {
       name: "google_auth_started";
-      properties: { source: GoogleAuthSource };
+      properties: { source: GoogleAuthSource; provider: "google" | "oidc" };
     }
   | {
       name: "google_auth_failed";
       properties: {
         source: GoogleAuthSource;
+        provider: "google" | "oidc";
         reason: "popup_blocked" | "google_error" | "expired" | "request_failed";
       };
     }

@@ -1,16 +1,18 @@
 // OAuth authorization codes and launch credentials must not enter telemetry.
-function isGoogleAuthUrl(value: string): boolean {
+function isSignInUrl(value: string): boolean {
   try {
-    return new URL(value, "https://redaction.invalid").pathname.startsWith(
-      "/api/auth/google/",
+    const { pathname } = new URL(value, "https://redaction.invalid");
+    return (
+      pathname.startsWith("/api/auth/google/") ||
+      pathname.startsWith("/api/auth/oidc/")
     );
   } catch {
     return false;
   }
 }
 
-export function redactGoogleAuthUrl(value: string): string {
-  if (!isGoogleAuthUrl(value)) return value;
+export function redactSignInUrl(value: string): string {
+  if (!isSignInUrl(value)) return value;
   if (!/^https?:\/\//i.test(value)) return value.split(/[?#]/, 1)[0];
   const url = new URL(value);
   url.search = "";
@@ -18,14 +20,14 @@ export function redactGoogleAuthUrl(value: string): string {
   return url.toString();
 }
 
-export function redactGoogleAuthRequest(request?: {
+export function redactSignInRequest(request?: {
   url?: string;
   query_string?: unknown;
   cookies?: unknown;
   headers?: Record<string, string>;
 }) {
-  if (!request?.url || !isGoogleAuthUrl(request.url)) return;
-  request.url = redactGoogleAuthUrl(request.url);
+  if (!request?.url || !isSignInUrl(request.url)) return;
+  request.url = redactSignInUrl(request.url);
   request.query_string = undefined;
   request.cookies = undefined;
   for (const key of Object.keys(request.headers ?? {})) {
@@ -33,7 +35,7 @@ export function redactGoogleAuthRequest(request?: {
   }
 }
 
-export function redactGoogleAuthSpanData(
+export function redactSignInSpanData(
   data?: Record<string, unknown>,
   requestUrl?: string,
 ) {
@@ -46,9 +48,9 @@ export function redactGoogleAuthSpanData(
     "http.route",
   ];
   if (
-    !(requestUrl && isGoogleAuthUrl(requestUrl)) &&
+    !(requestUrl && isSignInUrl(requestUrl)) &&
     !urlKeys.some(
-      (key) => typeof data[key] === "string" && isGoogleAuthUrl(data[key]),
+      (key) => typeof data[key] === "string" && isSignInUrl(data[key]),
     )
   )
     return;
@@ -56,7 +58,7 @@ export function redactGoogleAuthSpanData(
     if (typeof data[key] === "string") {
       const value = data[key];
       data[key] = /^[a-z][a-z\d+.-]*:/i.test(value)
-        ? redactGoogleAuthUrl(value)
+        ? redactSignInUrl(value)
         : value.split(/[?#]/, 1)[0];
     }
   }

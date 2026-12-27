@@ -40,13 +40,15 @@ import {
 } from "./email/service";
 
 import type { FeedbackService } from "./email/feedback";
-import { googleRouter } from "./google/router";
+import { signInRouter } from "./sso/router";
+import { identitiesOfUser, setConfirmationPassword } from "./sso/actions";
+import { googleIssuer } from "./sso/tables";
+import { noSignInProviders, type SignInProviders } from "./sso/registry";
 import type { Context } from "effect";
 import { calendarsRouter } from "./calendars/router";
 import { sharingRouter } from "./sharing/router";
 import { authenticateGuest } from "./sharing/guests";
 import type { CalendarServices } from "./calendars/scheduler";
-import type { GoogleService } from "./google/service";
 
 const CAPTCHA_VERIFICATION_TIMEOUT_MS = 10_000;
 
@@ -57,7 +59,7 @@ export interface AppRouterDependencies {
   accountEmail?: AccountEmailService;
   // Set when WBD_FEEDBACK_EMAIL and email delivery are configured.
   feedback?: FeedbackService;
-  google?: GoogleService;
+  signIn?: SignInProviders;
   // Absent when calendar connections are turned off.
   calendars?: Context.Context<CalendarServices>;
   // Set when WBD_UNSPLASH_ACCESS_KEY is configured.
@@ -70,10 +72,19 @@ export function createAppRouter({
   analytics = noopBackendAnalytics,
   accountEmail,
   feedback,
-  google,
+  signIn = noSignInProviders,
   calendars,
   dailyBackgroundEnabled = false,
 }: AppRouterDependencies) {
+  const { passwordLogin } = signIn.rules;
+  const requirePasswordLogin = () => {
+    if (!passwordLogin)
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message:
+          "This server signs in only through its sign-in providers, not with a password.",
+      });
+  };
   const checkDatabaseAccess = async (
     dbId: string,
     dbType: "user" | "space",
@@ -94,7 +105,7 @@ export function createAppRouter({
   };
 
   return router({
-    google: googleRouter(mainDB, google, analytics),
+    signIn: signInRouter(mainDB, signIn, analytics),
     calendars: calendarsRouter(mainDB, calendars, (spaceId, userId, write) =>
       checkDatabaseAccess(spaceId, "space", userId, write),
     ),
@@ -112,7 +123,13 @@ export function createAppRouter({
     }),
     getAuthConfig: publicProcedure.query(() => ({
       emailEnabled: accountEmail?.enabled ?? false,
-      googleEnabled: Boolean(google),
+      googleEnabled: signIn.byId.has("google"),
+      providers: [...signIn.byId.values()].map(({ definition }) => ({
+        id: definition.id,
+        kind: definition.kind,
+        name: definition.policy.name,
+      })),
+      passwordLogin,
       feedbackEnabled: Boolean(feedback),
     })),
     sendFeedback: protectedProcedure
@@ -136,14 +153,49 @@ export function createAppRouter({
         getUserById({ id: ctx.user.id }),
       );
       if (!user) throw new TRPCError({ code: "UNAUTHORIZED" });
+      const identities = await selectAsync(mainDB, {
+        selector: identitiesOfUser,
+        args: { userId: user.id },
+      });
+      // Configured providers, plus Google while connected so it can be dropped.
+      const connections = [
+        ...[...signIn.byId.values()].map(({ definition }) => ({
+          provider: definition.id,
+          issuer: definition.policy.issuer,
+        })),
+        ...(signIn.byId.has("google")
+          ? []
+          : [{ provider: "google", issuer: googleIssuer }]),
+      ].flatMap(({ provider, issuer }) => {
+        const identity = identities.find((row) => row.issuer === issuer);
+        return identity ? [{ provider, email: identity.email }] : [];
+      });
       return {
         id: user.id,
         email: user.email,
         emailVerifiedAt: user.emailVerifiedAt ?? null,
         hasPassword: Boolean(user.password),
-        googleEmail: user.googleEmail ?? null,
+        connections,
       };
     }),
+    setConfirmationPassword: protectedProcedure
+      .input(z.object({ password: z.string().min(8).max(1024) }))
+      .use(enforceRateLimit("signInAuth"))
+      .mutation(async ({ ctx, input }) => {
+        if (passwordLogin)
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "Use the emailed password setup link to set a password.",
+          });
+        return asyncDispatch(
+          mainDB,
+          setConfirmationPassword({
+            userId: ctx.user.id,
+            hashedPassword: await Bun.password.hash(input.password),
+            now: Date.now(),
+          }),
+        );
+      }),
     requestEmailVerification: protectedProcedure
       .use(enforceRateLimit("accountEmailSend"))
       .mutation(({ ctx }) =>
@@ -179,9 +231,10 @@ export function createAppRouter({
     requestPasswordReset: publicProcedure
       .input(z.object({ email: z.email() }))
       .use(enforceRateLimit("accountEmailSend"))
-      .mutation(({ input }) =>
-        requireAccountEmail(accountEmail).requestReset(input.email),
-      ),
+      .mutation(({ input }) => {
+        requirePasswordLogin();
+        return requireAccountEmail(accountEmail).requestReset(input.email);
+      }),
     resetPassword: publicProcedure
       .input(
         z.object({
@@ -190,9 +243,13 @@ export function createAppRouter({
         }),
       )
       .use(enforceRateLimit("accountEmailConsume"))
-      .mutation(({ input }) =>
-        requireAccountEmail(accountEmail).reset(input.token, input.password),
-      ),
+      .mutation(({ input }) => {
+        requirePasswordLogin();
+        return requireAccountEmail(accountEmail).reset(
+          input.token,
+          input.password,
+        );
+      }),
     onChangesAvailable: publicProcedure
       .input(
         z.object({
@@ -395,6 +452,7 @@ export function createAppRouter({
       )
       .use(enforceRateLimit("register"))
       .mutation(async (opts) => {
+        requirePasswordLogin();
         const { email, password, captchaToken } = opts.input;
         const requestId = opts.ctx.requestId ?? "internal";
         const requestStartedAt = performance.now();
@@ -492,6 +550,7 @@ export function createAppRouter({
       )
       .use(enforceRateLimit("login"))
       .mutation(async (opts) => {
+        requirePasswordLogin();
         const { email, password } = opts.input;
         const user =
           (await asyncDispatch(mainDB, getUserByEmail({ email }))) ??
