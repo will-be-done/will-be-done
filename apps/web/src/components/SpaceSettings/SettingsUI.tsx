@@ -28,7 +28,7 @@ export function SettingsRow({
   description,
   children,
 }: {
-  title: string;
+  title: React.ReactNode;
   description?: React.ReactNode;
   children?: React.ReactNode;
 }) {

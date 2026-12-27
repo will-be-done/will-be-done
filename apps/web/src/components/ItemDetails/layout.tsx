@@ -1,15 +1,27 @@
+import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
+import {
+  setListItemsSensitive,
+  type Note,
+  type Task,
+  type TaskTemplate,
+} from "@will-be-done/slices/space";
+import { Eye, EyeOff } from "lucide-react";
+import { Sensitive } from "@/components/Sensitive/Sensitive";
 import { useDetailsVariant } from "./detailsVariant";
 
 export function ItemDetailsLayout({
-  title,
+  item,
+  title: titleNode,
   properties,
-  checklist,
-  description,
-  attachments,
+  checklist: checklistNode,
+  description: descriptionNode,
+  attachments: attachmentsNode,
   comments,
-  actions,
+  actions: actionsNode,
   children,
 }: {
+  // An item that can be marked sensitive; its content blurs until clicked.
+  item?: Task | TaskTemplate | Note;
   title: React.ReactNode;
   properties: React.ReactNode;
   checklist?: React.ReactNode;
@@ -20,6 +32,45 @@ export function ItemDetailsLayout({
   children?: React.ReactNode;
 }) {
   const variant = useDetailsVariant();
+  const dispatch = useAsyncDispatch();
+  const conceal = (node: React.ReactNode) =>
+    item && node ? (
+      <Sensitive id={item.id} sensitive={item.sensitive}>
+        {node}
+      </Sensitive>
+    ) : (
+      node
+    );
+  const title = conceal(titleNode);
+  const checklist = conceal(checklistNode);
+  const description = conceal(descriptionNode);
+  const attachments = conceal(attachmentsNode);
+  const actions = item ? (
+    <>
+      {actionsNode}
+      <DetailsAction
+        icon={
+          item.sensitive ? (
+            <Eye className="h-3 w-3" />
+          ) : (
+            <EyeOff className="h-3 w-3" />
+          )
+        }
+        onClick={() =>
+          void dispatch(
+            setListItemsSensitive({
+              listItems: [{ id: item.id, modelType: item.type }],
+              sensitive: !item.sensitive,
+            }),
+          )
+        }
+      >
+        {item.sensitive ? "Unmark sensitive" : "Mark sensitive"}
+      </DetailsAction>
+    </>
+  ) : (
+    actionsNode
+  );
 
   if (variant === "panel") {
     return (

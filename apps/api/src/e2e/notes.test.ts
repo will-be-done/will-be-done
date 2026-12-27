@@ -63,12 +63,18 @@ test("covers every note operation and both conversions", async () => {
 
   const updated = await coverOperation(
     "updateNote",
-    updateNote(space.id, note.id, { content: "Agenda and outcomes" }, options),
+    updateNote(
+      space.id,
+      note.id,
+      { content: "Agenda and outcomes", sensitive: true },
+      options,
+    ),
     200,
   );
   expect(updated.data.note).toMatchObject({
     title: "Meeting notes",
     content: "Agenda and outcomes",
+    sensitive: true,
   });
 
   const destination = expectResponseStatus(

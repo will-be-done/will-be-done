@@ -5,6 +5,7 @@ import { GoogleMark } from "./GoogleSignIn";
 import { ChangeEmailForm } from "./ChangeEmailForm";
 import { useTRPC } from "@/lib/trpc";
 import { useGoogleFlow } from "@/hooks/useGoogleFlow";
+import { SensitiveEmail } from "@/components/Sensitive/Sensitive";
 
 export function AccountSettings() {
   const trpc = useTRPC();
@@ -81,7 +82,9 @@ export function AccountSettings() {
             {user.emailVerifiedAt ? "Email confirmed" : "Email not confirmed"}
           </span>
         </div>
-        <p className="break-all text-[15px] text-white">{user.email}</p>
+        <p className="break-all text-[15px] text-white">
+          <SensitiveEmail email={user.email} />
+        </p>
         <ChangeEmailForm
           confirmed={Boolean(user.emailVerifiedAt)}
           emailEnabled={Boolean(config.data?.emailEnabled)}
@@ -117,9 +120,13 @@ export function AccountSettings() {
           <h2 className="font-semibold text-white">Google</h2>
         </div>
         <p className="break-all text-slate-400">
-          {user.googleEmail
-            ? `Connected as ${user.googleEmail}`
-            : "Connect Google to sign in to this account."}
+          {user.googleEmail ? (
+            <>
+              Connected as <SensitiveEmail email={user.googleEmail} />
+            </>
+          ) : (
+            "Connect Google to sign in to this account."
+          )}
         </p>
         {!user.googleEmail && !config.data?.googleEnabled && (
           <p className="text-slate-400">
@@ -131,9 +138,15 @@ export function AccountSettings() {
         )}
         {google.readyEmail && (
           <p>
-            Connect <strong className="break-all">{google.readyEmail}</strong>{" "}
-            to <strong className="break-all">{user.email}</strong>? Your app
-            email stays the same.
+            Connect{" "}
+            <strong className="break-all">
+              <SensitiveEmail email={google.readyEmail} />
+            </strong>{" "}
+            to{" "}
+            <strong className="break-all">
+              <SensitiveEmail email={user.email} />
+            </strong>
+            ? Your app email stays the same.
           </p>
         )}
         {showGoogleAction && (

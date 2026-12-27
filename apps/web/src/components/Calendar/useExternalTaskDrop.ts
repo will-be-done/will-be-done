@@ -36,6 +36,7 @@ const toEvent = (
     // Never equal to a calendar date, so any drop schedules the task.
     date: "",
     title: richTextMarkdownToPlainText(task?.title ?? "", "title"),
+    ...(task?.sensitive ? { sensitiveId: task.id } : {}),
     nature: task?.nature,
     projectColor: dragged?.projectColor ?? null,
     time: null,

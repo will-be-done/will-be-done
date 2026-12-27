@@ -3166,6 +3166,8 @@ export type ListTasks200TasksItem = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: ListTasks200TasksItemNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /** ID of the AI assistant that created it for that user; null when a person did */
@@ -3364,6 +3366,8 @@ export type ListScheduledTasks200TasksItem = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: ListScheduledTasks200TasksItemNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /** ID of the AI assistant that created it for that user; null when a person did */
@@ -3520,6 +3524,8 @@ export type ListSectionItems200ItemsItem =
       /** Parent project section identifier */
       projectSectionId: string;
       nature: "red" | "green" | "unknown";
+      /** Blurred in the apps until clicked */
+      sensitive: boolean;
       /** ID of the user who created it; null when unknown */
       createdBy: string | null;
       /** ID of the AI assistant that created it for that user; null when a person did */
@@ -3553,6 +3559,8 @@ export type ListSectionItems200ItemsItem =
       /** Parent project section identifier */
       projectSectionId: string;
       nature: "red" | "green" | "unknown";
+      /** Blurred in the apps until clicked */
+      sensitive: boolean;
       repeatRule: string;
       /**
        * @minimum 0
@@ -3585,6 +3593,8 @@ export type ListSectionItems200ItemsItem =
       content?: string;
       /** Parent project section identifier */
       projectSectionId: string;
+      /** Blurred in the apps until clicked */
+      sensitive: boolean;
       /** ID of the user who created it; null when unknown */
       createdBy: string | null;
       /** ID of the AI assistant that created it for that user; null when a person did */
@@ -3741,6 +3751,8 @@ export type CreateSectionTaskBody = {
   title: string;
   content?: string;
   nature?: CreateSectionTaskBodyNature;
+  /** Blurred in the apps until clicked */
+  sensitive?: boolean;
   /**
    * Estimated duration in whole minutes
    * @minimum 1
@@ -3785,6 +3797,8 @@ export type CreateSectionTask201Task = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: CreateSectionTask201TaskNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /** ID of the AI assistant that created it for that user; null when a person did */
@@ -3971,6 +3985,8 @@ export type GetTask200Task = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: GetTask200TaskNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /** ID of the AI assistant that created it for that user; null when a person did */
@@ -4127,6 +4143,8 @@ export type UpdateTaskBody = {
   content?: string | null;
   state?: UpdateTaskBodyState;
   nature?: UpdateTaskBodyNature;
+  /** Blurred in the apps until clicked */
+  sensitive?: boolean;
   /** Time on the current schedule date; the task must be scheduled */
   scheduledTime?: string | null;
   durationMinutes?: number | null;
@@ -4167,6 +4185,8 @@ export type UpdateTask200Task = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: UpdateTask200TaskNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /** ID of the AI assistant that created it for that user; null when a person did */
@@ -4592,6 +4612,8 @@ export type ScheduleTask200Task = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: ScheduleTask200TaskNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /** ID of the AI assistant that created it for that user; null when a person did */
@@ -4811,6 +4833,8 @@ export type MoveTask200Task = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: MoveTask200TaskNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /** ID of the AI assistant that created it for that user; null when a person did */
@@ -5026,6 +5050,8 @@ export type ListDailyLists200DailyListsItemItemsItem = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: ListDailyLists200DailyListsItemItemsItemNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /** ID of the AI assistant that created it for that user; null when a person did */
@@ -5211,6 +5237,8 @@ export type ListDailyListItems200ItemsItem = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: ListDailyListItems200ItemsItemNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /** ID of the AI assistant that created it for that user; null when a person did */
@@ -5382,6 +5410,8 @@ export type CreateTaskTemplateBody = {
   title: string;
   content?: string | null;
   nature?: CreateTaskTemplateBodyNature;
+  /** Blurred in the apps until clicked */
+  sensitive?: boolean;
   /**
    * RFC 5545 recurrence rule
    * @minLength 1
@@ -5423,6 +5453,8 @@ export type CreateTaskTemplate201Template = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: CreateTaskTemplate201TemplateNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   repeatRule: string;
   /**
    * @minimum 0
@@ -5597,6 +5629,8 @@ export type GetTaskTemplate200Template = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: GetTaskTemplate200TemplateNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   repeatRule: string;
   /**
    * @minimum 0
@@ -5741,6 +5775,8 @@ export type UpdateTaskTemplateBody = {
   title?: string;
   content?: string | null;
   nature?: UpdateTaskTemplateBodyNature;
+  /** Blurred in the apps until clicked */
+  sensitive?: boolean;
   /**
    * RFC 5545 recurrence rule
    * @minLength 1
@@ -5780,6 +5816,8 @@ export type UpdateTaskTemplate200Template = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: UpdateTaskTemplate200TemplateNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   repeatRule: string;
   /**
    * @minimum 0
@@ -6068,6 +6106,8 @@ export type MoveTaskTemplate200Template = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: MoveTaskTemplate200TemplateNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   repeatRule: string;
   /**
    * @minimum 0
@@ -6232,6 +6272,8 @@ export type ConvertTaskToTemplateBody = {
   title?: string;
   content?: string | null;
   nature?: ConvertTaskToTemplateBodyNature;
+  /** Blurred in the apps until clicked */
+  sensitive?: boolean;
   /**
    * RFC 5545 recurrence rule
    * @minLength 1
@@ -6271,6 +6313,8 @@ export type ConvertTaskToTemplate200Template = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: ConvertTaskToTemplate200TemplateNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   repeatRule: string;
   /**
    * @minimum 0
@@ -6434,6 +6478,8 @@ export type ConvertTaskTemplateToTask200Task = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: ConvertTaskTemplateToTask200TaskNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /** ID of the AI assistant that created it for that user; null when a person did */
@@ -6581,6 +6627,8 @@ export type GetNote200Note = {
   content?: string;
   /** Parent project section identifier */
   projectSectionId: string;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /** ID of the AI assistant that created it for that user; null when a person did */
@@ -6700,6 +6748,8 @@ export type UpdateNoteBody = {
   /** @minLength 1 */
   title?: string;
   content?: string;
+  /** Blurred in the apps until clicked */
+  sensitive?: boolean;
 };
 
 export type UpdateNote200NoteType =
@@ -6717,6 +6767,8 @@ export type UpdateNote200Note = {
   content?: string;
   /** Parent project section identifier */
   projectSectionId: string;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /** ID of the AI assistant that created it for that user; null when a person did */
@@ -6981,6 +7033,8 @@ export type MoveNote200Note = {
   content?: string;
   /** Parent project section identifier */
   projectSectionId: string;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /** ID of the AI assistant that created it for that user; null when a person did */
@@ -7131,6 +7185,8 @@ export type ConvertTaskToNote200Note = {
   content?: string;
   /** Parent project section identifier */
   projectSectionId: string;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /** ID of the AI assistant that created it for that user; null when a person did */
@@ -7280,6 +7336,8 @@ export type ConvertNoteToTask200Task = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: ConvertNoteToTask200TaskNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /** ID of the AI assistant that created it for that user; null when a person did */
@@ -9376,6 +9434,8 @@ export type ListStashTasks200TasksItem = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: ListStashTasks200TasksItemNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /** ID of the AI assistant that created it for that user; null when a person did */
@@ -9549,6 +9609,8 @@ export type CreateStashTaskBody = {
   title: string;
   content?: string;
   nature?: CreateStashTaskBodyNature;
+  /** Blurred in the apps until clicked */
+  sensitive?: boolean;
   /**
    * Estimated duration in whole minutes
    * @minimum 1
@@ -9593,6 +9655,8 @@ export type CreateStashTask201Task = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: CreateStashTask201TaskNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /** ID of the AI assistant that created it for that user; null when a person did */
@@ -9811,6 +9875,8 @@ export type PutTaskInStash200Task = {
   /** Parent project section identifier */
   projectSectionId: string;
   nature: PutTaskInStash200TaskNature;
+  /** Blurred in the apps until clicked */
+  sensitive: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
   /** ID of the AI assistant that created it for that user; null when a person did */
@@ -11761,6 +11827,8 @@ export type SearchSpace200ResultsItem =
       /** Parent project section identifier */
       projectSectionId: string;
       nature: "red" | "green" | "unknown";
+      /** Blurred in the apps until clicked */
+      sensitive: boolean;
       /** ID of the user who created it; null when unknown */
       createdBy: string | null;
       /** ID of the AI assistant that created it for that user; null when a person did */
@@ -11793,6 +11861,8 @@ export type SearchSpace200ResultsItem =
       content?: string;
       /** Parent project section identifier */
       projectSectionId: string;
+      /** Blurred in the apps until clicked */
+      sensitive: boolean;
       /** ID of the user who created it; null when unknown */
       createdBy: string | null;
       /** ID of the AI assistant that created it for that user; null when a person did */

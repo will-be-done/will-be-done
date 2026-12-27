@@ -14,6 +14,7 @@ import { formatDistanceToNow } from "date-fns";
 import { StickyNote } from "lucide-react";
 import { useCurrentDate } from "@/components/DaysBoard/hooks.tsx";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Sensitive } from "@/components/Sensitive/Sensitive";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -46,11 +47,16 @@ const TrashRow = ({ row, now }: { row: TrashedTask; now: number }) => {
           {isNote && (
             <StickyNote className="size-3 shrink-0 text-content-tinted" />
           )}
-          <span className="truncate">
+          <Sensitive
+            as="span"
+            id={isNote ? row.note.id : row.task.id}
+            sensitive={isNote ? row.note.sensitive : row.task.sensitive}
+            className="truncate"
+          >
             {title || (
               <span className="italic text-content-tinted">Untitled</span>
             )}
-          </span>
+          </Sensitive>
         </span>
         <span className="text-[11px] text-content-tinted/60">
           Deleted {formatDistanceToNow(row.trashedAt, { addSuffix: true })} ·{" "}

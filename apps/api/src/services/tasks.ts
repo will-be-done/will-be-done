@@ -44,6 +44,7 @@ export interface PublicTask {
   state: PublicTaskState;
   projectSectionId: string;
   nature: PublicTaskNature;
+  sensitive: boolean;
   createdBy: string | null;
   createdByAgent: string | null;
   createdAt: number;
@@ -147,6 +148,7 @@ export function toPublicTask(
     state: task.state,
     projectSectionId: task.projectSectionId,
     nature: task.nature ?? "unknown",
+    sensitive: task.sensitive ?? false,
     createdBy: task.createdBy ?? null,
     createdByAgent: task.createdByAgent ?? null,
     createdAt: task.createdAt,
@@ -183,6 +185,7 @@ export async function createSectionTask({
   title,
   content,
   nature,
+  sensitive,
   durationMinutes,
   placement = { kind: "last" },
 }: {
@@ -192,6 +195,7 @@ export async function createSectionTask({
   title: string;
   content?: string;
   nature?: PublicTaskNature;
+  sensitive?: boolean;
   durationMinutes?: number;
   placement?: Placement;
 }): Promise<PublicTask> {
@@ -214,6 +218,7 @@ export async function createSectionTask({
         title,
         ...(content === undefined ? {} : { content }),
         ...(nature === undefined ? {} : { nature }),
+        ...(sensitive === undefined ? {} : { sensitive }),
         ...(durationMinutes === undefined ? {} : { durationMinutes }),
       },
     }),
@@ -235,6 +240,7 @@ export async function updateTask({
     content?: string | null;
     state?: PublicTaskState;
     nature?: PublicTaskNature | null;
+    sensitive?: boolean;
     scheduledTime?: string | null;
     durationMinutes?: number | null;
     coverAttachmentId?: string | null;
@@ -260,6 +266,9 @@ export async function updateTask({
       ? { content: updates.content }
       : {}),
     ...(typeof updates.nature === "string" ? { nature: updates.nature } : {}),
+    ...(updates.sensitive === undefined
+      ? {}
+      : { sensitive: updates.sensitive }),
     ...(updates.state === undefined ? {} : { state: updates.state }),
     ...(updates.durationMinutes === undefined
       ? {}

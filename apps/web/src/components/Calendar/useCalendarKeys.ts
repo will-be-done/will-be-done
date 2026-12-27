@@ -9,6 +9,7 @@ import {
   scheduleTask,
   setDailyEntryTime,
   setListItemsNature,
+  setListItemsSensitive,
   stashListItems,
   type TaskNature,
   toggleTaskState,
@@ -200,6 +201,16 @@ export function useCalendarKeys({
           });
         } else if (e.code === "KeyO") {
           run(() => onCreate(event.date, adjacentTime(event, "before")));
+        } else if (e.code === "KeyH") {
+          run(
+            () =>
+              void dispatch(
+                setListItemsSensitive({
+                  listItems,
+                  sensitive: !event.sensitiveId,
+                }),
+              ),
+          );
         }
         return;
       }

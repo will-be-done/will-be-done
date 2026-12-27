@@ -17,6 +17,7 @@ export interface PublicTaskTemplate {
   content?: string;
   projectSectionId: string;
   nature: "red" | "green" | "unknown";
+  sensitive: boolean;
   repeatRule: string;
   repeatRuleDtStart: number;
   time: string | null;
@@ -33,6 +34,7 @@ export interface PublicNote {
   title: string;
   content?: string;
   projectSectionId: string;
+  sensitive: boolean;
   createdBy: string | null;
   createdByAgent: string | null;
   createdAt: number;
@@ -47,6 +49,7 @@ export function toPublicNote(note: Note): PublicNote {
     title: note.title,
     ...(note.content === undefined ? {} : { content: note.content }),
     projectSectionId: note.projectSectionId,
+    sensitive: note.sensitive ?? false,
     createdBy: note.createdBy ?? null,
     createdByAgent: note.createdByAgent ?? null,
     createdAt: note.createdAt,
@@ -63,6 +66,7 @@ export function toPublicTaskTemplate(
     ...(template.content === undefined ? {} : { content: template.content }),
     projectSectionId: template.projectSectionId,
     nature: template.nature ?? "unknown",
+    sensitive: template.sensitive ?? false,
     repeatRule: template.repeatRule,
     repeatRuleDtStart: template.repeatRuleDtStart,
     time: template.time ?? null,

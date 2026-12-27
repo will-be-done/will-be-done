@@ -5223,6 +5223,10 @@
                             "type": "string",
                             "enum": ["red", "green", "unknown"]
                           },
+                          "sensitive": {
+                            "type": "boolean",
+                            "description": "Blurred in the apps until clicked"
+                          },
                           "createdBy": {
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "ID of the user who created it; null when unknown"
@@ -5288,6 +5292,7 @@
                           "state",
                           "projectSectionId",
                           "nature",
+                          "sensitive",
                           "createdBy",
                           "createdByAgent",
                           "createdAt",
@@ -5542,6 +5547,10 @@
                             "type": "string",
                             "enum": ["red", "green", "unknown"]
                           },
+                          "sensitive": {
+                            "type": "boolean",
+                            "description": "Blurred in the apps until clicked"
+                          },
                           "createdBy": {
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "ID of the user who created it; null when unknown"
@@ -5607,6 +5616,7 @@
                           "state",
                           "projectSectionId",
                           "nature",
+                          "sensitive",
                           "createdBy",
                           "createdByAgent",
                           "createdAt",
@@ -5835,6 +5845,10 @@
                                 "type": "string",
                                 "enum": ["red", "green", "unknown"]
                               },
+                              "sensitive": {
+                                "type": "boolean",
+                                "description": "Blurred in the apps until clicked"
+                              },
                               "createdBy": {
                                 "anyOf": [
                                   { "type": "string" },
@@ -5909,6 +5923,7 @@
                               "state",
                               "projectSectionId",
                               "nature",
+                              "sensitive",
                               "createdBy",
                               "createdByAgent",
                               "createdAt",
@@ -5940,6 +5955,10 @@
                               "nature": {
                                 "type": "string",
                                 "enum": ["red", "green", "unknown"]
+                              },
+                              "sensitive": {
+                                "type": "boolean",
+                                "description": "Blurred in the apps until clicked"
                               },
                               "repeatRule": { "type": "string" },
                               "repeatRuleDtStart": {
@@ -6000,6 +6019,7 @@
                               "title",
                               "projectSectionId",
                               "nature",
+                              "sensitive",
                               "repeatRule",
                               "repeatRuleDtStart",
                               "time",
@@ -6024,6 +6044,10 @@
                               "projectSectionId": {
                                 "type": "string",
                                 "description": "Parent project section identifier"
+                              },
+                              "sensitive": {
+                                "type": "boolean",
+                                "description": "Blurred in the apps until clicked"
                               },
                               "createdBy": {
                                 "anyOf": [
@@ -6050,6 +6074,7 @@
                               "id",
                               "title",
                               "projectSectionId",
+                              "sensitive",
                               "createdBy",
                               "createdByAgent",
                               "createdAt"
@@ -6222,6 +6247,10 @@
                     "type": "string",
                     "enum": ["red", "green", "unknown"]
                   },
+                  "sensitive": {
+                    "type": "boolean",
+                    "description": "Blurred in the apps until clicked"
+                  },
                   "durationMinutes": {
                     "type": "integer",
                     "minimum": 1,
@@ -6326,6 +6355,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked"
+                        },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
@@ -6391,6 +6424,7 @@
                         "state",
                         "projectSectionId",
                         "nature",
+                        "sensitive",
                         "createdBy",
                         "createdByAgent",
                         "createdAt",
@@ -6624,6 +6658,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked"
+                        },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
@@ -6689,6 +6727,7 @@
                         "state",
                         "projectSectionId",
                         "nature",
+                        "sensitive",
                         "createdBy",
                         "createdByAgent",
                         "createdAt",
@@ -6867,6 +6906,10 @@
                       { "type": "null" }
                     ]
                   },
+                  "sensitive": {
+                    "type": "boolean",
+                    "description": "Blurred in the apps until clicked"
+                  },
                   "scheduledTime": {
                     "description": "Time on the current schedule date; the task must be scheduled",
                     "anyOf": [
@@ -6942,6 +6985,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked"
+                        },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
@@ -7007,6 +7054,7 @@
                         "state",
                         "projectSectionId",
                         "nature",
+                        "sensitive",
                         "createdBy",
                         "createdByAgent",
                         "createdAt",
@@ -7640,6 +7688,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked"
+                        },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
@@ -7705,6 +7757,7 @@
                         "state",
                         "projectSectionId",
                         "nature",
+                        "sensitive",
                         "createdBy",
                         "createdByAgent",
                         "createdAt",
@@ -8004,6 +8057,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked"
+                        },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
@@ -8069,6 +8126,7 @@
                         "state",
                         "projectSectionId",
                         "nature",
+                        "sensitive",
                         "createdBy",
                         "createdByAgent",
                         "createdAt",
@@ -8358,6 +8416,10 @@
                                   "type": "string",
                                   "enum": ["red", "green", "unknown"]
                                 },
+                                "sensitive": {
+                                  "type": "boolean",
+                                  "description": "Blurred in the apps until clicked"
+                                },
                                 "createdBy": {
                                   "anyOf": [
                                     { "type": "string" },
@@ -8432,6 +8494,7 @@
                                 "state",
                                 "projectSectionId",
                                 "nature",
+                                "sensitive",
                                 "createdBy",
                                 "createdByAgent",
                                 "createdAt",
@@ -8667,6 +8730,10 @@
                             "type": "string",
                             "enum": ["red", "green", "unknown"]
                           },
+                          "sensitive": {
+                            "type": "boolean",
+                            "description": "Blurred in the apps until clicked"
+                          },
                           "createdBy": {
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "ID of the user who created it; null when unknown"
@@ -8732,6 +8799,7 @@
                           "state",
                           "projectSectionId",
                           "nature",
+                          "sensitive",
                           "createdBy",
                           "createdByAgent",
                           "createdAt",
@@ -8911,6 +8979,10 @@
                       { "type": "null" }
                     ]
                   },
+                  "sensitive": {
+                    "type": "boolean",
+                    "description": "Blurred in the apps until clicked"
+                  },
                   "repeatRule": {
                     "type": "string",
                     "minLength": 1,
@@ -9039,6 +9111,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked"
+                        },
                         "repeatRule": { "type": "string" },
                         "repeatRuleDtStart": {
                           "type": "integer",
@@ -9092,6 +9168,7 @@
                         "title",
                         "projectSectionId",
                         "nature",
+                        "sensitive",
                         "repeatRule",
                         "repeatRuleDtStart",
                         "time",
@@ -9323,6 +9400,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked"
+                        },
                         "repeatRule": { "type": "string" },
                         "repeatRuleDtStart": {
                           "type": "integer",
@@ -9376,6 +9457,7 @@
                         "title",
                         "projectSectionId",
                         "nature",
+                        "sensitive",
                         "repeatRule",
                         "repeatRuleDtStart",
                         "time",
@@ -9552,6 +9634,10 @@
                       { "type": "null" }
                     ]
                   },
+                  "sensitive": {
+                    "type": "boolean",
+                    "description": "Blurred in the apps until clicked"
+                  },
                   "repeatRule": {
                     "type": "string",
                     "minLength": 1,
@@ -9632,6 +9718,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked"
+                        },
                         "repeatRule": { "type": "string" },
                         "repeatRuleDtStart": {
                           "type": "integer",
@@ -9685,6 +9775,7 @@
                         "title",
                         "projectSectionId",
                         "nature",
+                        "sensitive",
                         "repeatRule",
                         "repeatRuleDtStart",
                         "time",
@@ -10111,6 +10202,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked"
+                        },
                         "repeatRule": { "type": "string" },
                         "repeatRuleDtStart": {
                           "type": "integer",
@@ -10164,6 +10259,7 @@
                         "title",
                         "projectSectionId",
                         "nature",
+                        "sensitive",
                         "repeatRule",
                         "repeatRuleDtStart",
                         "time",
@@ -10369,6 +10465,10 @@
                       { "type": "null" }
                     ]
                   },
+                  "sensitive": {
+                    "type": "boolean",
+                    "description": "Blurred in the apps until clicked"
+                  },
                   "repeatRule": {
                     "type": "string",
                     "minLength": 1,
@@ -10449,6 +10549,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked"
+                        },
                         "repeatRule": { "type": "string" },
                         "repeatRuleDtStart": {
                           "type": "integer",
@@ -10502,6 +10606,7 @@
                         "title",
                         "projectSectionId",
                         "nature",
+                        "sensitive",
                         "repeatRule",
                         "repeatRuleDtStart",
                         "time",
@@ -10707,6 +10812,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked"
+                        },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
@@ -10772,6 +10881,7 @@
                         "state",
                         "projectSectionId",
                         "nature",
+                        "sensitive",
                         "createdBy",
                         "createdByAgent",
                         "createdAt",
@@ -10973,6 +11083,10 @@
                           "type": "string",
                           "description": "Parent project section identifier"
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked"
+                        },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
@@ -10992,6 +11106,7 @@
                         "id",
                         "title",
                         "projectSectionId",
+                        "sensitive",
                         "createdBy",
                         "createdByAgent",
                         "createdAt"
@@ -11154,7 +11269,11 @@
                 "type": "object",
                 "properties": {
                   "title": { "type": "string", "minLength": 1 },
-                  "content": { "type": "string" }
+                  "content": { "type": "string" },
+                  "sensitive": {
+                    "type": "boolean",
+                    "description": "Blurred in the apps until clicked"
+                  }
                 },
                 "additionalProperties": false
               }
@@ -11200,6 +11319,10 @@
                           "type": "string",
                           "description": "Parent project section identifier"
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked"
+                        },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
@@ -11219,6 +11342,7 @@
                         "id",
                         "title",
                         "projectSectionId",
+                        "sensitive",
                         "createdBy",
                         "createdByAgent",
                         "createdAt"
@@ -11636,6 +11760,10 @@
                           "type": "string",
                           "description": "Parent project section identifier"
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked"
+                        },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
@@ -11655,6 +11783,7 @@
                         "id",
                         "title",
                         "projectSectionId",
+                        "sensitive",
                         "createdBy",
                         "createdByAgent",
                         "createdAt"
@@ -11877,6 +12006,10 @@
                           "type": "string",
                           "description": "Parent project section identifier"
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked"
+                        },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
@@ -11896,6 +12029,7 @@
                         "id",
                         "title",
                         "projectSectionId",
+                        "sensitive",
                         "createdBy",
                         "createdByAgent",
                         "createdAt"
@@ -12096,6 +12230,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked"
+                        },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
@@ -12161,6 +12299,7 @@
                         "state",
                         "projectSectionId",
                         "nature",
+                        "sensitive",
                         "createdBy",
                         "createdByAgent",
                         "createdAt",
@@ -15356,6 +15495,10 @@
                             "type": "string",
                             "enum": ["red", "green", "unknown"]
                           },
+                          "sensitive": {
+                            "type": "boolean",
+                            "description": "Blurred in the apps until clicked"
+                          },
                           "createdBy": {
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
                             "description": "ID of the user who created it; null when unknown"
@@ -15421,6 +15564,7 @@
                           "state",
                           "projectSectionId",
                           "nature",
+                          "sensitive",
                           "createdBy",
                           "createdByAgent",
                           "createdAt",
@@ -15596,6 +15740,10 @@
                     "type": "string",
                     "enum": ["red", "green", "unknown"]
                   },
+                  "sensitive": {
+                    "type": "boolean",
+                    "description": "Blurred in the apps until clicked"
+                  },
                   "durationMinutes": {
                     "type": "integer",
                     "minimum": 1,
@@ -15693,6 +15841,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked"
+                        },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
@@ -15758,6 +15910,7 @@
                         "state",
                         "projectSectionId",
                         "nature",
+                        "sensitive",
                         "createdBy",
                         "createdByAgent",
                         "createdAt",
@@ -16052,6 +16205,10 @@
                           "type": "string",
                           "enum": ["red", "green", "unknown"]
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked"
+                        },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
                           "description": "ID of the user who created it; null when unknown"
@@ -16117,6 +16274,7 @@
                         "state",
                         "projectSectionId",
                         "nature",
+                        "sensitive",
                         "createdBy",
                         "createdByAgent",
                         "createdAt",
@@ -19094,6 +19252,10 @@
                                 "type": "string",
                                 "enum": ["red", "green", "unknown"]
                               },
+                              "sensitive": {
+                                "type": "boolean",
+                                "description": "Blurred in the apps until clicked"
+                              },
                               "createdBy": {
                                 "anyOf": [
                                   { "type": "string" },
@@ -19168,6 +19330,7 @@
                               "state",
                               "projectSectionId",
                               "nature",
+                              "sensitive",
                               "createdBy",
                               "createdByAgent",
                               "createdAt",
@@ -19192,6 +19355,10 @@
                               "projectSectionId": {
                                 "type": "string",
                                 "description": "Parent project section identifier"
+                              },
+                              "sensitive": {
+                                "type": "boolean",
+                                "description": "Blurred in the apps until clicked"
                               },
                               "createdBy": {
                                 "anyOf": [
@@ -19218,6 +19385,7 @@
                               "id",
                               "title",
                               "projectSectionId",
+                              "sensitive",
                               "createdBy",
                               "createdByAgent",
                               "createdAt"

@@ -33,6 +33,7 @@ test("covers every task operation, including pagination and scheduling", async (
         title: "Task A",
         content: "Task content",
         nature: "red",
+        sensitive: true,
         placement: { kind: "last" },
       },
       options,
@@ -40,6 +41,7 @@ test("covers every task operation, including pagination and scheduling", async (
     201,
   );
   const taskA = created.data.task;
+  expect(taskA.sensitive).toBe(true);
   const taskB = expectResponseStatus(
     await createSectionTask(
       space.id,
@@ -90,7 +92,12 @@ test("covers every task operation, including pagination and scheduling", async (
     updateTask(
       space.id,
       taskA.id,
-      { title: "Updated task", content: "Updated content", nature: "green" },
+      {
+        title: "Updated task",
+        content: "Updated content",
+        nature: "green",
+        sensitive: false,
+      },
       options,
     ),
     200,
@@ -99,6 +106,7 @@ test("covers every task operation, including pagination and scheduling", async (
     title: "Updated task",
     content: "Updated content",
     nature: "green",
+    sensitive: false,
   });
 
   const destination = expectResponseStatus(

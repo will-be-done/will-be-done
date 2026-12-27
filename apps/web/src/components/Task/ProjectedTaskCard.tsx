@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils.ts";
 import { formatDuration, formatTaskTime } from "@/lib/taskTime.ts";
 import { buildFocusKey, useFocusStore } from "@/store/focusSlice.ts";
 import { ItemCover } from "@/components/Attachments/ItemCover";
+import { Sensitive } from "@/components/Sensitive/Sensitive";
 
 // A grayed, read-only preview of a Task that a template will generate later.
 // Focusing it shows the template in item details.
@@ -52,11 +53,17 @@ export const ProjectedTaskCard = ({
           : "border-content-tinted/25 hover:border-content-tinted/40",
       )}
     >
-      <ItemCover attachmentId={template.coverAttachmentId} muted />
+      <Sensitive id={template.id} sensitive={template.sensitive}>
+        <ItemCover attachmentId={template.coverAttachmentId} muted />
+      </Sensitive>
       <div className="px-2 py-2">
-        <div className="font-medium">
+        <Sensitive
+          id={template.id}
+          sensitive={template.sensitive}
+          className="font-medium"
+        >
           <RichTextView text={template.title} />
-        </div>
+        </Sensitive>
         <div className="mt-1 flex items-center gap-1.5 text-xs tabular-nums">
           <Repeat className="size-3" />
           {occurrence.time && (

@@ -4,6 +4,7 @@ import { noteById, taskById } from "@will-be-done/slices/space";
 import { StickyNote } from "lucide-react";
 import { cn } from "@/lib/utils.ts";
 import { RichTextView } from "@/components/RichText/RichTextView";
+import { Sensitive } from "@/components/Sensitive/Sensitive";
 import { ItemCover } from "@/components/Attachments/ItemCover";
 import type { LaidOutNode } from "./mindmapLayout.ts";
 import type { MindmapItem } from "./mindmapDnd.ts";
@@ -87,7 +88,9 @@ export function MindmapGhostCard({
         )}
         <div className="min-w-0 flex-1">
           {title.trim() ? (
-            <RichTextView text={title} />
+            <Sensitive id={item?.id ?? id} sensitive={item?.sensitive}>
+              <RichTextView text={title} />
+            </Sensitive>
           ) : (
             <span className="italic text-content-tinted/50">
               {kind === "task"

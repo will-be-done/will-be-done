@@ -72,6 +72,7 @@ import {
   dailyEntryType,
   projectOfProjectSectionOrDefault,
   removeFromDailyList,
+  setListItemsSensitive,
   STASH_ID,
   stashEntryType,
   stashEntryByTaskId,
@@ -87,6 +88,8 @@ import {
   updateTemplate,
 } from "@will-be-done/slices/space";
 import { useNoteConversion } from "./useNoteConversion";
+import { Sensitive } from "@/components/Sensitive/Sensitive";
+import { revealSensitive } from "@/components/Sensitive/revealStore";
 import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
 import { useUndoToast } from "@/store/undo";
 import { useAsyncSelector, useSelectAsync } from "@will-be-done/hyperdb/react";
@@ -858,6 +861,15 @@ export const PreloadedTaskComp = ({
     void noteConversion.toTask(taskId);
   }, [item, flushEditedTitle, noteConversion, taskId]);
 
+  const handleToggleSensitive = useCallback(() => {
+    void dispatch(
+      setListItemsSensitive({
+        listItems: [{ id: listItem.id, modelType: listItem.type }],
+        sensitive: !item.sensitive,
+      }),
+    );
+  }, [dispatch, item.sensitive, listItem.id, listItem.type]);
+
   const handleConvertToTemplateCancel = useCallback(() => {
     setIsRepeatModalOpen(false);
     ref.current?.focus({ preventScroll: true });
@@ -949,6 +961,12 @@ export const PreloadedTaskComp = ({
         !e.metaKey &&
         !e.altKey &&
         e.code === "KeyT";
+      const isToggleSensitive =
+        e.shiftKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        e.code === "KeyH";
 
       if (hasMultiSelection()) {
         const nature =
@@ -993,6 +1011,8 @@ export const PreloadedTaskComp = ({
           return runShortcutAction(() => void selection.unschedule());
         } else if (isStashTask) {
           return runShortcutAction(() => void selection.stash());
+        } else if (isToggleSensitive) {
+          return runShortcutAction(() => void selection.toggleSensitive());
         } else if (isMoveLeft || isMoveRight) {
           return runShortcutAction(
             () => void selection.moveColumn(isMoveLeft ? "left" : "right"),
@@ -1106,6 +1126,8 @@ export const PreloadedTaskComp = ({
         return runShortcutAction(handleConvertToTemplate, {
           skipActionsCloseAutoFocus: true,
         });
+      } else if (isToggleSensitive) {
+        return runShortcutAction(handleToggleSensitive);
       } else if (e.code === "KeyC" && noModifiers) {
         return runShortcutAction(handleAddChecklistItem, {
           skipActionsCloseAutoFocus: true,
@@ -1176,6 +1198,7 @@ export const PreloadedTaskComp = ({
       handleScheduleToday,
       handleStashTask,
       handleTick,
+      handleToggleSensitive,
       isActionsOpen,
       isDatePickerOpen,
       isFocused,
@@ -1318,6 +1341,7 @@ export const PreloadedTaskComp = ({
       onChangeDate: handleOpenSelectionDatePickerAfterActionsClose,
       onScheduleToday: () => void selection.schedule(date),
       onResetSchedule: () => void selection.unschedule(),
+      onToggleSensitive: () => void selection.toggleSensitive(),
       onMoveUp: () => void selection.moveStacked("up"),
       onMoveDown: () => void selection.moveStacked("down"),
       onMoveLeft: () => void selection.moveColumn("left"),
@@ -1409,10 +1433,11 @@ export const PreloadedTaskComp = ({
   }, []);
 
   const handleTitleFocus = useCallback(() => {
+    revealSensitive(item.id);
     removePreparedTextInput();
     setTitleCaretOffset(undefined);
     useFocusStore.getState().editByKey(focusableItemKey);
-  }, [focusableItemKey]);
+  }, [focusableItemKey, item.id]);
 
   const handleTitleBlur = useCallback(() => {
     useFocusStore.getState().resetEdit();
@@ -1591,10 +1616,12 @@ export const PreloadedTaskComp = ({
             )}
             style={tintStyle}
           >
-            <ItemCover
-              attachmentId={item.coverAttachmentId}
-              muted={isTask(item) && item.state === "done"}
-            />
+            <Sensitive id={item.id} sensitive={item.sensitive}>
+              <ItemCover
+                attachmentId={item.coverAttachmentId}
+                muted={isTask(item) && item.state === "done"}
+              />
+            </Sensitive>
             <div className="absolute right-1.5 top-1.5 z-10 h-5">
               {(isTaskTemplate(item) ||
                 isNote(item) ||
@@ -1645,6 +1672,8 @@ export const PreloadedTaskComp = ({
                   onConvertToTemplate={handleConvertToTemplate}
                   onConvertToNote={handleConvertToNote}
                   onConvertToTask={handleConvertToTask}
+                  isSensitive={!!item.sensitive}
+                  onToggleSensitive={handleToggleSensitive}
                   onAddChecklistItem={handleAddChecklistItem}
                   onMoveUp={handleMoveUp}
                   onMoveDown={handleMoveDown}
@@ -1750,24 +1779,28 @@ export const PreloadedTaskComp = ({
                   />
                 </div>
               ) : (
-                <div
+                <Sensitive
+                  id={item.id}
+                  sensitive={item.sensitive}
                   className={cn("min-h-5 cursor-default", {
                     "line-through": isTask(item) && item.state === "done",
                   })}
                 >
                   <RichTextView text={displayedTitle} />
-                </div>
+                </Sensitive>
               )}
             </div>
             {(isTask(item) || isTaskTemplate(item)) && (
-              <ChecklistItems
-                hasChecklistItems={hasCheclistItems}
-                parent={item}
-                visible={isFocused || isEditing}
-                focusableItemKey={focusableItemKey}
-                editTrigger="doubleClick"
-                onItemsRemoved={handleChecklistItemsRemoved}
-              />
+              <Sensitive id={item.id} sensitive={item.sensitive}>
+                <ChecklistItems
+                  hasChecklistItems={hasCheclistItems}
+                  parent={item}
+                  visible={isFocused || isEditing}
+                  focusableItemKey={focusableItemKey}
+                  editTrigger="doubleClick"
+                  onItemsRemoved={handleChecklistItemsRemoved}
+                />
+              </Sensitive>
             )}
           </div>
           <div
