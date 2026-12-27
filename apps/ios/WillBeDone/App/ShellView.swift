@@ -68,6 +68,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         webView.scrollView.backgroundColor = view.backgroundColor
         webView.allowsBackForwardNavigationGestures = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
+        // The page fills the screen and scrolls inside its own areas; the document must not rubber-band.
+        webView.scrollView.bounces = false
         #if DEBUG
         webView.isInspectable = true
         #endif
