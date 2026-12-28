@@ -784,6 +784,7 @@ function* generateTasksForTemplateIds({
         fromParentType: taskTemplateType,
         toParentId: task.id,
         toParentType: taskType,
+        stableIds: true,
       });
       yield* createEntryInDailyList({
         taskId: task.id,
