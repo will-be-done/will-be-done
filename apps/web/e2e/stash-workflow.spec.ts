@@ -276,3 +276,27 @@ test("stashes a task and keeps it available across Today and Inbox", async ({
   await expect(dailyTaskItem(page, taskTitle)).toHaveCount(0);
   await expect(stashTaskItem(page, taskTitle)).toBeVisible();
 });
+
+test.describe("on a phone", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test("shows the stash under today's tasks", async ({ page }) => {
+    const spaceName = uniqueE2EName("E2E Phone Stash Space");
+    const title = uniqueE2EName("E2E phone stash task");
+
+    await signupUser(page);
+    await createSpace(page, spaceName);
+    await openSpace(page, spaceName);
+    await createTodayTask(page, title);
+    await openTaskActions(page, title);
+    await page.getByRole("menuitem", { name: /stash task/i }).click();
+
+    await expect(
+      page.getByTestId("stash-section").getByText(title),
+    ).toBeVisible();
+  });
+});

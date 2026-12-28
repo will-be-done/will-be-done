@@ -46,7 +46,8 @@ import {
   type ElementDropTargetEventBasePayload,
 } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element";
-import { Stash } from "@/components/Stash/Stash.tsx";
+import { Stash, StashSection } from "@/components/Stash/Stash.tsx";
+import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useStashDesktopOffset } from "@/components/Stash/useStashDesktopOffset.ts";
 import { captureWebAnalytics } from "@/lib/analytics";
 import { DayEventsStrip } from "@/components/ExternalEvents/ExternalEventChip.tsx";
@@ -375,6 +376,8 @@ export const DateView = ({ selectedDate }: { selectedDate: Date }) => {
     [dispatch, select],
   );
 
+  const isMobile = useIsMobile();
+
   return (
     <div
       {...backdropProps(background)}
@@ -413,6 +416,7 @@ export const DateView = ({ selectedDate }: { selectedDate: Date }) => {
               nextDate={nextDate}
             />
           )}
+          {isMobile && <StashSection />}
         </div>
       </ScrollArea>
     </div>

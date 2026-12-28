@@ -112,7 +112,8 @@ export async function loadEditorCode(page: Page) {
 }
 
 export async function createTodayTask(page: Page, title: string) {
-  await page.getByRole("button", { name: "Add task" }).click();
+  // Phones also show the stash below the day, with its own "Add task".
+  await page.getByRole("button", { name: "Add task" }).first().click();
   await page.getByLabel("Edit task title").fill(title);
   await page.keyboard.press("Enter");
 
