@@ -1,4 +1,5 @@
-import { wasJustCompleted } from "@/lib/taskDoneFeedback";
+import { burstFrom } from "@/lib/confetti";
+import { claimCompletionBurst, wasJustCompleted } from "@/lib/taskDoneFeedback";
 import {
   type ComponentProps,
   type MouseEvent,
@@ -76,8 +77,15 @@ export function CheckboxComp({
     if (checked) setAnimate(true);
   }
 
+  const rootRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!checked || !taskId || !rootRef.current) return;
+    if (claimCompletionBurst(taskId)) burstFrom(rootRef.current);
+  }, [checked, taskId]);
+
   return (
     <Checkbox.Root
+      ref={rootRef}
       defaultChecked
       className={clsx(
         "flex size-4 items-center justify-center rounded-sm bg-input-bg ring-1 ring-ring mt-0.5 transition-all hover:ring-ring-hover data-[checked]:bg-input-checked data-[checked]:ring-input-checked flex-shrink-0 cursor-pointer",

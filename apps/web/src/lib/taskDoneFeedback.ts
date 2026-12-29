@@ -78,11 +78,24 @@ export function wasJustCompleted(taskId: string) {
   return at !== undefined && performance.now() - at < 1000;
 }
 
+const burstClaimed = new Set<string>();
+
+// True once per completion, so a task shown twice, or a row that remounts,
+// bursts a single time.
+export function claimCompletionBurst(taskId: string) {
+  if (!wasJustCompleted(taskId) || burstClaimed.has(taskId)) return false;
+  burstClaimed.add(taskId);
+  return true;
+}
+
 function taskDoneFeedback(taskIds: string[]) {
   const now = performance.now();
   for (const [id, at] of completedAt)
     if (now - at >= 1000) completedAt.delete(id);
-  for (const id of taskIds) completedAt.set(id, now);
+  for (const id of taskIds) {
+    completedAt.set(id, now);
+    burstClaimed.delete(id);
+  }
   try {
     if (window.mobileShell?.haptic) window.mobileShell.haptic().catch(() => {});
     else navigator.vibrate?.(10);
