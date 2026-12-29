@@ -1,4 +1,4 @@
-import { taskDoneFeedback } from "@/lib/taskDoneFeedback";
+import { useTaskDoneFeedback } from "@/lib/taskDoneFeedback";
 import { useMemo } from "react";
 import { useAsyncDispatch, useSelectAsync } from "@will-be-done/hyperdb/react";
 import {
@@ -93,6 +93,7 @@ const focusPastSelection = (keys: FocusKey[]) => {
 
 export const useSelectionActions = () => {
   const dispatch = useAsyncDispatch();
+  const taskDoneFeedback = useTaskDoneFeedback();
   const select = useSelectAsync();
   const deleteWithUndo = useUndoToast();
 
@@ -349,7 +350,7 @@ export const useSelectionActions = () => {
         refocus();
       },
     };
-  }, [dispatch, select, deleteWithUndo]);
+  }, [dispatch, select, deleteWithUndo, taskDoneFeedback]);
 };
 
 // Drag data of an item dragged as part of a multi-selection.

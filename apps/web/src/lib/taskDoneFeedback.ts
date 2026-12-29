@@ -1,9 +1,14 @@
 import { useSyncExternalStore } from "react";
+import { useCanEditSpace } from "@/components/spaceRoleContext";
 
 const SOUND_KEY = "will-be-done:task-done-sound";
 const SOUND_CHANGED = "will-be-done:task-done-sound-changed";
 
+// Holds the choice for this session when storage is unavailable.
+let unsavedSoundEnabled: boolean | undefined;
+
 export function getTaskDoneSoundEnabled(): boolean {
+  if (unsavedSoundEnabled !== undefined) return unsavedSoundEnabled;
   try {
     return localStorage.getItem(SOUND_KEY) !== "false";
   } catch {
@@ -14,8 +19,9 @@ export function getTaskDoneSoundEnabled(): boolean {
 export function setTaskDoneSoundEnabled(enabled: boolean) {
   try {
     localStorage.setItem(SOUND_KEY, String(enabled));
+    unsavedSoundEnabled = undefined;
   } catch {
-    // The switch still flips for this session.
+    unsavedSoundEnabled = enabled;
   }
   window.dispatchEvent(new Event(SOUND_CHANGED));
 }
@@ -66,9 +72,7 @@ function playTick() {
   }
 }
 
-// Call from the user's gesture, before awaiting the write: browsers only let
-// audio start inside one, and the feedback should land with the tap.
-export function taskDoneFeedback() {
+function taskDoneFeedback() {
   try {
     if (window.mobileShell?.haptic) window.mobileShell.haptic().catch(() => {});
     else navigator.vibrate?.(10);
@@ -76,4 +80,13 @@ export function taskDoneFeedback() {
   } catch {
     // Feedback is best effort.
   }
+}
+
+const noFeedback = () => {};
+
+// Call the result from the user's gesture, before awaiting the write: browsers
+// only let audio start inside one, and the feedback should land with the tap.
+// Viewers get none, since their write is refused.
+export function useTaskDoneFeedback(): () => void {
+  return useCanEditSpace() ? taskDoneFeedback : noFeedback;
 }

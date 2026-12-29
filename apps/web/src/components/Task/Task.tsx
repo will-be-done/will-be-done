@@ -1,4 +1,4 @@
-import { taskDoneFeedback } from "@/lib/taskDoneFeedback";
+import { useTaskDoneFeedback } from "@/lib/taskDoneFeedback";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import invariant from "tiny-invariant";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
@@ -215,6 +215,7 @@ export const PreloadedTaskComp = ({
   isOnTimeline?: boolean;
 }) => {
   const dispatch = useAsyncDispatch();
+  const taskDoneFeedback = useTaskDoneFeedback();
   const deleteWithUndo = useUndoToast();
 
   const taskId = item.id;
@@ -396,7 +397,15 @@ export const PreloadedTaskComp = ({
         useFocusStore.getState().focusByKey(upKey!);
       }
     })();
-  }, [dispatch, focusableItemKey, isFocused, item, select, taskId]);
+  }, [
+    dispatch,
+    focusableItemKey,
+    isFocused,
+    item,
+    select,
+    taskId,
+    taskDoneFeedback,
+  ]);
 
   const handleDelete = useCallback(() => {
     const [upKey, downKey] = getDOMSiblings(focusableItemKey);

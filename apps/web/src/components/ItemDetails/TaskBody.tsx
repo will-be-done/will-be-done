@@ -1,4 +1,4 @@
-import { taskDoneFeedback } from "@/lib/taskDoneFeedback";
+import { useTaskDoneFeedback } from "@/lib/taskDoneFeedback";
 import { useState, useCallback } from "react";
 import { Calendar, Clock, RefreshCw, Repeat2, StickyNote } from "lucide-react";
 import { format } from "date-fns";
@@ -67,6 +67,7 @@ export function TaskBody({
   replaceItem?: ReplaceItem;
 }) {
   const dispatch = useAsyncDispatch();
+  const taskDoneFeedback = useTaskDoneFeedback();
   const withUndo = useUndoToast();
   const taskId = task.id;
   const openProject = useOpenProject();
@@ -141,7 +142,7 @@ export function TaskBody({
         },
       });
     })();
-  }, [dispatch, task.createdAt, task.state, taskId]);
+  }, [dispatch, task.createdAt, task.state, taskId, taskDoneFeedback]);
 
   const handleRepeatConfirm = useCallback(
     (ruleString: string) => {

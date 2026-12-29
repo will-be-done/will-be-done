@@ -1,4 +1,4 @@
-import { taskDoneFeedback } from "@/lib/taskDoneFeedback";
+import { useTaskDoneFeedback } from "@/lib/taskDoneFeedback";
 import { type RefObject, useMemo, useState } from "react";
 import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
 import {
@@ -81,6 +81,7 @@ export function useMindmapActions({
   editNode: (node: MindmapNode) => void;
 }) {
   const dispatch = useAsyncDispatch();
+  const taskDoneFeedback = useTaskDoneFeedback();
   const withUndo = useUndoToast();
 
   // The node whose item is being moved to another project, with the items of
@@ -466,6 +467,7 @@ export function useMindmapActions({
       },
     };
   }, [
+    taskDoneFeedback,
     withUndo,
     dispatch,
     editNode,

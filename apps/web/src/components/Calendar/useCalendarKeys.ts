@@ -1,4 +1,4 @@
-import { taskDoneFeedback } from "@/lib/taskDoneFeedback";
+import { useTaskDoneFeedback } from "@/lib/taskDoneFeedback";
 import { useEffect } from "react";
 import { addDays, parse } from "date-fns";
 import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
@@ -95,6 +95,7 @@ export function useCalendarKeys({
   onCreate: DayActions["onCreate"];
 }) {
   const dispatch = useAsyncDispatch();
+  const taskDoneFeedback = useTaskDoneFeedback();
   const deleteWithUndo = useUndoToast();
 
   // On the window, so the keys still work after a dialog drops DOM focus.
@@ -275,6 +276,7 @@ export function useCalendarKeys({
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, [
+    taskDoneFeedback,
     view,
     days,
     eventsByDate,
