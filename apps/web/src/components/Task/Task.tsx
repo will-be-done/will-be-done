@@ -342,14 +342,13 @@ export const PreloadedTaskComp = ({
     titleEditorRef.current?.flush();
   }, []);
 
-  const handleTick = useCallback(() => {
+  const toggleTask = useCallback(() => {
     if (!isTask(item)) return;
 
     void (async () => {
       const [upKey, downKey] = getDOMSiblings(focusableItemKey);
 
       const taskState = item.state;
-      if (taskState === "todo") taskDoneFeedback([taskId]);
       await dispatch(toggleTaskState({ taskId: taskId }));
       captureWebAnalytics({
         name: taskState === "todo" ? "task_completed" : "task_reopened",
@@ -397,15 +396,12 @@ export const PreloadedTaskComp = ({
         useFocusStore.getState().focusByKey(upKey!);
       }
     })();
-  }, [
-    dispatch,
-    focusableItemKey,
-    isFocused,
-    item,
-    select,
-    taskId,
-    taskDoneFeedback,
-  ]);
+  }, [dispatch, focusableItemKey, isFocused, item, select, taskId]);
+
+  const handleTick = useCallback(() => {
+    if (isTask(item) && item.state === "todo") taskDoneFeedback([taskId]);
+    toggleTask();
+  }, [item, taskId, taskDoneFeedback, toggleTask]);
 
   const handleDelete = useCallback(() => {
     const [upKey, downKey] = getDOMSiblings(focusableItemKey);
@@ -1734,7 +1730,7 @@ export const PreloadedTaskComp = ({
                   <CheckboxComp
                     checked={item.state === "done"}
                     taskId={item.id}
-                    onChange={handleTick}
+                    onChange={toggleTask}
                   />
                 </div>
               )}

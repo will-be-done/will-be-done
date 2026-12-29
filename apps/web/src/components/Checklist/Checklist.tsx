@@ -1,5 +1,11 @@
 import { burstFrom } from "@/lib/confetti";
-import { claimCompletionBurst, wasJustCompleted } from "@/lib/taskDoneFeedback";
+import { useCanEditSpace } from "@/components/spaceRoleContext";
+import {
+  claimCompletionBurst,
+  forgetCompletion,
+  useTaskDoneFeedback,
+  wasJustCompleted,
+} from "@/lib/taskDoneFeedback";
 import {
   type ComponentProps,
   type MouseEvent,
@@ -57,16 +63,30 @@ import { RichTextView } from "@/components/RichText/RichTextView";
 import { viewTextOffset } from "@/components/RichText/caret";
 import { useSavedRichText } from "@/components/RichText/useSavedRichText";
 
+// Long enough for the pop and most of the burst before the row moves away.
+const COMMIT_DELAY_MS = 500;
+
 export function CheckboxComp({
-  checked,
+  checked: committed,
   onChange,
   taskId,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
-  // Lets a row remounted by its completion still pop.
+  // Lets a row remounted by its completion still pop, and makes a click play
+  // the completion before the task moves.
   taskId?: string;
 }) {
+  const taskDoneFeedback = useTaskDoneFeedback();
+  const canEdit = useCanEditSpace();
+  const [pending, setPending] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const checked = committed || pending;
+  const committedRef = useRef(committed);
+  useEffect(() => {
+    committedRef.current = committed;
+  }, [committed]);
+
   // Pop only when it becomes checked, not for rows that were already done.
   const [wasChecked, setWasChecked] = useState(checked);
   const [animate, setAnimate] = useState(
@@ -83,6 +103,29 @@ export function CheckboxComp({
     if (claimCompletionBurst(taskId)) burstFrom(rootRef.current);
   }, [checked, taskId]);
 
+  const handleChange = (next: boolean) => {
+    if (!taskId) return onChange(next);
+    if (pending) {
+      clearTimeout(timerRef.current);
+      setPending(false);
+      return;
+    }
+    if (!next) return onChange(next);
+
+    taskDoneFeedback([taskId]);
+    if (!canEdit || matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return onChange(next);
+    setPending(true);
+    // Not cleared on unmount: the completion must land even if the row goes.
+    timerRef.current = setTimeout(() => {
+      // The pop has played; a row remounted by the move should not replay it.
+      forgetCompletion(taskId);
+      // onChange toggles, so skip it if a shortcut completed the task meanwhile.
+      if (!committedRef.current) onChange(true);
+      setPending(false);
+    }, COMMIT_DELAY_MS);
+  };
+
   return (
     <Checkbox.Root
       ref={rootRef}
@@ -93,7 +136,7 @@ export function CheckboxComp({
       )}
       tabIndex={-1}
       checked={checked}
-      onCheckedChange={onChange}
+      onCheckedChange={handleChange}
     >
       <Checkbox.Indicator
         className={clsx(

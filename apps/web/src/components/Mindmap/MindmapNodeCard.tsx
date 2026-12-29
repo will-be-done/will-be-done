@@ -1,4 +1,3 @@
-import { useTaskDoneFeedback } from "@/lib/taskDoneFeedback";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { draggable } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import {
@@ -96,7 +95,6 @@ export function MindmapNodeCard({
   startEditing?: boolean;
 }) {
   const dispatch = useAsyncDispatch();
-  const taskDoneFeedback = useTaskDoneFeedback();
   const { id, focusKey } = entry;
   const ref = useRef<HTMLDivElement | null>(null);
   const isFocused = useFocusStore(
@@ -303,7 +301,6 @@ export function MindmapNodeCard({
             checked={isDone}
             taskId={task.id}
             onChange={() => {
-              if (!isDone) taskDoneFeedback([task.id]);
               void dispatch(toggleTaskState({ taskId: task.id }));
             }}
           />

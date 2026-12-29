@@ -78,6 +78,10 @@ export function wasJustCompleted(taskId: string) {
   return at !== undefined && performance.now() - at < 1000;
 }
 
+export function forgetCompletion(taskId: string) {
+  completedAt.delete(taskId);
+}
+
 const burstClaimed = new Set<string>();
 
 // True once per completion, so a task shown twice, or a row that remounts,
