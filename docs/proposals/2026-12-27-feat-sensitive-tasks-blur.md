@@ -17,7 +17,9 @@ blurred until clicked, and want emails blurred everywhere they appear.
 - Emails shown in the web/desktop app are blurred with the same click to
   reveal: account settings, the verification reminder, members and invites,
   creator and comment author labels, the invite page.
-- v1 API and MCP: `sensitive` on task, template and note reads and writes.
+- v1 API: `sensitive` on task, template and note reads and writes. MCP:
+  `create_tasks` and `update_tasks` set it and task lines show it; MCP has no
+  note or template writes, so it stops there.
 
 Out of scope: mindmap topics, encryption or hiding content from
 the server or from other members, a global "blur everything" mode.

@@ -32,11 +32,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
-import {
-  setListItemsSensitive,
-  type MindmapTreeNode,
-} from "@will-be-done/slices/space";
+import type { MindmapTreeNode } from "@will-be-done/slices/space";
 import { useIsMobile } from "@/hooks/use-mobile.ts";
 import type { MindmapNodeActions } from "./MindmapNodeCard.tsx";
 import { useOpenItemPage } from "@/components/ItemPage/useOpenItemPage.ts";
@@ -71,7 +67,6 @@ export function MindmapNodeMenu({
   const isDone = task?.state === "done";
   const isMobile = useIsMobile();
   const openItemPage = useOpenItemPage();
-  const dispatch = useAsyncDispatch();
 
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
@@ -174,16 +169,7 @@ export function MindmapNodeMenu({
                   <Unlink />
                   Unlink, keep as topic
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() =>
-                    void dispatch(
-                      setListItemsSensitive({
-                        listItems: [{ id: item.id, modelType: item.type }],
-                        sensitive: !item.sensitive,
-                      }),
-                    )
-                  }
-                >
+                <DropdownMenuItem onSelect={() => actions.toggleSensitive(id)}>
                   {item.sensitive ? <Eye /> : <EyeOff />}
                   {item.sensitive ? "Unmark sensitive" : "Mark sensitive"}
                 </DropdownMenuItem>

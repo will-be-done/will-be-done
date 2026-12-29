@@ -10,6 +10,7 @@ import { formatDuration, formatTaskTime } from "@/lib/taskTime.ts";
 import { buildFocusKey, useFocusStore } from "@/store/focusSlice.ts";
 import { ItemCover } from "@/components/Attachments/ItemCover";
 import { Sensitive } from "@/components/Sensitive/Sensitive";
+import { useIsConcealed } from "@/components/Sensitive/revealStore";
 
 // A grayed, read-only preview of a Task that a template will generate later.
 // Focusing it shows the template in item details.
@@ -25,6 +26,7 @@ export const ProjectedTaskCard = ({
   // The template id keeps item details working; the occurrence id keeps keys
   // unique when a template occurs several times in view (even on one day).
   const focusKey = buildFocusKey(template.id, taskTemplateType, occurrence.id);
+  const concealed = useIsConcealed(template.id, template.sensitive);
   const isFocused = useFocusStore(
     (s) => !s.isFocusDisabled && s.focusItemKey === focusKey,
   );
@@ -36,7 +38,11 @@ export const ProjectedTaskCard = ({
       // Keyboard moves and drops must skip it: it is not a real list item.
       data-ignore-drop
       tabIndex={0}
-      title={richTextMarkdownToPlainText(template.title, "title")}
+      title={
+        concealed
+          ? undefined
+          : richTextMarkdownToPlainText(template.title, "title")
+      }
       onClick={() => useFocusStore.getState().focusByKey(focusKey, true)}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;

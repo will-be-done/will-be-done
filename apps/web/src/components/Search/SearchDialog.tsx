@@ -384,6 +384,7 @@ function HitRow({
               ? hit.task.sensitive
               : hit.type === "note" && hit.note.sensitive
           }
+          className="truncate"
         >
           <Title
             title={title}

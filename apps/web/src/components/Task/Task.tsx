@@ -1433,11 +1433,11 @@ export const PreloadedTaskComp = ({
   }, []);
 
   const handleTitleFocus = useCallback(() => {
-    revealSensitive(item.id);
+    if (item.sensitive) revealSensitive(item.id);
     removePreparedTextInput();
     setTitleCaretOffset(undefined);
     useFocusStore.getState().editByKey(focusableItemKey);
-  }, [focusableItemKey, item.id]);
+  }, [focusableItemKey, item.id, item.sensitive]);
 
   const handleTitleBlur = useCallback(() => {
     useFocusStore.getState().resetEdit();

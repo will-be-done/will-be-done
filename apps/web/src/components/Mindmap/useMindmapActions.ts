@@ -20,6 +20,7 @@ import {
   removeFromDailyList,
   scheduleListItems,
   scheduleTask,
+  setListItemsSensitive,
   setListItemsTaskState,
   stashListItems,
   STASH_ID,
@@ -310,6 +311,25 @@ export function useMindmapActions({
         }
         const task = taskOf(id);
         if (task) void dispatch(toggleTaskState({ taskId: task.id }));
+      },
+      toggleSensitive: (id) => {
+        const item = itemOf(id);
+        const refs =
+          selectedItemsWith(id) ??
+          (item ? [{ id: item.id, modelType: item.type }] : []);
+        if (refs.length === 0) return;
+        const ids = new Set(refs.map((ref) => ref.id));
+        // Marked unless every item already is, as in a list.
+        const anyPlain = [...latestRef.current.index.nodes.values()].some(
+          (entry) => {
+            if (entry.kind !== "node") return false;
+            const shown = entry.tree.task ?? entry.tree.note;
+            return !!shown && ids.has(shown.id) && !shown.sensitive;
+          },
+        );
+        void dispatch(
+          setListItemsSensitive({ listItems: refs, sensitive: anyPlain }),
+        );
       },
       moveInTree: (id, direction) => {
         const move = treeMoveOf(latestRef.current.index, id, direction);

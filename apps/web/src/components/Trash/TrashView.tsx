@@ -52,6 +52,7 @@ const TrashRow = ({ row, now }: { row: TrashedTask; now: number }) => {
             id={isNote ? row.note.id : row.task.id}
             sensitive={isNote ? row.note.sensitive : row.task.sensitive}
             className="truncate"
+            focusable
           >
             {title || (
               <span className="italic text-content-tinted">Untitled</span>

@@ -69,16 +69,18 @@ export function MindmapGhostCard({
         borderColor: branchColor(layout.branch),
       }}
     >
-      <ItemCover
-        attachmentId={
-          item ? item.coverAttachmentId : tree?.node.coverAttachmentId
-        }
-        muted={item?.type === "task" && item.state === "done"}
-        className={cn(
-          "aspect-[3/1] max-h-20 w-auto min-w-44",
-          nodeCoverClass(layout.depth),
-        )}
-      />
+      <Sensitive id={item?.id ?? id} sensitive={item?.sensitive}>
+        <ItemCover
+          attachmentId={
+            item ? item.coverAttachmentId : tree?.node.coverAttachmentId
+          }
+          muted={item?.type === "task" && item.state === "done"}
+          className={cn(
+            "aspect-[3/1] max-h-20 w-auto min-w-44",
+            nodeCoverClass(layout.depth),
+          )}
+        />
+      </Sensitive>
       <div className="flex items-start gap-2">
         {kind === "task" && (
           <span className="mt-0.5 size-4 shrink-0 rounded border border-content-tinted/60" />

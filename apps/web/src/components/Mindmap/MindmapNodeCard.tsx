@@ -56,6 +56,7 @@ export type MindmapNodeActions = {
   trashItem: (id: string) => void;
   toggleCollapsed: (id: string) => void;
   toggleTask: (id: string) => void;
+  toggleSensitive: (id: string) => void;
   // A topic left empty after editing is discarded, like an empty new task.
   discardIfEmpty: (id: string, refocus: boolean) => void;
   register: (id: string, element: HTMLElement | null) => void;
