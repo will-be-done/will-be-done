@@ -54,6 +54,21 @@ import {
 } from "@/components/Attachments/attachmentFiles";
 import { pastedFiles } from "@/components/RichText/filePaste";
 
+// The desktop app's back and forward; its toolbar buttons are in SpaceNavLinks.
+const desktopHistoryDirectionOf = (e: KeyboardEvent) => {
+  if (e.shiftKey || e.repeat) return undefined;
+  if (isApple) {
+    if (!e.metaKey || e.altKey || e.ctrlKey) return undefined;
+    if (e.code === "BracketLeft") return "back";
+    if (e.code === "BracketRight") return "forward";
+    return undefined;
+  }
+  if (!e.altKey || e.metaKey || e.ctrlKey) return undefined;
+  if (e.code === "ArrowLeft") return "back";
+  if (e.code === "ArrowRight") return "forward";
+  return undefined;
+};
+
 const hasEditHistoryMenu = () => !!window.desktopApi?.onEditHistory;
 
 export function GlobalListener() {
@@ -147,8 +162,9 @@ export function GlobalListener() {
       // If it's an input, return early
       if (isInput) return;
 
-      // Ctrl/Cmd combos move items; the item handlers own them.
-      if (e.ctrlKey || e.metaKey) return;
+      // Ctrl/Cmd combos move items; the item handlers own them. Alt+arrows
+      // go back and forward in the desktop app.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       const isUp = e.code === "ArrowUp" || e.code == "KeyK";
       const isDown = e.code === "ArrowDown" || e.code == "KeyJ";
@@ -225,6 +241,23 @@ export function GlobalListener() {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("focus", handleFocus);
     };
+  }, []);
+
+  useEffect(() => {
+    if (!window.desktopApi) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if (e.target instanceof Element && isInputElement(e.target)) return;
+      const direction = desktopHistoryDirectionOf(e);
+      if (!direction) return;
+
+      e.preventDefault();
+      if (direction === "back") window.history.back();
+      else window.history.forward();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
   useEffect(

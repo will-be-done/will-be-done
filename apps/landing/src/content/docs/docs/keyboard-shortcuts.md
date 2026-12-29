@@ -221,6 +221,12 @@ space, use the keys, or use the toolbar above the description.
 | `Mod+Alt+C`     | ` ``` `      | Code block    |
 |                 | `---`        | Divider       |
 
+## Desktop back and forward
+
+The desktop app has back and forward arrows next to the view tabs. Outside a
+text field, press `Cmd+[` and `Cmd+]` on macOS, or `Alt+ArrowLeft` and
+`Alt+ArrowRight` on Windows and Linux.
+
 ## Desktop quick add
 
 With the desktop app running, press `Cmd+Shift+A` on macOS or `Ctrl+Shift+A`
