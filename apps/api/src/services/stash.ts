@@ -153,6 +153,7 @@ export async function createStashTask({
   title,
   content,
   nature,
+  sensitive,
   durationMinutes,
   placement = { kind: "first" },
 }: {
@@ -161,6 +162,7 @@ export async function createStashTask({
   title: string;
   content?: string;
   nature?: PublicTaskNature;
+  sensitive?: boolean;
   durationMinutes?: number;
   placement?: Placement;
 }): Promise<PublicTask> {
@@ -181,6 +183,7 @@ export async function createStashTask({
         title,
         ...(content === undefined ? {} : { content }),
         ...(nature === undefined ? {} : { nature }),
+        ...(sensitive === undefined ? {} : { sensitive }),
         ...(durationMinutes === undefined ? {} : { durationMinutes }),
       },
     }),

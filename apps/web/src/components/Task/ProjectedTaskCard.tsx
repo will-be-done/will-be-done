@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils.ts";
 import { formatDuration, formatTaskTime } from "@/lib/taskTime.ts";
 import { buildFocusKey, useFocusStore } from "@/store/focusSlice.ts";
 import { ItemCover } from "@/components/Attachments/ItemCover";
+import { Sensitive } from "@/components/Sensitive/Sensitive";
+import { useIsConcealed } from "@/components/Sensitive/revealStore";
 
 // A grayed, read-only preview of a Task that a template will generate later.
 // Focusing it shows the template in item details.
@@ -24,6 +26,7 @@ export const ProjectedTaskCard = ({
   // The template id keeps item details working; the occurrence id keeps keys
   // unique when a template occurs several times in view (even on one day).
   const focusKey = buildFocusKey(template.id, taskTemplateType, occurrence.id);
+  const concealed = useIsConcealed(template.id, template.sensitive);
   const isFocused = useFocusStore(
     (s) => !s.isFocusDisabled && s.focusItemKey === focusKey,
   );
@@ -35,7 +38,11 @@ export const ProjectedTaskCard = ({
       // Keyboard moves and drops must skip it: it is not a real list item.
       data-ignore-drop
       tabIndex={0}
-      title={richTextMarkdownToPlainText(template.title, "title")}
+      title={
+        concealed
+          ? undefined
+          : richTextMarkdownToPlainText(template.title, "title")
+      }
       onClick={() => useFocusStore.getState().focusByKey(focusKey, true)}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
@@ -52,11 +59,17 @@ export const ProjectedTaskCard = ({
           : "border-content-tinted/25 hover:border-content-tinted/40",
       )}
     >
-      <ItemCover attachmentId={template.coverAttachmentId} muted />
+      <Sensitive id={template.id} sensitive={template.sensitive}>
+        <ItemCover attachmentId={template.coverAttachmentId} muted />
+      </Sensitive>
       <div className="px-2 py-2">
-        <div className="font-medium">
+        <Sensitive
+          id={template.id}
+          sensitive={template.sensitive}
+          className="font-medium"
+        >
           <RichTextView text={template.title} />
-        </div>
+        </Sensitive>
         <div className="mt-1 flex items-center gap-1.5 text-xs tabular-nums">
           <Repeat className="size-3" />
           {occurrence.time && (

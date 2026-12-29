@@ -40,6 +40,8 @@ export const tasksTable = defineTable("tasks", {
   coverAttachmentId: v
     .optional(v.union(v.string(), v.null()))
     .with(undoIgnore()),
+  // Blurred on screen until clicked; absent means false.
+  sensitive: v.optional(v.boolean()),
   createdBy: v.optional(v.string()),
   createdByAgent: v.optional(v.string()),
 })
@@ -86,6 +88,8 @@ export const taskTemplatesTable = defineTable("task_templates", {
   coverAttachmentId: v
     .optional(v.union(v.string(), v.null()))
     .with(undoIgnore()),
+  // Blurred on screen until clicked; absent means false.
+  sensitive: v.optional(v.boolean()),
   createdBy: v.optional(v.string()),
   createdByAgent: v.optional(v.string()),
 })
@@ -110,6 +114,8 @@ export const notesTable = defineTable("notes", {
   coverAttachmentId: v
     .optional(v.union(v.string(), v.null()))
     .with(undoIgnore()),
+  // Blurred on screen until clicked; absent means false.
+  sensitive: v.optional(v.boolean()),
   createdBy: v.optional(v.string()),
   createdByAgent: v.optional(v.string()),
 })
@@ -119,6 +125,10 @@ registerSpaceSyncableTable(notesTable, noteType);
 registerRichTextFields(notesTable.tableName, itemRichTextFields);
 export type Note = ExtractSchema<typeof notesTable>;
 export const isNote = isObjectType<Note>(noteType);
+
+// Carries the flag to a row that replaces or is generated from another.
+export const keepSensitive = ({ sensitive }: { sensitive?: boolean }) =>
+  sensitive ? { sensitive: true } : {};
 
 export const projectType = "project";
 export const projectsTable = defineTable("projects", {
@@ -374,6 +384,8 @@ export const mindmapNodesTable = defineTable("mindmap_nodes", {
   coverAttachmentId: v
     .optional(v.union(v.string(), v.null()))
     .with(undoIgnore()),
+  // A topic's; task and note nodes follow their item. Absent means false.
+  sensitive: v.optional(v.boolean()),
   collapsed: v.boolean(),
   createdAt: v.number(),
   createdBy: v.optional(v.string()),

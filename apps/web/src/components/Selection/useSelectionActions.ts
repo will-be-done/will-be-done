@@ -17,6 +17,7 @@ import {
   pasteListItemCopies,
   scheduleListItems,
   setListItemsNature,
+  setListItemsSensitive,
   setListItemsTaskState,
   stashEntriesByTaskIds,
   stashEntryType,
@@ -228,6 +229,20 @@ export const useSelectionActions = () => {
           : "todo";
         await dispatch(
           setListItemsTaskState({ listItems: keys.map(toRef), state }),
+        );
+      },
+
+      toggleSensitive: async () => {
+        const listItems = selectedKeysInOrder().map(toRef);
+        const items = await select({
+          selector: itemsOfListItems,
+          args: { listItems },
+        });
+        await dispatch(
+          setListItemsSensitive({
+            listItems,
+            sensitive: items.some((item) => !item.sensitive),
+          }),
         );
       },
 

@@ -19,6 +19,7 @@ import { useFocusStore } from "@/store/focusSlice.ts";
 import { CheckboxComp, ChecklistItems } from "@/components/Checklist/Checklist";
 import { RichTextEditor } from "@/components/RichText/LazyRichTextEditor";
 import { RichTextView } from "@/components/RichText/RichTextView";
+import { Sensitive } from "@/components/Sensitive/Sensitive";
 import { viewTextOffset } from "@/components/RichText/caret";
 import { useSavedRichText } from "@/components/RichText/useSavedRichText";
 import { useAttachFiles } from "@/components/Attachments/attachmentFiles";
@@ -55,6 +56,7 @@ export type MindmapNodeActions = {
   trashItem: (id: string) => void;
   toggleCollapsed: (id: string) => void;
   toggleTask: (id: string) => void;
+  toggleSensitive: (id: string) => void;
   // A topic left empty after editing is discarded, like an empty new task.
   discardIfEmpty: (id: string, refocus: boolean) => void;
   register: (id: string, element: HTMLElement | null) => void;
@@ -127,6 +129,8 @@ export function MindmapNodeCard({
   const task = entry.kind === "node" ? entry.tree.task : undefined;
   const note = entry.kind === "node" ? entry.tree.note : undefined;
   const item = task ?? note;
+  // What the card shows: a topic's own flag, or its item's.
+  const shown = item ?? node;
   const hasChildren = entry.kind === "node" && entry.tree.children.length > 0;
   // Like the center topic, a floating root stays a topic and never collapses.
   const isFloating = entry.kind === "node" && entry.parentId === null;
@@ -286,15 +290,17 @@ export function MindmapNodeCard({
           : undefined,
       }}
     >
-      <ItemCover
-        attachmentId={item ? item.coverAttachmentId : node.coverAttachmentId}
-        muted={isDone}
-        previewParent={attachmentParent}
-        className={cn(
-          "aspect-[3/1] max-h-20 w-auto min-w-44",
-          nodeCoverClass(layout.depth),
-        )}
-      />
+      <Sensitive id={item?.id ?? id} sensitive={shown.sensitive}>
+        <ItemCover
+          attachmentId={item ? item.coverAttachmentId : node.coverAttachmentId}
+          muted={isDone}
+          previewParent={attachmentParent}
+          className={cn(
+            "aspect-[3/1] max-h-20 w-auto min-w-44",
+            nodeCoverClass(layout.depth),
+          )}
+        />
+      </Sensitive>
       <div className="flex items-start gap-2">
         {task && (
           <CheckboxComp
@@ -323,41 +329,47 @@ export function MindmapNodeCard({
             useFocusStore.getState().editByKey(focusKey);
           }}
         >
-          {isEditing ? (
-            <div className="min-w-12">
-              <RichTextEditor
-                kind="title"
-                doc={doc}
-                text={text}
-                onSave={saveDoc}
-                onExit={handleExit}
-                onBlur={handleBlur}
-                required={!!item}
-                attachFiles={attachFiles}
-                autoFocus
-                caretOffset={caretOffset}
-                placeholder={placeholder}
-                ariaLabel={
-                  entry.kind === "root" ? "Edit central topic" : "Edit topic"
-                }
-              />
-            </div>
-          ) : text.trim() ? (
-            <RichTextView text={text} />
-          ) : (
-            <span className="italic text-content-tinted/50">{placeholder}</span>
-          )}
+          <Sensitive id={item?.id ?? id} sensitive={shown.sensitive}>
+            {isEditing ? (
+              <div className="min-w-12">
+                <RichTextEditor
+                  kind="title"
+                  doc={doc}
+                  text={text}
+                  onSave={saveDoc}
+                  onExit={handleExit}
+                  onBlur={handleBlur}
+                  required={!!item}
+                  attachFiles={attachFiles}
+                  autoFocus
+                  caretOffset={caretOffset}
+                  placeholder={placeholder}
+                  ariaLabel={
+                    entry.kind === "root" ? "Edit central topic" : "Edit topic"
+                  }
+                />
+              </div>
+            ) : text.trim() ? (
+              <RichTextView text={text} />
+            ) : (
+              <span className="italic text-content-tinted/50">
+                {placeholder}
+              </span>
+            )}
+          </Sensitive>
         </div>
       </div>
       {task && (
-        <ChecklistItems
-          hasChecklistItems={undefined}
-          parent={task}
-          focusableItemKey={focusKey}
-          editTrigger="doubleClick"
-          onItemsRemoved={() => ref.current?.focus({ preventScroll: true })}
-          className="-mx-1 mt-1.5 pt-1"
-        />
+        <Sensitive id={task.id} sensitive={task.sensitive}>
+          <ChecklistItems
+            hasChecklistItems={undefined}
+            parent={task}
+            focusableItemKey={focusKey}
+            editTrigger="doubleClick"
+            onItemsRemoved={() => ref.current?.focus({ preventScroll: true })}
+            className="-mx-1 mt-1.5 pt-1"
+          />
+        </Sensitive>
       )}
       {entry.kind === "node" && (
         <MindmapItemPlace

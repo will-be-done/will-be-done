@@ -241,7 +241,14 @@ export function CreatedDetailRows({
 }) {
   const person = useCreatorLabel(createdBy);
   const agent = useAgentLabel(createdByAgent);
-  const creator = person && agent ? `${person} · via ${agent}` : person;
+  const creator =
+    person && agent ? (
+      <>
+        {person} · via {agent}
+      </>
+    ) : (
+      person
+    );
   return (
     <>
       <DetailRow

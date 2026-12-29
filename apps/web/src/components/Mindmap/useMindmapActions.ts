@@ -20,6 +20,8 @@ import {
   removeFromDailyList,
   scheduleListItems,
   scheduleTask,
+  isMindmapRoot,
+  setMindmapNodesSensitive,
   setListItemsTaskState,
   stashListItems,
   STASH_ID,
@@ -310,6 +312,26 @@ export function useMindmapActions({
         }
         const task = taskOf(id);
         if (task) void dispatch(toggleTaskState({ taskId: task.id }));
+      },
+      toggleSensitive: (id) => {
+        const ids = selectedNodesWith(id) ?? [id];
+        // What each node shows; the center topic stays readable.
+        const flags = ids.flatMap((nodeId) => {
+          const entry = entryOf(nodeId);
+          if (entry?.kind !== "node") return [];
+          const { task, note, node } = entry.tree;
+          const item = task ?? note;
+          if (item) return [item.sensitive ?? false];
+          return isMindmapRoot(node) ? [] : [node.sensitive ?? false];
+        });
+        if (flags.length === 0) return;
+        // Marked unless every one already is, as in a list.
+        void dispatch(
+          setMindmapNodesSensitive({
+            ids,
+            sensitive: flags.some((flag) => !flag),
+          }),
+        );
       },
       moveInTree: (id, direction) => {
         const move = treeMoveOf(latestRef.current.index, id, direction);

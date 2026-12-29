@@ -357,6 +357,7 @@ describe("space backup compatibility", () => {
       projectSectionId: section.id,
       orderToken: "a",
       createdAt: 2,
+      sensitive: true,
     };
     const backup = {
       ...baseBackup,
