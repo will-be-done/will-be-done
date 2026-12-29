@@ -1,4 +1,8 @@
 import { setDevtoolsEnabled, useDevtoolsEnabled } from "@/lib/devtools";
+import {
+  setTaskDoneSoundEnabled,
+  useTaskDoneSoundEnabled,
+} from "@/lib/taskDoneFeedback";
 import { Route } from "@/routes/spaces.$spaceId";
 import {
   setPersistentDriverKind,
@@ -11,6 +15,7 @@ import { SettingsGroup, SettingsRow, SettingsSwitch } from "./SettingsUI";
 export function GeneralSection() {
   const { spaceId } = Route.useParams();
   const devtoolsEnabled = useDevtoolsEnabled();
+  const taskDoneSound = useTaskDoneSoundEnabled();
   const dbName = getDbName({ dbType: spaceDbType, dbId: spaceId });
   const persistentDriverKind = usePersistentDriverKind(dbName);
   const indexedDBEnabled = persistentDriverKind === "indexeddb";
@@ -22,6 +27,18 @@ export function GeneralSection() {
 
   return (
     <>
+      <SettingsGroup title="Sounds">
+        <SettingsRow
+          title="Completion sound"
+          description="Play a short tick when you mark a task done on this device."
+        >
+          <SettingsSwitch
+            label="Play completion sound"
+            checked={taskDoneSound}
+            onChange={() => setTaskDoneSoundEnabled(!taskDoneSound)}
+          />
+        </SettingsRow>
+      </SettingsGroup>
       {persistentDriverKind !== "native-sqlite" && (
         <SettingsGroup title="Storage">
           <SettingsRow

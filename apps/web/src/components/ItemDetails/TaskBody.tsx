@@ -194,6 +194,7 @@ export function TaskBody({
           icon={
             <CheckboxComp
               checked={task.state === "done"}
+              taskId={taskId}
               onChange={handleToggleState}
             />
           }
