@@ -301,8 +301,9 @@ export function MindmapNodeCard({
         {task && (
           <CheckboxComp
             checked={isDone}
+            taskId={task.id}
             onChange={() => {
-              if (!isDone) taskDoneFeedback();
+              if (!isDone) taskDoneFeedback([task.id]);
               void dispatch(toggleTaskState({ taskId: task.id }));
             }}
           />

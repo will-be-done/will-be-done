@@ -349,7 +349,7 @@ export const PreloadedTaskComp = ({
       const [upKey, downKey] = getDOMSiblings(focusableItemKey);
 
       const taskState = item.state;
-      if (taskState === "todo") taskDoneFeedback();
+      if (taskState === "todo") taskDoneFeedback([taskId]);
       await dispatch(toggleTaskState({ taskId: taskId }));
       captureWebAnalytics({
         name: taskState === "todo" ? "task_completed" : "task_reopened",
@@ -1733,6 +1733,7 @@ export const PreloadedTaskComp = ({
                 <div className="flex justify-end">
                   <CheckboxComp
                     checked={item.state === "done"}
+                    taskId={item.id}
                     onChange={handleTick}
                   />
                 </div>

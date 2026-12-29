@@ -69,7 +69,20 @@ function playTick() {
   osc.stop(end + 0.02);
 }
 
-function taskDoneFeedback() {
+// Completing a task often moves its row, which remounts its checkbox already
+// checked; this lets the new checkbox still play the pop.
+const completedAt = new Map<string, number>();
+
+export function wasJustCompleted(taskId: string) {
+  const at = completedAt.get(taskId);
+  return at !== undefined && performance.now() - at < 1000;
+}
+
+function taskDoneFeedback(taskIds: string[]) {
+  const now = performance.now();
+  for (const [id, at] of completedAt)
+    if (now - at >= 1000) completedAt.delete(id);
+  for (const id of taskIds) completedAt.set(id, now);
   try {
     if (window.mobileShell?.haptic) window.mobileShell.haptic().catch(() => {});
     else navigator.vibrate?.(10);
@@ -84,6 +97,6 @@ const noFeedback = () => {};
 // Call the result from the user's gesture, before awaiting the write: browsers
 // only let audio start inside one, and the feedback should land with the tap.
 // Viewers get none, since their write is refused.
-export function useTaskDoneFeedback(): () => void {
+export function useTaskDoneFeedback(): (taskIds: string[]) => void {
   return useCanEditSpace() ? taskDoneFeedback : noFeedback;
 }

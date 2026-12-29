@@ -129,7 +129,7 @@ export function TaskBody({
   }, [templateId, dispatch, withUndo]);
 
   const handleToggleState = useCallback(() => {
-    if (task.state === "todo") taskDoneFeedback();
+    if (task.state === "todo") taskDoneFeedback([taskId]);
     void (async () => {
       await dispatch(toggleTaskState({ taskId }));
       captureWebAnalytics({
@@ -196,6 +196,7 @@ export function TaskBody({
           icon={
             <CheckboxComp
               checked={task.state === "done"}
+              taskId={taskId}
               onChange={handleToggleState}
             />
           }

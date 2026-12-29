@@ -247,7 +247,7 @@ export function useCalendarKeys({
 
       if (e.code === "Space") {
         return run(() => {
-          if (!event.isDone) taskDoneFeedback();
+          if (!event.isDone) taskDoneFeedback([event.taskId]);
           void dispatch(toggleTaskState({ taskId: event.taskId }));
         });
       }

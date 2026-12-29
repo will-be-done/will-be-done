@@ -1,3 +1,4 @@
+import { wasJustCompleted } from "@/lib/taskDoneFeedback";
 import {
   type ComponentProps,
   type MouseEvent,
@@ -58,13 +59,18 @@ import { useSavedRichText } from "@/components/RichText/useSavedRichText";
 export function CheckboxComp({
   checked,
   onChange,
+  taskId,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
+  // Lets a row remounted by its completion still pop.
+  taskId?: string;
 }) {
-  // Pop only when it becomes checked while shown, not for rows that mount done.
+  // Pop only when it becomes checked, not for rows that were already done.
   const [wasChecked, setWasChecked] = useState(checked);
-  const [animate, setAnimate] = useState(false);
+  const [animate, setAnimate] = useState(
+    () => checked && taskId !== undefined && wasJustCompleted(taskId),
+  );
   if (checked !== wasChecked) {
     setWasChecked(checked);
     if (checked) setAnimate(true);

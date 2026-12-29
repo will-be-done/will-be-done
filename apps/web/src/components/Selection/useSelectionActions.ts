@@ -228,7 +228,13 @@ export const useSelectionActions = () => {
         )
           ? "done"
           : "todo";
-        if (state === "done") taskDoneFeedback();
+        if (state === "done") {
+          taskDoneFeedback(
+            items.flatMap((item) =>
+              isTask(item) && item.state === "todo" ? [item.id] : [],
+            ),
+          );
+        }
         await dispatch(
           setListItemsTaskState({ listItems: keys.map(toRef), state }),
         );

@@ -303,13 +303,17 @@ export function useMindmapActions({
           const state = tasks.some((task) => task.state === "todo")
             ? "done"
             : "todo";
-          if (state === "done") taskDoneFeedback();
+          if (state === "done") {
+            taskDoneFeedback(
+              tasks.filter((task) => task.state === "todo").map((t) => t.id),
+            );
+          }
           void dispatch(setListItemsTaskState({ listItems: items, state }));
           return;
         }
         const task = taskOf(id);
         if (!task) return;
-        if (task.state === "todo") taskDoneFeedback();
+        if (task.state === "todo") taskDoneFeedback([task.id]);
         void dispatch(toggleTaskState({ taskId: task.id }));
       },
       moveInTree: (id, direction) => {
