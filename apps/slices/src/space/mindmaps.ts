@@ -70,7 +70,9 @@ import {
   projectSectionsTable,
   projectsTable,
   type Task,
+  tasksTable,
   taskType,
+  keepSensitive,
 } from "./tables";
 
 export type MindmapTreeNode = {
@@ -114,6 +116,7 @@ const asItemNode = ({
   content: _content,
   contentDoc: _contentDoc,
   coverAttachmentId: _coverAttachmentId,
+  sensitive: _sensitive,
   ...node
 }: MindmapNode): MindmapNode => ({ ...node, title: "" });
 
@@ -800,6 +803,7 @@ export const updateMindmapNode = action({
         collapsed: v.boolean(),
         side: mindmapNodeSide,
         coverAttachmentId: v.union(v.string(), v.null()),
+        sensitive: v.boolean(),
       }),
     ),
   },
@@ -813,6 +817,58 @@ export const updateMindmapNode = action({
     yield* upsert(mindmapNodesTable, [next]);
     yield* ensureInlineAttachmentLinks(mindmapNodeType, id, next, current);
     return next;
+  },
+});
+
+/**
+ * Marks what the nodes show: a topic itself, a task or note node its item.
+ * The center topic is skipped: its text names the map in lists.
+ */
+export const setMindmapNodesSensitive = action({
+  name: "setMindmapNodesSensitive",
+  args: { ids: v.array(v.string()), sensitive: v.boolean() },
+  handler: function* setMindmapNodesSensitive({ ids, sensitive }) {
+    if (ids.length === 0) return;
+    const nodes = (yield* selectFrom(mindmapNodesTable, "byId").where((q) =>
+      ids.map((id) => q.eq("id", id)),
+    )) as MindmapNode[];
+    const changed = <T extends { sensitive?: boolean }>(row: T) =>
+      (row.sensitive ?? false) !== sensitive;
+
+    const topics = nodes.filter(
+      (node) => !node.taskId && !node.noteId && !isMindmapRoot(node),
+    );
+    const taskIds = [...new Set(nodes.flatMap((n) => n.taskId ?? []))];
+    const noteIds = [...new Set(nodes.flatMap((n) => n.noteId ?? []))];
+    const tasks = yield* tasksByIds({ ids: taskIds });
+    const notes =
+      noteIds.length === 0
+        ? []
+        : ((yield* selectFrom(notesTable, "byId").where((q) =>
+            noteIds.map((id) => q.eq("id", id)),
+          )) as Note[]);
+
+    const nextTopics = topics.filter(changed);
+    if (nextTopics.length > 0) {
+      yield* upsert(
+        mindmapNodesTable,
+        nextTopics.map((node) => ({ ...node, sensitive })),
+      );
+    }
+    const nextTasks = tasks.filter(changed);
+    if (nextTasks.length > 0) {
+      yield* upsert(
+        tasksTable,
+        nextTasks.map((task) => ({ ...task, sensitive })),
+      );
+    }
+    const nextNotes = notes.filter(changed);
+    if (nextNotes.length > 0) {
+      yield* upsert(
+        notesTable,
+        nextNotes.map((note) => ({ ...note, sensitive })),
+      );
+    }
   },
 });
 
@@ -1265,6 +1321,7 @@ function* topicItemAttrs(
     ...(node.content ? { content: node.content } : {}),
     ...(keepCover ? { coverAttachmentId: cover } : {}),
     ...keepCreatedBy(node),
+    ...keepSensitive(node),
   };
 }
 
@@ -1408,6 +1465,7 @@ export const convertMindmapNodeToTopic = action({
       title: item?.title ?? "",
       ...(item?.content ? { content: item.content } : {}),
       ...(keepCover ? { coverAttachmentId: item?.coverAttachmentId } : {}),
+      ...(item ? keepSensitive(item) : {}),
     };
     yield* upsert(mindmapNodesTable, [next]);
     return next;

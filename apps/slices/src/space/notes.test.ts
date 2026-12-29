@@ -99,6 +99,17 @@ describe("notes", () => {
     ).toMatchObject({ createdBy: "converter" });
   });
 
+  it("keeps the sensitive mark across conversions", () => {
+    const { db, sectionId } = createDB();
+    const task = addTask(db, sectionId, "task-1");
+    syncDispatch(db, updateTask({ id: task.id, task: { sensitive: true } }));
+    const note = syncDispatch(db, convertTaskToNote({ taskId: task.id }));
+    expect(note.sensitive).toBe(true);
+    expect(
+      syncDispatch(db, convertNoteToTask({ noteId: note.id })).sensitive,
+    ).toBe(true);
+  });
+
   it("converts a task to a note in place, dropping schedule, stash and checklist", () => {
     const { db, sectionId } = createDB();
     const task = addTask(db, sectionId, "task-1");

@@ -1,3 +1,4 @@
+import { useTaskDoneFeedback } from "@/lib/taskDoneFeedback";
 import { type RefObject, useMemo, useState } from "react";
 import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
 import {
@@ -20,6 +21,8 @@ import {
   removeFromDailyList,
   scheduleListItems,
   scheduleTask,
+  isMindmapRoot,
+  setMindmapNodesSensitive,
   setListItemsTaskState,
   stashListItems,
   STASH_ID,
@@ -80,6 +83,7 @@ export function useMindmapActions({
   editNode: (node: MindmapNode) => void;
 }) {
   const dispatch = useAsyncDispatch();
+  const taskDoneFeedback = useTaskDoneFeedback();
   const withUndo = useUndoToast();
 
   // The node whose item is being moved to another project, with the items of
@@ -298,18 +302,41 @@ export function useMindmapActions({
             const task = latestTask(ref.id);
             return task ? [task] : [];
           });
-          void dispatch(
-            setListItemsTaskState({
-              listItems: items,
-              state: tasks.some((task) => task.state === "todo")
-                ? "done"
-                : "todo",
-            }),
-          );
+          const state = tasks.some((task) => task.state === "todo")
+            ? "done"
+            : "todo";
+          if (state === "done") {
+            taskDoneFeedback(
+              tasks.filter((task) => task.state === "todo").map((t) => t.id),
+            );
+          }
+          void dispatch(setListItemsTaskState({ listItems: items, state }));
           return;
         }
         const task = taskOf(id);
-        if (task) void dispatch(toggleTaskState({ taskId: task.id }));
+        if (!task) return;
+        if (task.state === "todo") taskDoneFeedback([task.id]);
+        void dispatch(toggleTaskState({ taskId: task.id }));
+      },
+      toggleSensitive: (id) => {
+        const ids = selectedNodesWith(id) ?? [id];
+        // What each node shows; the center topic stays readable.
+        const flags = ids.flatMap((nodeId) => {
+          const entry = entryOf(nodeId);
+          if (entry?.kind !== "node") return [];
+          const { task, note, node } = entry.tree;
+          const item = task ?? note;
+          if (item) return [item.sensitive ?? false];
+          return isMindmapRoot(node) ? [] : [node.sensitive ?? false];
+        });
+        if (flags.length === 0) return;
+        // Marked unless every one already is, as in a list.
+        void dispatch(
+          setMindmapNodesSensitive({
+            ids,
+            sensitive: flags.some((flag) => !flag),
+          }),
+        );
       },
       moveInTree: (id, direction) => {
         const move = treeMoveOf(latestRef.current.index, id, direction);
@@ -466,6 +493,7 @@ export function useMindmapActions({
       },
     };
   }, [
+    taskDoneFeedback,
     withUndo,
     dispatch,
     editNode,

@@ -27,7 +27,8 @@ import {
   useCalendarDrag,
   useIsDropTarget,
 } from "./calendarDrag";
-import { CalendarCard } from "./CalendarCard";
+import { CalendarCard, EventTitle } from "./CalendarCard";
+import { useIsConcealed } from "@/components/Sensitive/revealStore";
 import { cardClass, cardStyle } from "./styles";
 import { type DayActions } from "./DayCells";
 import {
@@ -265,7 +266,7 @@ const GridColumn = ({
   );
   const preview = drag?.target?.time
     ? {
-        title: drag.event.title,
+        event: drag.event,
         start: timeToMinutes(drag.target.time),
         length: drag.durationMinutes,
         // Resizing shows the new duration; a move keeps the task's own.
@@ -327,7 +328,7 @@ const GridColumn = ({
           }}
         >
           <BlockContent
-            title={preview.title}
+            event={preview.event}
             start={preview.start}
             length={preview.length}
             durationMinutes={preview.durationMinutes}
@@ -352,6 +353,10 @@ const TimedBlock = ({
   actions: DayActions;
 }) => {
   const isFocused = useFocusStore((s) => s.focusItemKey === event.focusKey);
+  const isConcealed = useIsConcealed(
+    event.sensitiveId ?? "",
+    !!event.sensitiveId,
+  );
   const start = timeToMinutes(event.time!);
   const length = Math.min(blockMinutes(event), minutesInDay - start);
   const isShort = isShortBlock(length);
@@ -362,7 +367,7 @@ const TimedBlock = ({
       role="button"
       tabIndex={0}
       data-focusable-key={event.focusKey}
-      title={event.title}
+      title={isConcealed ? undefined : event.title}
       onClick={() => useItemDetailsOpen.getState().setOpen(true)}
       onPointerDown={(e) =>
         startCalendarDrag(e, event, "move", actions.onCommit)
@@ -381,7 +386,7 @@ const TimedBlock = ({
       }}
     >
       <BlockContent
-        title={event.title}
+        event={event}
         start={start}
         length={length}
         durationMinutes={event.durationMinutes}
@@ -434,7 +439,7 @@ const ExternalBlock = ({
         }}
       >
         <BlockContent
-          title={event.occurrence.title || "Untitled event"}
+          event={{ title: event.occurrence.title || "Untitled event" }}
           start={start}
           length={length}
           durationMinutes={null}
@@ -449,24 +454,23 @@ const isShortBlock = (length: number) => length < 45;
 // Shared by blocks and the drag preview. Short blocks fit one line, time
 // first so it stays visible however long the title is.
 const BlockContent = ({
-  title,
+  event,
   start,
   length,
   durationMinutes,
   isDone = false,
 }: {
-  title: string;
+  event: Pick<CalendarEvent, "title" | "sensitiveId">;
   start: number;
   length: number;
   durationMinutes: number | null;
   isDone?: boolean;
 }) => {
   const titleNode = (
-    <div
+    <EventTitle
+      event={event}
       className={cn("min-w-0 truncate font-medium", isDone && "line-through")}
-    >
-      {title}
-    </div>
+    />
   );
 
   if (isShortBlock(length)) {

@@ -47,6 +47,7 @@ import {
   trashedTaskType,
   type TrashedTaskRow,
   type TrashSnapshot,
+  keepSensitive,
 } from "./tables";
 
 export const defaultNote: Note = {
@@ -247,6 +248,7 @@ export const convertTaskToNote = action({
       orderToken: task.orderToken,
       createdAt: task.createdAt,
       ...keepCreatedBy(task),
+      ...keepSensitive(task),
     };
     yield* insert(notesTable, [note]);
     return note;
@@ -285,6 +287,7 @@ export const convertNoteToTask = action({
       lastToggledAt: Date.now(),
       createdAt: note.createdAt,
       ...keepCreatedBy(note),
+      ...keepSensitive(note),
       nature: "unknown",
       templateId: null,
       templateDate: null,

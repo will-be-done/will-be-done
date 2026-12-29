@@ -8,6 +8,8 @@ import {
   CalendarCheck,
   CalendarX,
   CircleCheck,
+  Eye,
+  EyeOff,
   FileText,
   ListChecks,
   FolderOpen,
@@ -30,7 +32,10 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { MindmapTreeNode } from "@will-be-done/slices/space";
+import {
+  isMindmapRoot,
+  type MindmapTreeNode,
+} from "@will-be-done/slices/space";
 import { useIsMobile } from "@/hooks/use-mobile.ts";
 import type { MindmapNodeActions } from "./MindmapNodeCard.tsx";
 import { useOpenItemPage } from "@/components/ItemPage/useOpenItemPage.ts";
@@ -167,6 +172,10 @@ export function MindmapNodeMenu({
                   <Unlink />
                   Unlink, keep as topic
                 </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => actions.toggleSensitive(id)}>
+                  {item.sensitive ? <Eye /> : <EyeOff />}
+                  {item.sensitive ? "Unmark sensitive" : "Mark sensitive"}
+                </DropdownMenuItem>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
             </>
@@ -177,6 +186,12 @@ export function MindmapNodeMenu({
                 <FileText />
                 Edit description
                 <DropdownMenuShortcut>e</DropdownMenuShortcut>
+              </DropdownMenuItem>
+            )}
+            {!item && !isMindmapRoot(tree.node) && (
+              <DropdownMenuItem onSelect={() => actions.toggleSensitive(id)}>
+                {tree.node.sensitive ? <Eye /> : <EyeOff />}
+                {tree.node.sensitive ? "Unmark sensitive" : "Mark sensitive"}
               </DropdownMenuItem>
             )}
             {!item && !isRoot && (

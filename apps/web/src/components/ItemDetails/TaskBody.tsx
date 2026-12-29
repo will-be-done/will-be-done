@@ -187,12 +187,14 @@ export function TaskBody({
 
   return (
     <ItemDetailsLayout
+      item={task}
       title={
         <EditableTitle
           key={task.id}
           icon={
             <CheckboxComp
               checked={task.state === "done"}
+              taskId={taskId}
               onChange={handleToggleState}
             />
           }

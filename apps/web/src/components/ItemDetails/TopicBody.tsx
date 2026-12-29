@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { Network } from "lucide-react";
 import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
 import {
+  isMindmapRoot,
   type MindmapNode,
   mindmapNodeType,
   updateMindmapNode,
@@ -43,6 +44,8 @@ export function TopicBody({
 
   return (
     <ItemDetailsLayout
+      // The center topic's text names the map in lists, so it stays readable.
+      item={isMindmapRoot(node) ? undefined : node}
       title={
         <EditableTitle
           key={nodeId}

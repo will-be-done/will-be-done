@@ -5,6 +5,7 @@ import { ProviderMark } from "./SignInProviders";
 import { ChangeEmailForm } from "./ChangeEmailForm";
 import { useTRPC } from "@/lib/trpc";
 import { useSignInFlow } from "@/hooks/useSignInFlow";
+import { SensitiveEmail } from "@/components/Sensitive/Sensitive";
 import {
   nativeSignIn,
   nativeSupports,
@@ -68,9 +69,13 @@ function ProviderCard({
         <h2 className="font-semibold text-white">{name}</h2>
       </div>
       <p className="break-all text-slate-400">
-        {connectedEmail
-          ? `Connected as ${connectedEmail}`
-          : `Connect ${name} to sign in to this account.`}
+        {connectedEmail ? (
+          <>
+            Connected as <SensitiveEmail email={connectedEmail} />
+          </>
+        ) : (
+          `Connect ${name} to sign in to this account.`
+        )}
       </p>
       {!connectedEmail && native && !nativeSupports(native, provider) && (
         <p className="text-slate-400">Update the app to connect {name}.</p>
@@ -80,9 +85,15 @@ function ProviderCard({
       )}
       {flow.readyEmail && (
         <p>
-          Connect <strong className="break-all">{flow.readyEmail}</strong> to{" "}
-          <strong className="break-all">{user.email}</strong>? Your app email
-          stays the same.
+          Connect{" "}
+          <strong className="break-all">
+            <SensitiveEmail email={flow.readyEmail} />
+          </strong>{" "}
+          to{" "}
+          <strong className="break-all">
+            <SensitiveEmail email={user.email} />
+          </strong>
+          ? Your app email stays the same.
         </p>
       )}
       {/* Without a password there is nothing to confirm a disconnect with. */}
@@ -316,7 +327,9 @@ export function AccountSettings() {
             {user.emailVerifiedAt ? "Email confirmed" : "Email not confirmed"}
           </span>
         </div>
-        <p className="break-all text-[15px] text-white">{user.email}</p>
+        <p className="break-all text-[15px] text-white">
+          <SensitiveEmail email={user.email} />
+        </p>
         <ChangeEmailForm
           confirmed={Boolean(user.emailVerifiedAt)}
           emailEnabled={Boolean(config.data?.emailEnabled)}

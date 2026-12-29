@@ -51,4 +51,6 @@ export interface MobileShellAPI {
   // Removes shared items once they became tasks.
   ackSharedItems(ids: string[]): Promise<void>;
   readonly sqlite?: MobileShellSQLite;
+  // A light tap, as when a task is marked done.
+  haptic?(): Promise<void>;
 }

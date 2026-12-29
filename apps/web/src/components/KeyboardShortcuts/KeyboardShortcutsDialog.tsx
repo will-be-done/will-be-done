@@ -96,6 +96,10 @@ const shortcutGroups: ShortcutGroup[] = [
       { bindings: [["Space"]], description: "Toggle task state" },
       { bindings: [["M"]], description: "Move to another project" },
       { bindings: [["Shift", "S"]], description: "Stash task" },
+      {
+        bindings: [["Shift", "H"]],
+        description: "Mark or unmark sensitive",
+      },
       { bindings: [["S"]], description: "Schedule date" },
       { bindings: [["T"]], description: "Schedule for today" },
       { bindings: [["R"]], description: "Reset schedule" },
@@ -176,6 +180,10 @@ const shortcutGroups: ShortcutGroup[] = [
       { bindings: [["1"], ["2"], ["3"]], description: "Set nature" },
       { bindings: [["T"]], description: "Schedule for today" },
       { bindings: [["Shift", "S"]], description: "Stash task" },
+      {
+        bindings: [["Shift", "H"]],
+        description: "Mark or unmark sensitive",
+      },
       { bindings: [["O"]], description: "Add a task right after" },
       { bindings: [["Shift", "O"]], description: "Add a task right before" },
       {

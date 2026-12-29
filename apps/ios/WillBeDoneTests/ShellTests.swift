@@ -443,3 +443,17 @@ final class BuildSwitchTests: XCTestCase {
         XCTAssertEqual(builds.committed, b)
     }
 }
+
+final class ScrollClampTests: XCTestCase {
+    func testPageThatFitsCannotBeLiftedForTheKeyboard() {
+        let screen = CGSize(width: 390, height: 500)
+        XCTAssertEqual(ScrollClamp.offset(CGPoint(x: 0, y: 120), content: screen, bounds: screen), .zero)
+    }
+
+    func testTallPageStillScrollsWithinItsEnd() {
+        let bounds = CGSize(width: 390, height: 500)
+        let content = CGSize(width: 390, height: 800)
+        XCTAssertEqual(ScrollClamp.offset(CGPoint(x: 0, y: 200), content: content, bounds: bounds), CGPoint(x: 0, y: 200))
+        XCTAssertEqual(ScrollClamp.offset(CGPoint(x: -5, y: 450), content: content, bounds: bounds), CGPoint(x: 0, y: 300))
+    }
+}

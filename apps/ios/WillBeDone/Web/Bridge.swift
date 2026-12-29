@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import WebKit
 import WidgetKit
 
@@ -61,6 +62,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             publishWidget: (snapshot) => call("publishWidget", { snapshot }),
             takeSharedItems: () => call("takeSharedItems"),
             ackSharedItems: (ids) => call("ackSharedItems", { ids }),
+            haptic: () => call("haptic"),
             sqlite: Object.freeze({
               open: (name) => call("sqliteOpen", { name }),
               run: (handle, request) => call("sqliteRun", { handle, request }),
@@ -131,6 +133,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             _ = try JSONDecoder().decode(WidgetSnapshot.self, from: data)
             try data.write(to: AppGroup.widgetFile, options: .atomic)
             WidgetCenter.shared.reloadAllTimelines()
+            return nil
+        case "haptic":
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
             return nil
         case "takeSharedItems":
             let items = ShareQueue.all()
