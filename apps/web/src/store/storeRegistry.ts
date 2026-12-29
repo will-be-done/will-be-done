@@ -150,8 +150,17 @@ const startStore = (
       yield* syncConfig.afterInit;
 
       const preloadTables = syncConfig.deferredPreload;
+      const indexKeys = syncConfig.deferredIndexKeys;
       const preload = preloadTables
         ? database.preload(preloadTables).pipe(
+            Effect.andThen(
+              indexKeys
+                ? Effect.tryPromise({
+                    try: () => execAsync(syncSubDb.preloadIndexKeys(indexKeys)),
+                    catch: (cause) => new DatabaseError({ cause }),
+                  })
+                : Effect.void,
+            ),
             Effect.andThen(
               changeRecords
                 ? Effect.tryPromise({

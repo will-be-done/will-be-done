@@ -21,10 +21,11 @@ import {
 
 type TracesGlobal = { __hyperdbTraces: HyperDBTraceInspector };
 
-const creationActions = [
+const watchedActions = [
   "createTaskInList",
   "createTaskInSection",
   "createTaskNextToListItem",
+  "appDeleteModel",
 ];
 
 async function expectInstant(
@@ -47,7 +48,7 @@ async function expectInstant(
       ),
       storageWork: traces.filter((trace) => !trace.sync || !trace.inMem),
     };
-  }, creationActions);
+  }, watchedActions);
 
   expect(created.map((trace) => trace.name)).toEqual([action]);
   // A `begin` wait means another transaction held the lock; the message lists
@@ -184,4 +185,27 @@ test("creates tasks instantly in a project", async ({ page }) => {
     });
   }
   await addSiblings(page, projectItem, "Project first");
+});
+
+test("deletes a task instantly", async ({ page }) => {
+  await projectSidebarLink(page, "Inbox").click();
+  await expect(
+    page.getByRole("heading", { name: "Inbox", level: 1 }),
+  ).toBeVisible();
+  const add = page.getByRole("button", { name: "Add task" });
+  await expect(add).toHaveCount(1);
+  for (const title of ["Delete me", "Keep me"]) {
+    await addTask(page, {
+      action: "createTaskInSection",
+      add,
+      itemOf: projectItem,
+      title,
+    });
+  }
+
+  await projectItem(page, "Delete me").focus();
+  await expectInstant(page, "appDeleteModel", async () => {
+    await page.keyboard.press("Backspace");
+    await expect(projectItem(page, "Delete me")).toHaveCount(0);
+  });
 });
