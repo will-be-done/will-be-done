@@ -53,23 +53,20 @@ function playTick() {
 
   audio ??= new AudioContext();
   if (audio.state === "suspended") void audio.resume();
-  const now = audio.currentTime;
-  for (const [offset, frequency] of [
-    [0, 1320],
-    [0.045, 1980],
-  ] as const) {
-    const osc = audio.createOscillator();
-    const gain = audio.createGain();
-    osc.type = "sine";
-    osc.frequency.value = frequency;
-    const start = now + offset;
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.12, start + 0.005);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.09);
-    osc.connect(gain).connect(audio.destination);
-    osc.start(start);
-    osc.stop(start + 0.1);
-  }
+  // A sine gliding up from 500 to 1400 Hz: a short "bubble pop".
+  const start = audio.currentTime + 0.01;
+  const end = start + 0.08;
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(500, start);
+  osc.frequency.exponentialRampToValueAtTime(1400, end);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(0.18, start + 0.004);
+  gain.gain.exponentialRampToValueAtTime(0.0001, end);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(start);
+  osc.stop(end + 0.02);
 }
 
 function taskDoneFeedback() {
