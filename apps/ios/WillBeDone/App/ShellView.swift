@@ -33,6 +33,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var builds: BuildSwitch
     private let sqlite: NativeSQLite
     private var webView: WKWebView!
+    private var scrollObservations: [NSKeyValueObservation] = []
 
     init(server: Server, buildDir: URL, model: AppModel) {
         self.server = server
@@ -68,6 +69,14 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         webView.scrollView.backgroundColor = view.backgroundColor
         webView.allowsBackForwardNavigationGestures = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.scrollView.bounces = false
+        // The web view already ends at the keyboard, yet WebKit still scrolls past the page's
+        // end to reveal a focused field, which lifts the whole page; keep the offset in range.
+        let scrollView = webView.scrollView
+        scrollObservations = [
+            scrollView.observe(\.contentOffset) { view, _ in MainActor.assumeIsolated { ScrollClamp.apply(view) } },
+            scrollView.observe(\.contentSize) { view, _ in MainActor.assumeIsolated { ScrollClamp.apply(view) } },
+        ]
         #if DEBUG
         webView.isInspectable = true
         #endif
@@ -86,6 +95,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         model.pendingPath = nil
         webView.load(URLRequest(url: url(for: path)))
         store.removeBuilds(except: Set([builds.committed, store.currentBuildDir].compactMap { $0?.lastPathComponent }))
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        if let webView { ScrollClamp.apply(webView.scrollView) }
     }
 
     private func url(for path: String) -> URL {
@@ -237,5 +251,19 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(nil) })
         alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(alert.textFields?.first?.text) })
         present(alert, animated: true)
+    }
+}
+
+enum ScrollClamp {
+    @MainActor static func apply(_ view: UIScrollView) {
+        let clamped = offset(view.contentOffset, content: view.contentSize, bounds: view.bounds.size)
+        if clamped != view.contentOffset { view.contentOffset = clamped }
+    }
+
+    static func offset(_ offset: CGPoint, content: CGSize, bounds: CGSize) -> CGPoint {
+        CGPoint(
+            x: min(max(offset.x, 0), max(content.width - bounds.width, 0)),
+            y: min(max(offset.y, 0), max(content.height - bounds.height, 0))
+        )
     }
 }
