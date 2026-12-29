@@ -62,6 +62,7 @@ export interface PublicMindmapNode {
   title: string;
   content: string;
   coverAttachmentId: string | null;
+  sensitive: boolean;
   side: MindmapNodeSide;
   position: Point | null;
   collapsed: boolean;
@@ -161,6 +162,8 @@ export const toPublicNode = (
       (kind === "topic"
         ? node.coverAttachmentId
         : (task ?? note)?.coverAttachmentId) ?? null,
+    sensitive:
+      (kind === "topic" ? node.sensitive : (task ?? note)?.sensitive) ?? false,
     side: node.side,
     position:
       node.parentId === null && !isMindmapRoot(node)
@@ -439,6 +442,7 @@ export async function updateMindmapNode({
   collapsed,
   side,
   coverAttachmentId,
+  sensitive,
 }: {
   spaceId: string;
   userId: string;
@@ -448,17 +452,24 @@ export async function updateMindmapNode({
   collapsed?: boolean;
   side?: MindmapNodeSide;
   coverAttachmentId?: string | null;
+  sensitive?: boolean;
 }): Promise<PublicMindmapNode> {
   const db = await getSpaceDatabase(spaceId, userId);
   const node = await requireNode(db, nodeId);
   if (
     (title !== undefined ||
       content !== undefined ||
-      coverAttachmentId !== undefined) &&
+      coverAttachmentId !== undefined ||
+      sensitive !== undefined) &&
     (node.taskId || node.noteId)
   ) {
     throw new ConflictError(
-      "A task or note node shows its item's title, description and cover; update the item instead",
+      "A task or note node shows its item's title, description, cover and sensitive flag; update the item instead",
+    );
+  }
+  if (sensitive !== undefined && isMindmapRoot(node)) {
+    throw new ConflictError(
+      "The central topic names the mindmap and can't be sensitive",
     );
   }
 
@@ -473,6 +484,7 @@ export async function updateMindmapNode({
           ...(collapsed === undefined ? {} : { collapsed }),
           ...(side === undefined ? {} : { side }),
           ...(coverAttachmentId === undefined ? {} : { coverAttachmentId }),
+          ...(sensitive === undefined ? {} : { sensitive }),
         },
       }),
     );

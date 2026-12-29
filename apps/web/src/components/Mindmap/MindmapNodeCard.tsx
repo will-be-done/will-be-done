@@ -129,6 +129,8 @@ export function MindmapNodeCard({
   const task = entry.kind === "node" ? entry.tree.task : undefined;
   const note = entry.kind === "node" ? entry.tree.note : undefined;
   const item = task ?? note;
+  // What the card shows: a topic's own flag, or its item's.
+  const shown = item ?? node;
   const hasChildren = entry.kind === "node" && entry.tree.children.length > 0;
   // Like the center topic, a floating root stays a topic and never collapses.
   const isFloating = entry.kind === "node" && entry.parentId === null;
@@ -288,7 +290,7 @@ export function MindmapNodeCard({
           : undefined,
       }}
     >
-      <Sensitive id={item?.id ?? id} sensitive={item?.sensitive}>
+      <Sensitive id={item?.id ?? id} sensitive={shown.sensitive}>
         <ItemCover
           attachmentId={item ? item.coverAttachmentId : node.coverAttachmentId}
           muted={isDone}
@@ -327,7 +329,7 @@ export function MindmapNodeCard({
             useFocusStore.getState().editByKey(focusKey);
           }}
         >
-          <Sensitive id={item?.id ?? id} sensitive={item?.sensitive}>
+          <Sensitive id={item?.id ?? id} sensitive={shown.sensitive}>
             {isEditing ? (
               <div className="min-w-12">
                 <RichTextEditor

@@ -221,6 +221,7 @@ interface MindmapNodeBackup {
   title: string;
   content?: string;
   coverAttachmentId?: string | null;
+  sensitive?: boolean;
   collapsed: boolean;
   createdAt: number;
   createdBy?: string;
@@ -474,6 +475,7 @@ const backupSchema = v.object({
         title: v.string(),
         content: v.optional(v.string()),
         coverAttachmentId: v.optional(v.union(v.string(), v.null())),
+        sensitive: v.optional(v.boolean()),
         collapsed: v.boolean(),
         createdAt: v.number(),
         createdBy: v.optional(v.string()),

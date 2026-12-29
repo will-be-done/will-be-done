@@ -840,6 +840,9 @@ export const MindmapNodeSchema = z.object({
   position: MindmapPointSchema.nullable().describe(
     "Set on floating topics only",
   ),
+  sensitive: SensitiveSchema.describe(
+    "Blurred in the apps until clicked; a task or note node shows its item's",
+  ),
   collapsed: z.boolean(),
   createdBy: CreatedBySchema,
   createdByAgent: CreatedByAgentSchema,
@@ -960,6 +963,9 @@ export const UpdateMindmapNodeBodySchema = z
       .nullable()
       .optional()
       .describe("Topics only; an image attached to the topic, or null"),
+    sensitive: SensitiveSchema.optional().describe(
+      "Topics other than the central topic; blurred in the apps until clicked",
+    ),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, {

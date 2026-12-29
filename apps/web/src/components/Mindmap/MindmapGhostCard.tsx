@@ -69,7 +69,10 @@ export function MindmapGhostCard({
         borderColor: branchColor(layout.branch),
       }}
     >
-      <Sensitive id={item?.id ?? id} sensitive={item?.sensitive}>
+      <Sensitive
+        id={item?.id ?? tree?.node.id ?? id}
+        sensitive={item ? item.sensitive : tree?.node.sensitive}
+      >
         <ItemCover
           attachmentId={
             item ? item.coverAttachmentId : tree?.node.coverAttachmentId
@@ -90,7 +93,10 @@ export function MindmapGhostCard({
         )}
         <div className="min-w-0 flex-1">
           {title.trim() ? (
-            <Sensitive id={item?.id ?? id} sensitive={item?.sensitive}>
+            <Sensitive
+              id={item?.id ?? tree?.node.id ?? id}
+              sensitive={item ? item.sensitive : tree?.node.sensitive}
+            >
               <RichTextView text={title} />
             </Sensitive>
           ) : (

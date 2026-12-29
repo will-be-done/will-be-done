@@ -20,7 +20,8 @@ import {
   removeFromDailyList,
   scheduleListItems,
   scheduleTask,
-  setListItemsSensitive,
+  isMindmapRoot,
+  setMindmapNodesSensitive,
   setListItemsTaskState,
   stashListItems,
   STASH_ID,
@@ -313,22 +314,23 @@ export function useMindmapActions({
         if (task) void dispatch(toggleTaskState({ taskId: task.id }));
       },
       toggleSensitive: (id) => {
-        const item = itemOf(id);
-        const refs =
-          selectedItemsWith(id) ??
-          (item ? [{ id: item.id, modelType: item.type }] : []);
-        if (refs.length === 0) return;
-        const ids = new Set(refs.map((ref) => ref.id));
-        // Marked unless every item already is, as in a list.
-        const anyPlain = [...latestRef.current.index.nodes.values()].some(
-          (entry) => {
-            if (entry.kind !== "node") return false;
-            const shown = entry.tree.task ?? entry.tree.note;
-            return !!shown && ids.has(shown.id) && !shown.sensitive;
-          },
-        );
+        const ids = selectedNodesWith(id) ?? [id];
+        // What each node shows; the center topic stays readable.
+        const flags = ids.flatMap((nodeId) => {
+          const entry = entryOf(nodeId);
+          if (entry?.kind !== "node") return [];
+          const { task, note, node } = entry.tree;
+          const item = task ?? note;
+          if (item) return [item.sensitive ?? false];
+          return isMindmapRoot(node) ? [] : [node.sensitive ?? false];
+        });
+        if (flags.length === 0) return;
+        // Marked unless every one already is, as in a list.
         void dispatch(
-          setListItemsSensitive({ listItems: refs, sensitive: anyPlain }),
+          setMindmapNodesSensitive({
+            ids,
+            sensitive: flags.some((flag) => !flag),
+          }),
         );
       },
       moveInTree: (id, direction) => {

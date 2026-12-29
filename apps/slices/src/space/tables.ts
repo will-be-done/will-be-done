@@ -384,6 +384,8 @@ export const mindmapNodesTable = defineTable("mindmap_nodes", {
   coverAttachmentId: v
     .optional(v.union(v.string(), v.null()))
     .with(undoIgnore()),
+  // A topic's; task and note nodes follow their item. Absent means false.
+  sensitive: v.optional(v.boolean()),
   collapsed: v.boolean(),
   createdAt: v.number(),
   createdBy: v.optional(v.string()),

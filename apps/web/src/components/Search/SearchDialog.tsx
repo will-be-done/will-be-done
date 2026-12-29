@@ -372,17 +372,13 @@ function HitRow({
       {icon}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <Sensitive
-          id={
-            hit.type === "task"
-              ? hit.task.id
-              : hit.type === "note"
-                ? hit.note.id
-                : ""
-          }
+          id={hitId(hit)}
           sensitive={
             hit.type === "task"
               ? hit.task.sensitive
-              : hit.type === "note" && hit.note.sensitive
+              : hit.type === "note"
+                ? hit.note.sensitive
+                : hit.node.sensitive
           }
           className="truncate"
         >

@@ -29,8 +29,8 @@ Projects, ProjectSections, ChecklistItems, mindmaps, mindmap nodes, and
 attachments, which a v12 client cannot preserve when it writes those rows, and
 the server-owned `member_profiles` table. Version 14 added the comments table. Version 15
 added the server-owned `agent_profiles` table, which a v14 client cannot apply.
-Version 16 added the `sensitive` flag to Tasks, TaskTemplates, and Notes, which
-a v15 client cannot preserve when it writes those rows.
+Version 16 added the `sensitive` flag to Tasks, TaskTemplates, Notes, and
+mindmap nodes, which a v15 client cannot preserve when it writes those rows.
 
 ## Required Server-Backup Recovery Guarantee
 

@@ -10521,6 +10521,8 @@ export type GetMindmap200NodesItem = {
   side: GetMindmap200NodesItemSide;
   /** Set on floating topics only */
   position: GetMindmap200NodesItemPosition;
+  /** Blurred in the apps until clicked; a task or note node shows its item's */
+  sensitive: boolean;
   collapsed: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
@@ -11070,6 +11072,8 @@ export type CreateMindmapNode201Node = {
   side: CreateMindmapNode201NodeSide;
   /** Set on floating topics only */
   position: CreateMindmapNode201NodePosition;
+  /** Blurred in the apps until clicked; a task or note node shows its item's */
+  sensitive: boolean;
   collapsed: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
@@ -11230,6 +11234,8 @@ export type UpdateMindmapNodeBody = {
   side?: UpdateMindmapNodeBodySide;
   /** Topics only; an image attached to the topic, or null */
   coverAttachmentId?: string | null;
+  /** Topics other than the central topic; blurred in the apps until clicked */
+  sensitive?: boolean;
 };
 
 export type UpdateMindmapNode200NodeType =
@@ -11291,6 +11297,8 @@ export type UpdateMindmapNode200Node = {
   side: UpdateMindmapNode200NodeSide;
   /** Set on floating topics only */
   position: UpdateMindmapNode200NodePosition;
+  /** Blurred in the apps until clicked; a task or note node shows its item's */
+  sensitive: boolean;
   collapsed: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
@@ -11666,6 +11674,8 @@ export type MoveMindmapNode200Node = {
   side: MoveMindmapNode200NodeSide;
   /** Set on floating topics only */
   position: MoveMindmapNode200NodePosition;
+  /** Blurred in the apps until clicked; a task or note node shows its item's */
+  sensitive: boolean;
   collapsed: boolean;
   /** ID of the user who created it; null when unknown */
   createdBy: string | null;
@@ -11897,6 +11907,8 @@ export type SearchSpace200ResultsItem =
         x: number;
         y: number;
       } | null;
+      /** Blurred in the apps until clicked; a task or note node shows its item's */
+      sensitive: boolean;
       collapsed: boolean;
       /** ID of the user who created it; null when unknown */
       createdBy: string | null;

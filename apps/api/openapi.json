@@ -17245,6 +17245,10 @@
                             ],
                             "description": "Set on floating topics only"
                           },
+                          "sensitive": {
+                            "type": "boolean",
+                            "description": "Blurred in the apps until clicked; a task or note node shows its item's"
+                          },
                           "collapsed": { "type": "boolean" },
                           "createdBy": {
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
@@ -17273,6 +17277,7 @@
                           "coverAttachmentId",
                           "side",
                           "position",
+                          "sensitive",
                           "collapsed",
                           "createdBy",
                           "createdByAgent",
@@ -18089,6 +18094,10 @@
                           ],
                           "description": "Set on floating topics only"
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked; a task or note node shows its item's"
+                        },
                         "collapsed": { "type": "boolean" },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
@@ -18117,6 +18126,7 @@
                         "coverAttachmentId",
                         "side",
                         "position",
+                        "sensitive",
                         "collapsed",
                         "createdBy",
                         "createdByAgent",
@@ -18326,6 +18336,10 @@
                   "coverAttachmentId": {
                     "description": "Topics only; an image attached to the topic, or null",
                     "anyOf": [{ "type": "string" }, { "type": "null" }]
+                  },
+                  "sensitive": {
+                    "description": "Topics other than the central topic; blurred in the apps until clicked",
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -18415,6 +18429,10 @@
                           ],
                           "description": "Set on floating topics only"
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked; a task or note node shows its item's"
+                        },
                         "collapsed": { "type": "boolean" },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
@@ -18443,6 +18461,7 @@
                         "coverAttachmentId",
                         "side",
                         "position",
+                        "sensitive",
                         "collapsed",
                         "createdBy",
                         "createdByAgent",
@@ -18977,6 +18996,10 @@
                           ],
                           "description": "Set on floating topics only"
                         },
+                        "sensitive": {
+                          "type": "boolean",
+                          "description": "Blurred in the apps until clicked; a task or note node shows its item's"
+                        },
                         "collapsed": { "type": "boolean" },
                         "createdBy": {
                           "anyOf": [{ "type": "string" }, { "type": "null" }],
@@ -19005,6 +19028,7 @@
                         "coverAttachmentId",
                         "side",
                         "position",
+                        "sensitive",
                         "collapsed",
                         "createdBy",
                         "createdByAgent",
@@ -19464,6 +19488,10 @@
                                 ],
                                 "description": "Set on floating topics only"
                               },
+                              "sensitive": {
+                                "type": "boolean",
+                                "description": "Blurred in the apps until clicked; a task or note node shows its item's"
+                              },
                               "collapsed": { "type": "boolean" },
                               "createdBy": {
                                 "anyOf": [
@@ -19498,6 +19526,7 @@
                               "coverAttachmentId",
                               "side",
                               "position",
+                              "sensitive",
                               "collapsed",
                               "createdBy",
                               "createdByAgent",

@@ -58,6 +58,7 @@ import {
   pasteMindmapNodes,
   pasteMindmapOutline,
   placeMindmapItems,
+  setMindmapNodesSensitive,
   type MindmapPlacement,
   type MindmapTreeNode,
   updateMindmap,
@@ -1191,6 +1192,63 @@ describe("mindmaps", () => {
     ).toBe("author");
   });
 
+  test("marks topics and the items of task and note nodes, and keeps it through conversions", () => {
+    const db = createDB();
+    syncDispatch(db, createInboxIfNotExists({}));
+    for (const [id, attrs] of [
+      ["idea", { title: "Idea" }],
+      ["task-node", { taskId: "t1" }],
+      ["note-node", { noteId: "n1" }],
+    ] as const)
+      syncDispatch(
+        db,
+        createMindmapNode({
+          mindmapId: "map",
+          id,
+          ...attrs,
+          placement: { parentId: "map", position: "last" },
+        }),
+      );
+    const ids = ["map", "idea", "task-node", "note-node"];
+    const nodeOf = (id: string) =>
+      selectSync(db, { selector: mindmapNodeById, args: { id } })!;
+    const flags = () => ({
+      center: nodeOf("map").sensitive ?? false,
+      topic: nodeOf("idea").sensitive ?? false,
+      task: selectSync(db, { selector: taskById, args: { id: "t1" } })!
+        .sensitive,
+      note: selectSync(db, { selector: noteById, args: { id: "n1" } })!
+        .sensitive,
+    });
+
+    syncDispatch(db, setMindmapNodesSensitive({ ids, sensitive: true }));
+    expect(flags()).toEqual({
+      center: false,
+      topic: true,
+      task: true,
+      note: true,
+    });
+    expect(nodeOf("task-node")).not.toHaveProperty("sensitive");
+
+    const converted = syncDispatch(
+      db,
+      convertMindmapNodeToNote({ id: "idea" }),
+    );
+    expect(converted.sensitive).toBe(true);
+    expect(nodeOf("idea")).not.toHaveProperty("sensitive");
+    expect(
+      syncDispatch(db, convertMindmapNodeToTopic({ id: "idea" })).sensitive,
+    ).toBe(true);
+
+    syncDispatch(db, setMindmapNodesSensitive({ ids, sensitive: false }));
+    expect(flags()).toEqual({
+      center: false,
+      topic: false,
+      task: false,
+      note: false,
+    });
+  });
+
   test("a cleared topic is discarded only when nothing else is in it", () => {
     const db = createDB();
     for (const id of ["empty", "described", "parent"]) {
@@ -1343,7 +1401,10 @@ describe("mindmaps", () => {
     );
     syncDispatch(
       source,
-      updateMindmapNode({ id: "topic", node: { content: "Why it matters" } }),
+      updateMindmapNode({
+        id: "topic",
+        node: { content: "Why it matters", sensitive: true },
+      }),
     );
     syncDispatch(
       source,
@@ -1377,7 +1438,7 @@ describe("mindmaps", () => {
     expect(treeShape(target)).toBe("topic(task-node note-node both)");
     expect(
       selectSync(target, { selector: mindmapNodeById, args: { id: "topic" } }),
-    ).toMatchObject({ content: "Why it matters" });
+    ).toMatchObject({ content: "Why it matters", sensitive: true });
 
     syncDispatch(target, deleteMindmap({ id: "map" }));
     expect(selectSync(target, { selector: nodeRows, args: {} })).toEqual([]);
