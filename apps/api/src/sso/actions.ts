@@ -228,7 +228,12 @@ function* identityOf(userId: string, issuer: string) {
     .first();
 }
 
-function* addIdentity(user: User, flow: SignInFlow, issuer: string) {
+function* addIdentity(
+  user: User,
+  flow: SignInFlow,
+  issuer: string,
+  createdAt: string,
+) {
   const current = yield* identityOf(user.id, issuer);
   if (current && current.subject !== flow.subject) return false;
   if (!current)
@@ -239,7 +244,7 @@ function* addIdentity(user: User, flow: SignInFlow, issuer: string) {
         issuer,
         subject: flow.subject!,
         email: flow.email!,
-        createdAt: new Date().toISOString(),
+        createdAt,
       },
     ]);
   return true;
@@ -319,7 +324,8 @@ export const completeSignInFlow = action({
           code: "CONFLICT",
           message: `This ${name} account is already connected to another user.`,
         });
-      if (!(yield* addIdentity(current, flow, issuer))) throw otherAccount();
+      if (!(yield* addIdentity(current, flow, issuer, timestamp)))
+        throw otherAccount();
       user = current;
     } else if (owned) {
       const owner = yield* getUserById({ id: owned.userId });
@@ -336,7 +342,8 @@ export const completeSignInFlow = action({
               ? `An account with this email already exists. Sign in with your existing method, then connect ${name} in Account settings.`
               : `An account with this email already exists, and ${name} did not confirm the address. Ask your administrator to connect it.`,
           });
-        if (!(yield* addIdentity(match, flow, issuer))) throw otherAccount();
+        if (!(yield* addIdentity(match, flow, issuer, timestamp)))
+          throw otherAccount();
         user = match;
       } else {
         if (!policy.signup)
@@ -353,7 +360,7 @@ export const completeSignInFlow = action({
           ...(flow.emailAuthoritative ? { emailVerifiedAt: timestamp } : {}),
         };
         yield* insert(usersTable, [user]);
-        yield* addIdentity(user, flow, issuer);
+        yield* addIdentity(user, flow, issuer, timestamp);
         created = true;
         if (emailConfig)
           yield* enqueueProviderAccountEmail(emailConfig, user, now);

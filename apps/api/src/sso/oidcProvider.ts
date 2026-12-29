@@ -61,19 +61,17 @@ export function createOidcProvider(
       if (!idToken) throw new Error("Missing ID token");
       const subject = z.string().min(1).max(255).parse(idToken.sub);
       // Authelia, among others, puts email only in the userinfo response.
-      const userInfo = await client.fetchUserInfo(
-        oidc,
-        tokens.access_token,
-        subject,
-      );
+      const userInfo = oidc.serverMetadata().userinfo_endpoint
+        ? await client.fetchUserInfo(oidc, tokens.access_token, subject)
+        : {};
       const fromToken = claimsSchema.parse(idToken);
       const fromUserInfo = claimsSchema.parse(userInfo);
       const email = fromUserInfo.email ?? fromToken.email;
       if (!email) throw new Error("The identity provider sent no email");
+      // The token's claim vouches only for the address in the token.
       const verified =
-        fromUserInfo.email !== undefined
-          ? fromUserInfo.email_verified
-          : fromToken.email_verified;
+        fromUserInfo.email_verified ??
+        (fromToken.email === email ? fromToken.email_verified : undefined);
       return { subject, email, emailAuthoritative: verified === true };
     },
   };

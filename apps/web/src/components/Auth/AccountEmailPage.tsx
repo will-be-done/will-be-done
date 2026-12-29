@@ -124,6 +124,11 @@ export function AccountEmailPage({
             <p role="alert">
               Could not connect to the server. Please try again.
             </p>
+          ) : mode !== "verify" && !config.data.passwordLogin ? (
+            <p role="alert">
+              This server signs in only through its sign-in providers, not with
+              a password.
+            </p>
           ) : !config.data.emailEnabled ? (
             <p role="alert">Email is not configured on this server.</p>
           ) : mode !== "forgot" && !token ? (

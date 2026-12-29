@@ -18,6 +18,7 @@ that link on `users.googleSubject`.
 
 1. Env: `WBD_OIDC_PROVIDERS=authentik,pocketid`, then
    `WBD_OIDC_<ID>_ISSUER|CLIENT_ID|CLIENT_SECRET|NAME|SIGNUP|LINK_BY_EMAIL`.
+   `WBD_OIDC_PUBLIC_APP_URL` is the origin for redirect URIs.
    Self-hosters run several IdPs rarely, but env keeps docker-compose simple.
 2. Routes `/api/auth/oidc/<id>/{launch,callback}`; Google keeps
    `/api/auth/google/*` so installed desktop and iOS builds keep working.
@@ -34,9 +35,11 @@ that link on `users.googleSubject`.
    - email matches link automatically when `email_verified` is true;
    - connecting a provider needs the password ("set a password first");
    - disconnecting needs the password and another connected provider.
-   With password login on, every provider follows today's Google rules.
+     With password login on, every provider follows today's Google rules.
 8. A provider removed from config keeps its identity rows, hidden; they work
-   again if the same issuer returns.
+   again if the same issuer returns. Google is the exception, as before this
+   change: an unconfigured Google stays listed in Account settings while it is
+   connected, so the user can disconnect it.
 9. New desktop and iOS builds accept the OIDC launch path and say so on their
    bridge; older builds hide OIDC buttons and ask for an update.
 
@@ -50,4 +53,5 @@ session can then connect another IdP account.
 - Reverse states: connect/disconnect, password login on again restores forms.
 - v1 API and MCP: unchanged; tokens keep working.
 - Sync: none; main-DB tables only.
+- Tests: `apps/web/e2e/oidc` signs in through all four IdPs in Docker.
 - Docs: `docs/sign-in-providers.md`, public self-hosting docs.

@@ -117,6 +117,7 @@ export function signInRoutes(server: FastifyInstance, service: SignInService) {
           initiator: readCookie(request.headers.cookie, id),
           loopbackPort: port,
         });
+        if (!url) return returnToApp(reply, id, { appUrl, loopbackPort: port });
         return reply
           .header("set-cookie", cookie(appUrl, id, browserSecret, 600))
           .redirect(url);

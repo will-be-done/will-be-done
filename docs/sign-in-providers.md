@@ -155,13 +155,18 @@ port, protocol, and trailing path exactly.
    The issuer must match the IdP's discovery document exactly, including a
    trailing slash. It must use HTTPS except on localhost. Missing variables
    stop the API at startup; an unreachable IdP does not, and its discovery is
-   retried on the next sign-in. Callback failures are logged as
-   `[Sign-in] <id> callback failed`.
+   retried on the next sign-in. Failures are logged as
+   `[Sign-in] <id> launch failed` (the IdP is unreachable or the issuer is
+   wrong) and `[Sign-in] <id> callback failed`.
 
 Issuers and client settings per IdP:
 
 - **Authentik**: an OAuth2/OpenID provider with client type Confidential.
-  Issuer `https://<host>/application/o/<application slug>/`.
+  Issuer `https://<host>/application/o/<application slug>/`. Its default email
+  scope always sends `email_verified: false`, so accounts it creates have an
+  unconfirmed email, and it never links accounts by email. To allow that, use a
+  custom `email` scope mapping that returns `"email_verified": True`, only if
+  users cannot change their own email in Authentik.
 - **Pocket ID**: an OIDC client with the callback URL. Issuer is the Pocket ID
   URL, `https://<host>`.
 - **Authelia**: a client under `identity_providers.oidc.clients` with
@@ -170,6 +175,15 @@ Issuers and client settings per IdP:
   which the server reads.
 - **Keycloak**: an OpenID Connect client with Client authentication on and the
   standard flow. Issuer `https://<host>/realms/<realm>`.
+
+### Test against real providers
+
+`pnpm -C apps/web test:e2e:oidc` starts the four IdPs in Docker
+(`scripts/e2e-oidc`), runs the API and web app against them with and without
+password sign-in, and signs in through each one's own login page. It needs
+Docker, `openssl`, and free ports 5301-5304, 5180-5181, and 3210-3211. CI runs
+it when sign-in code changes. After raising an image version in `compose.yaml`,
+fix the login steps in `apps/web/e2e/oidc/oidc.spec.ts` if a login page changed.
 
 ## Turn password sign-in off
 

@@ -261,7 +261,21 @@ export function createSignInService(
         db,
         launchFlow({ id, launch, cookie, ...binding, now: now() }),
       );
-      return provider.authorizationUrl(flow, redirectUri(flow));
+      try {
+        return await provider.authorizationUrl(flow, redirectUri(flow));
+      } catch (error) {
+        console.warn(`[Sign-in] ${definition.id} launch failed`, error);
+        await asyncDispatch(db, claimCallback({ id, cookie, now: now() }));
+        await asyncDispatch(
+          db,
+          finishCallback({
+            id,
+            now: now(),
+            error: `Could not reach ${policy.name}. Please try again.`,
+          }),
+        );
+        return undefined;
+      }
     },
     async callback(
       id: string,
@@ -378,17 +392,6 @@ export function createSignInService(
   };
 }
 export type SignInService = ReturnType<typeof createSignInService>;
-
-export const createGoogleService = (
-  db: DB,
-  config: GoogleConfig,
-  {
-    provider,
-    ...options
-  }: Parameters<typeof createSignInService>[2] & {
-    provider?: SignInProvider;
-  } = {},
-) => createSignInService(db, googleDefinition(config, provider), options);
 
 export function requireProvider(service: SignInService | undefined) {
   if (!service)

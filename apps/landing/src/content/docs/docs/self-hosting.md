@@ -129,7 +129,8 @@ New users can create an account through the provider; set
 `WBD_OIDC_AUTHENTIK_SIGNUP=false` to only let existing users connect it in
 Account settings. A provider's email never takes over an existing account
 unless you set `WBD_OIDC_AUTHENTIK_LINK_BY_EMAIL=true` and the provider marks
-the email as verified.
+the email as verified. Authentik marks every email as unverified unless you
+give the client a custom `email` scope mapping.
 
 To sign in only through your providers, set `WBD_PASSWORD_LOGIN=false`. The
 server then refuses password sign-in, sign-up, and password reset, and existing

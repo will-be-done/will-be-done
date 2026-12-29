@@ -39,9 +39,11 @@ function jwt(claims: Record<string, unknown>) {
 function identityProvider({
   idToken = {},
   userInfo = { email: "person@example.com", email_verified: true },
+  userInfoEndpoint = true,
 }: {
   idToken?: Record<string, unknown>;
   userInfo?: Record<string, unknown>;
+  userInfoEndpoint?: boolean;
 } = {}) {
   let issuer = "";
   const server = Bun.serve({
@@ -54,7 +56,9 @@ function identityProvider({
           issuer,
           authorization_endpoint: `${issuer}/authorize`,
           token_endpoint: `${issuer}/token`,
-          userinfo_endpoint: `${issuer}/userinfo`,
+          ...(userInfoEndpoint
+            ? { userinfo_endpoint: `${issuer}/userinfo` }
+            : {}),
           jwks_uri: `${issuer}/jwks`,
           response_types_supported: ["code"],
           subject_types_supported: ["public"],
@@ -159,15 +163,44 @@ test("reads the email from userinfo and trusts it only when verified", async () 
   ).toBe(false);
 });
 
-test("falls back to the ID token's email", async () => {
-  const { issuer, provider } = identityProvider({
-    idToken: { email: "token@example.com", email_verified: true },
-    userInfo: {},
+const tokenEmail = { email: "token@example.com", email_verified: true };
+for (const [label, options, expected] of [
+  [
+    "the ID token's email when userinfo has none",
+    { idToken: tokenEmail, userInfo: {} },
+    { email: "token@example.com", emailAuthoritative: true },
+  ],
+  [
+    "the ID token when the IdP has no userinfo endpoint",
+    { idToken: tokenEmail, userInfoEndpoint: false },
+    { email: "token@example.com", emailAuthoritative: true },
+  ],
+  [
+    "the ID token's email_verified when userinfo omits it",
+    { idToken: tokenEmail, userInfo: { email: "token@example.com" } },
+    { email: "token@example.com", emailAuthoritative: true },
+  ],
+  [
+    "userinfo's email_verified over the ID token's",
+    {
+      idToken: tokenEmail,
+      userInfo: { email: "token@example.com", email_verified: false },
+    },
+    { email: "token@example.com", emailAuthoritative: false },
+  ],
+  [
+    "no email_verified from the ID token for another address",
+    { idToken: tokenEmail, userInfo: { email: "other@example.com" } },
+    { email: "other@example.com", emailAuthoritative: false },
+  ],
+] as const) {
+  test(`uses ${label}`, async () => {
+    const { issuer, provider } = identityProvider(options);
+    expect(
+      await provider.verify({ code: "code", iss: issuer }, flow, redirect),
+    ).toMatchObject(expected);
   });
-  expect(
-    await provider.verify({ code: "code", iss: issuer }, flow, redirect),
-  ).toMatchObject({ email: "token@example.com", emailAuthoritative: true });
-});
+}
 
 for (const [label, options, iss] of [
   ["a wrong nonce", { idToken: { nonce: "other" } }, undefined],

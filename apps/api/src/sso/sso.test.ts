@@ -215,6 +215,7 @@ async function fixture(
   return {
     db,
     google,
+    provider,
     providers,
     identity,
     events,
@@ -680,6 +681,32 @@ describe("Google accounts", () => {
     });
     await f.google.completeLink({ ...flow, completion }, session, password);
     expect((await f.identity(account.userId))!.subject).toBe("google-user-1");
+  });
+
+  test("an unreachable provider returns to the app with the reason", async () => {
+    const f = await fixture();
+    f.provider.authorizationUrl = () => Promise.reject(new Error("offline"));
+    const server = createServer({
+      appRouter: f.router,
+      mainDB: f.db,
+      signIn: f.providers,
+      serveFrontend: false,
+      logger: false,
+      rateLimit: { enabled: false, backend: "memory" },
+    });
+    cleanup.push(() => server.close());
+    const flow = await f.google.begin(undefined, { desktop: true });
+    const url = new URL(flow.launchUrl);
+    const launch = await server.inject({
+      url: `${url.pathname}${url.search}&port=49152`,
+    });
+    expect(launch.headers.location).toBe(
+      `http://127.0.0.1:49152/google-auth?state=${flow.id}`,
+    );
+    expect(await f.google.poll(flow)).toMatchObject({
+      status: "error",
+      error: "Could not reach Google. Please try again.",
+    });
   });
 
   test("HTTP launch binds the browser; tRPC completes through the real server", async () => {
