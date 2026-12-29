@@ -78,10 +78,6 @@ export function wasJustCompleted(taskId: string) {
   return at !== undefined && performance.now() - at < 1000;
 }
 
-export function forgetCompletion(taskId: string) {
-  completedAt.delete(taskId);
-}
-
 const burstClaimed = new Set<string>();
 
 // True once per completion, so a task shown twice, or a row that remounts,
@@ -90,6 +86,58 @@ export function claimCompletionBurst(taskId: string) {
   if (!wasJustCompleted(taskId) || burstClaimed.has(taskId)) return false;
   burstClaimed.add(taskId);
   return true;
+}
+
+// Long enough for the pop and most of the burst before the row moves away.
+const COMPLETION_DELAY_MS = 500;
+
+const pendingCompletions = new Map<string, ReturnType<typeof setTimeout>>();
+const pendingListeners = new Set<() => void>();
+
+function notifyPending() {
+  for (const listener of pendingListeners) listener();
+}
+
+// Shows the task as done at once and runs commit after its animation, so the
+// row doesn't move away first. It runs even if the row unmounts meanwhile.
+export function completeAfterAnimation(taskId: string, commit: () => void) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return commit();
+  clearTimeout(pendingCompletions.get(taskId));
+  pendingCompletions.set(
+    taskId,
+    setTimeout(() => {
+      pendingCompletions.delete(taskId);
+      // The pop has played; a row remounted by the move should not replay it.
+      completedAt.delete(taskId);
+      commit();
+      notifyPending();
+    }, COMPLETION_DELAY_MS),
+  );
+  notifyPending();
+}
+
+export function cancelPendingCompletion(taskId: string) {
+  const timer = pendingCompletions.get(taskId);
+  if (timer === undefined) return false;
+  clearTimeout(timer);
+  pendingCompletions.delete(taskId);
+  notifyPending();
+  return true;
+}
+
+function subscribePending(listener: () => void) {
+  pendingListeners.add(listener);
+  return () => {
+    pendingListeners.delete(listener);
+  };
+}
+
+export function useCompletionPending(taskId: string | undefined) {
+  return useSyncExternalStore(
+    subscribePending,
+    () => taskId !== undefined && pendingCompletions.has(taskId),
+    () => false,
+  );
 }
 
 function taskDoneFeedback(taskIds: string[]) {

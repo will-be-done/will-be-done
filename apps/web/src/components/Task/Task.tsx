@@ -1,4 +1,9 @@
-import { useTaskDoneFeedback } from "@/lib/taskDoneFeedback";
+import {
+  cancelPendingCompletion,
+  completeAfterAnimation,
+  useTaskDoneFeedback,
+} from "@/lib/taskDoneFeedback";
+import { useCanEditSpace } from "@/components/spaceRoleContext";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import invariant from "tiny-invariant";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
@@ -78,10 +83,10 @@ import {
   stashEntryByTaskId,
   stashType,
   type Task,
-  taskById,
   taskOfModel,
   taskTemplateById,
   taskType,
+  taskById,
   toggleTaskState,
   updateNote,
   updateTask,
@@ -216,6 +221,7 @@ export const PreloadedTaskComp = ({
 }) => {
   const dispatch = useAsyncDispatch();
   const taskDoneFeedback = useTaskDoneFeedback();
+  const canEdit = useCanEditSpace();
   const deleteWithUndo = useUndoToast();
 
   const taskId = item.id;
@@ -342,25 +348,10 @@ export const PreloadedTaskComp = ({
     titleEditorRef.current?.flush();
   }, []);
 
-  const toggleTask = useCallback(() => {
-    if (!isTask(item)) return;
-
-    void (async () => {
-      const [upKey, downKey] = getDOMSiblings(focusableItemKey);
-
-      const taskState = item.state;
-      await dispatch(toggleTaskState({ taskId: taskId }));
-      captureWebAnalytics({
-        name: taskState === "todo" ? "task_completed" : "task_reopened",
-        properties: {
-          age_hours: Math.max(
-            0,
-            Math.round(((Date.now() - item.createdAt) / 3_600_000) * 10) / 10,
-          ),
-        },
-      });
-
+  const moveFocusPastTick = useCallback(
+    async (taskState: "todo" | "done") => {
       if (!isFocused) return;
+      const [upKey, downKey] = getDOMSiblings(focusableItemKey);
 
       const upModel = upKey
         ? await select({
@@ -395,13 +386,52 @@ export const PreloadedTaskComp = ({
       } else if (upTask && upTask.state === taskState) {
         useFocusStore.getState().focusByKey(upKey!);
       }
-    })();
-  }, [dispatch, focusableItemKey, isFocused, item, select, taskId]);
+    },
+    [focusableItemKey, isFocused, select],
+  );
+
+  const commitToggle = useCallback(
+    async (taskState: "todo" | "done") => {
+      // A delayed completion skips a task toggled another way meanwhile.
+      const task = await select({ selector: taskById, args: { id: taskId } });
+      if (task?.state !== taskState) return;
+      await dispatch(toggleTaskState({ taskId }));
+      captureWebAnalytics({
+        name: taskState === "todo" ? "task_completed" : "task_reopened",
+        properties: {
+          age_hours: Math.max(
+            0,
+            Math.round(((Date.now() - task.createdAt) / 3_600_000) * 10) / 10,
+          ),
+        },
+      });
+    },
+    [dispatch, select, taskId],
+  );
+
+  const toggleTask = useCallback(() => {
+    if (!isTask(item)) return;
+    void commitToggle(item.state);
+    void moveFocusPastTick(item.state);
+  }, [commitToggle, item, moveFocusPastTick]);
 
   const handleTick = useCallback(() => {
-    if (isTask(item) && item.state === "todo") taskDoneFeedback([taskId]);
-    toggleTask();
-  }, [item, taskId, taskDoneFeedback, toggleTask]);
+    if (!isTask(item)) return;
+    if (cancelPendingCompletion(taskId)) return;
+    if (item.state !== "todo" || !canEdit) return toggleTask();
+
+    taskDoneFeedback([taskId]);
+    void moveFocusPastTick("todo");
+    completeAfterAnimation(taskId, () => void commitToggle("todo"));
+  }, [
+    canEdit,
+    commitToggle,
+    item,
+    moveFocusPastTick,
+    taskDoneFeedback,
+    taskId,
+    toggleTask,
+  ]);
 
   const handleDelete = useCallback(() => {
     const [upKey, downKey] = getDOMSiblings(focusableItemKey);
