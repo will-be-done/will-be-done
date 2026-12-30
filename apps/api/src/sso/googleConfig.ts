@@ -1,3 +1,5 @@
+import { parsePublicAppUrl } from "./config";
+
 export interface GoogleConfig {
   clientId: string;
   clientSecret: string;
@@ -35,19 +37,9 @@ export function parseGoogleConfig(env: {
       "Set WBD_GOOGLE_CLIENT_ID, WBD_GOOGLE_CLIENT_SECRET, and WBD_GOOGLE_PUBLIC_APP_URL together",
     );
   }
-  const url = new URL(appUrl);
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  if (
-    url.username ||
-    url.password ||
-    url.search ||
-    url.hash ||
-    url.pathname !== "/" ||
-    (url.protocol !== "https:" && !(local && url.protocol === "http:"))
-  ) {
-    throw new Error(
-      "WBD_GOOGLE_PUBLIC_APP_URL must be an HTTPS origin (HTTP is allowed on localhost)",
-    );
-  }
-  return { clientId, clientSecret, appUrl: url.origin };
+  return {
+    clientId,
+    clientSecret,
+    appUrl: parsePublicAppUrl(appUrl, "WBD_GOOGLE_PUBLIC_APP_URL"),
+  };
 }

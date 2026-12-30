@@ -1,27 +1,27 @@
 import { expect, test } from "bun:test";
 import {
-  redactGoogleAuthRequest,
-  redactGoogleAuthUrl,
-  redactGoogleAuthSpanData,
+  redactSignInRequest,
+  redactSignInUrl,
+  redactSignInSpanData,
 } from "./privacy";
 
 test("Google credentials are removed from URLs and separately collected query/cookie fields", () => {
   expect(
-    redactGoogleAuthUrl(
+    redactSignInUrl(
       "https://app.example.com/api/auth/google/callback?code=secret&state=state",
     ),
   ).toBe("https://app.example.com/api/auth/google/callback");
-  const request: NonNullable<Parameters<typeof redactGoogleAuthRequest>[0]> = {
+  const request: NonNullable<Parameters<typeof redactSignInRequest>[0]> = {
     url: "https://app.example.com/api/auth/google/launch",
     query_string: "launch=secret",
     cookies: { flow: "secret" },
     headers: { Cookie: "secret", Accept: "text/html" },
   };
-  redactGoogleAuthRequest(request);
+  redactSignInRequest(request);
   expect(request.query_string).toBeUndefined();
   expect(request.cookies).toBeUndefined();
   expect(request.headers).toEqual({ Accept: "text/html" });
-  expect(redactGoogleAuthUrl("https://app.example.com/spaces?sort=date")).toBe(
+  expect(redactSignInUrl("https://app.example.com/spaces?sort=date")).toBe(
     "https://app.example.com/spaces?sort=date",
   );
 });
@@ -44,7 +44,7 @@ test("auth trace and child span attributes redact absolute and relative requests
           "url.query": "code=secret",
           unrelated: 42,
         };
-        redactGoogleAuthSpanData(data);
+        redactSignInSpanData(data);
         expect(data).toEqual({ [key]: `${prefix}${path}`, unrelated: 42 });
       }
     }
@@ -54,17 +54,17 @@ test("auth trace and child span attributes redact absolute and relative requests
     "url.query": "sort=date",
     custom: "kept",
   };
-  redactGoogleAuthSpanData(data);
+  redactSignInSpanData(data);
   expect(data).toEqual({
     "http.target": "/spaces?sort=date",
     "url.query": "sort=date",
     custom: "kept",
   });
-  const request: NonNullable<Parameters<typeof redactGoogleAuthRequest>[0]> = {
+  const request: NonNullable<Parameters<typeof redactSignInRequest>[0]> = {
     url: "/api/auth/google/callback?code=secret",
     query_string: "code=secret",
   };
-  redactGoogleAuthRequest(request);
+  redactSignInRequest(request);
   expect(request).toEqual({
     url: "/api/auth/google/callback",
     query_string: undefined,
@@ -77,14 +77,14 @@ test("root trace query is scrubbed when only the transaction request has the pat
     "url.query": "code=secret",
     unrelated: true,
   };
-  redactGoogleAuthSpanData(root, "/api/auth/google/callback");
+  redactSignInSpanData(root, "/api/auth/google/callback");
   expect(root).toEqual({ unrelated: true });
   const child: Record<string, unknown> = {
     "url.full": "https://app.example.com/api/auth/google/callback?code=secret",
     "http.target": "?code=secret",
     "url.query": "code=secret",
   };
-  redactGoogleAuthSpanData(child);
+  redactSignInSpanData(child);
   expect(child).toEqual({
     "url.full": "https://app.example.com/api/auth/google/callback",
     "http.target": "",

@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cause, Effect, Exit, Layer, PubSub, Stream } from "effect";
 import {
   cancelActiveFlow,
-  GoogleAuthApi,
-  GoogleFlowError,
-  runGoogleFlow,
-  type ActiveGoogleFlow,
-} from "@/lib/googleFlow";
+  SignInApi,
+  SignInFlowError,
+  runSignInFlow,
+  type ActiveSignInFlow,
+} from "@/lib/signInFlow";
 import { makeTestPage, testAuthSession } from "@/services/testing";
 
 // Promise doubles for the server procedures; the service maps rejections the
@@ -23,7 +23,7 @@ const call =
     Effect.tryPromise({
       try: () => procedure(...args),
       catch: (cause) =>
-        new GoogleFlowError({
+        new SignInFlowError({
           reason: "request_failed",
           message: cause instanceof Error ? cause.message : String(cause),
         }),
@@ -33,18 +33,16 @@ let page = makeTestPage();
 let popupCompletions = Effect.runSync(PubSub.unbounded<void>());
 const layer = () =>
   Layer.mergeAll(
-    Layer.succeed(GoogleAuthApi, {
+    Layer.succeed(SignInApi, {
       begin: (intent, desktop) =>
         call(google.begin)(intent, desktop) as ReturnType<
-          GoogleAuthApi["Service"]["begin"]
+          SignInApi["Service"]["begin"]
         >,
       poll: (proof) =>
-        call(google.poll)(proof) as ReturnType<
-          GoogleAuthApi["Service"]["poll"]
-        >,
+        call(google.poll)(proof) as ReturnType<SignInApi["Service"]["poll"]>,
       completeSignIn: (proof) =>
         call(google.completeSignIn)(proof) as ReturnType<
-          GoogleAuthApi["Service"]["completeSignIn"]
+          SignInApi["Service"]["completeSignIn"]
         >,
       completeLink: () => Effect.void,
       cancel: (flow) => Effect.promise(async () => void google.cancel(flow)),
@@ -89,7 +87,12 @@ const deferred = <T>() => {
   return { promise, resolve };
 };
 
-const start = (current: ActiveGoogleFlow) => current;
+const start = (current: ActiveSignInFlow) => current;
+const googleProvider = {
+  id: "google",
+  kind: "google",
+  name: "Google",
+} as const;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
@@ -105,6 +108,23 @@ afterEach(() => {
 });
 
 describe("Google sign-in flow", () => {
+  it("asks older app builds to update before an OIDC sign-in", async () => {
+    const failure = await run(
+      Effect.flip(
+        runSignInFlow(
+          { id: "pocketid", kind: "oidc", name: "Pocket ID" },
+          "signin",
+          desktop(),
+          start({ session: signedOut }),
+        ),
+      ),
+    );
+    expect(failure).toMatchObject({
+      message: "Update the app to continue with Pocket ID.",
+    });
+    expect(google.begin).toHaveBeenCalledTimes(1);
+  });
+
   it("polls again as soon as the popup reports completion", async () => {
     const firstPoll = deferred<void>();
     google.poll
@@ -115,7 +135,8 @@ describe("Google sign-in flow", () => {
       .mockResolvedValueOnce(ready);
     const { popup, window: popupWindow } = fakePopup();
     const result = run(
-      runGoogleFlow(
+      runSignInFlow(
+        googleProvider,
         "link",
         undefined,
         start({ popup: popupWindow, session: signedOut }),
@@ -151,7 +172,12 @@ describe("Google sign-in flow", () => {
     });
 
     const result = run(
-      runGoogleFlow("signin", desktop(), start({ session: signedOut })),
+      runSignInFlow(
+        googleProvider,
+        "signin",
+        desktop(),
+        start({ session: signedOut }),
+      ),
     );
     await vi.advanceTimersByTimeAsync(5 * 2_000);
 
@@ -172,7 +198,12 @@ describe("Google sign-in flow", () => {
     google.poll.mockRejectedValue(new Error("Network down"));
     const failure = run(
       Effect.flip(
-        runGoogleFlow("signin", desktop(), start({ session: signedOut })),
+        runSignInFlow(
+          googleProvider,
+          "signin",
+          desktop(),
+          start({ session: signedOut }),
+        ),
       ),
     );
     await vi.advanceTimersByTimeAsync(2 * 2_000);
@@ -189,7 +220,12 @@ describe("Google sign-in flow", () => {
     google.poll.mockResolvedValue(pending);
     const failure = run(
       Effect.flip(
-        runGoogleFlow("signin", desktop(), start({ session: signedOut })),
+        runSignInFlow(
+          googleProvider,
+          "signin",
+          desktop(),
+          start({ session: signedOut }),
+        ),
       ),
     );
     await vi.advanceTimersByTimeAsync(6_000);
@@ -209,7 +245,12 @@ describe("Google sign-in flow", () => {
     });
     const failure = run(
       Effect.flip(
-        runGoogleFlow("signin", desktop(null), start({ session: signedOut })),
+        runSignInFlow(
+          googleProvider,
+          "signin",
+          desktop(null),
+          start({ session: signedOut }),
+        ),
       ),
     );
 
@@ -229,7 +270,9 @@ describe("Google sign-in flow", () => {
     const { popup, window: popupWindow } = fakePopup();
     const current = start({ popup: popupWindow, session: signedOut });
     current.fiber = Effect.runFork(
-      runGoogleFlow("signin", undefined, current).pipe(Effect.provide(layer())),
+      runSignInFlow(googleProvider, "signin", undefined, current).pipe(
+        Effect.provide(layer()),
+      ),
     );
     expect(google.begin).toHaveBeenCalledOnce();
 
@@ -250,7 +293,12 @@ describe("Google sign-in flow", () => {
     async (intent) => {
       google.poll.mockResolvedValue(ready);
       const exit = await runExit(
-        runGoogleFlow(intent, desktop(), start({ session: "user-2:token-2" })),
+        runSignInFlow(
+          googleProvider,
+          intent,
+          desktop(),
+          start({ session: "user-2:token-2" }),
+        ),
       );
 
       expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(

@@ -1,8 +1,8 @@
 import {
-  redactGoogleAuthUrl,
-  redactGoogleAuthRequest,
-  redactGoogleAuthSpanData,
-} from "./google/privacy";
+  redactSignInUrl,
+  redactSignInRequest,
+  redactSignInSpanData,
+} from "./sso/privacy";
 import * as Sentry from "@sentry/bun";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
@@ -62,19 +62,19 @@ if (config) {
     ...(tracesSampleRate > 0 ? { tracesSampleRate } : {}),
     enableLogs: true,
     beforeSend(event) {
-      redactGoogleAuthRequest(event.request);
+      redactSignInRequest(event.request);
       return event;
     },
     beforeSendTransaction(event) {
-      redactGoogleAuthRequest(event.request);
-      redactGoogleAuthSpanData(event.contexts?.trace?.data, event.request?.url);
-      for (const span of event.spans ?? []) redactGoogleAuthSpanData(span.data);
+      redactSignInRequest(event.request);
+      redactSignInSpanData(event.contexts?.trace?.data, event.request?.url);
+      for (const span of event.spans ?? []) redactSignInSpanData(span.data);
       return event;
     },
     beforeBreadcrumb(breadcrumb) {
       for (const key of ["url", "from", "to"]) {
         if (typeof breadcrumb.data?.[key] === "string")
-          breadcrumb.data[key] = redactGoogleAuthUrl(breadcrumb.data[key]);
+          breadcrumb.data[key] = redactSignInUrl(breadcrumb.data[key]);
       }
       return breadcrumb;
     },

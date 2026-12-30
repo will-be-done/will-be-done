@@ -174,6 +174,50 @@ signs in to the same account.
   with `docker inspect will-be-done` and recreate the container; restarting it
   keeps the old variables.
 
+## Single sign-on (OIDC)
+
+The sign-in page can also offer your own identity provider, such as Authentik,
+Pocket ID, Authelia, or Keycloak. Pick a short name for each provider, such as
+`authentik`, using lowercase letters, digits, and underscores.
+
+1. In your identity provider, create a confidential OIDC client with the
+   `openid email profile` scopes and this redirect URI:
+   `https://todo.example.com/api/auth/oidc/authentik/callback`.
+2. Pass the client to the container, with the name in upper case in each
+   variable, and recreate it:
+
+   ```sh
+   -e WBD_OIDC_PROVIDERS=authentik \
+   -e WBD_OIDC_PUBLIC_APP_URL=https://todo.example.com \
+   -e WBD_OIDC_AUTHENTIK_ISSUER=https://auth.example.com/application/o/will-be-done/ \
+   -e WBD_OIDC_AUTHENTIK_CLIENT_ID=<client id> \
+   -e WBD_OIDC_AUTHENTIK_CLIENT_SECRET=<client secret> \
+   -e WBD_OIDC_AUTHENTIK_NAME=Authentik
+   ```
+
+List several providers separated by commas, each with its own variables. The
+issuer must match your provider's exactly, including a trailing slash.
+
+New users can create an account through the provider; set
+`WBD_OIDC_AUTHENTIK_SIGNUP=false` to only let existing users connect it in
+Account settings. While password sign-in is on, a provider's email never takes
+over an existing account unless you set `WBD_OIDC_AUTHENTIK_LINK_BY_EMAIL=true`
+and the provider marks the email as verified. If your server sends email, the
+account's own address must be confirmed too. If it doesn't, turn linking on only
+when you trust everyone who could have registered on the server. Authentik marks
+every email as unverified unless you give the client a custom `email` scope
+mapping.
+
+To sign in only through your providers, set `WBD_PASSWORD_LOGIN=false`. The
+server then refuses password sign-in, sign-up, and password reset, and existing
+users with a matching email are linked when they first sign in through the
+provider, even without `LINK_BY_EMAIL`, if both emails meet the conditions
+above. If your server sends email, ask everyone to confirm their address before
+you make this change, or they may be locked out. Users can still set a password
+in Account settings, which only confirms connecting or disconnecting providers.
+The desktop and iPhone apps need their latest version to sign in with your own
+provider.
+
 ## Calendar connections
 
 The server fetches events from the calendars users connect, so it stores their

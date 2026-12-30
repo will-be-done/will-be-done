@@ -1,0 +1,63 @@
+# Real identity providers for apps/web/e2e/oidc. server.ts generates
+# E2E_OIDC_DIR and starts this; everything binds to localhost only.
+name: wbd-e2e-oidc
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: start-dev --import-realm
+    ports: ["127.0.0.1:5301:8080"]
+    volumes:
+      - ${E2E_OIDC_DIR:?}/keycloak:/opt/keycloak/data/import:ro
+
+  authentik-db:
+    image: postgres:17-alpine
+    environment: &authentik-db
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD: authentik
+      POSTGRES_DB: authentik
+    tmpfs: /var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -U authentik
+      interval: 1s
+      retries: 60
+  authentik:
+    image: &authentik-image ghcr.io/goauthentik/server:2026.11.1
+    command: server
+    ports: ["127.0.0.1:5302:9000"]
+    environment: &authentik-env
+      AUTHENTIK_POSTGRESQL__HOST: authentik-db
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: authentik
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_SECRET_KEY: e2e-only-secret-key-e2e-only-secret-key-e2e-only
+      AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+      AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+    shm_size: 512mb
+    depends_on: &authentik-needs
+      authentik-db: { condition: service_healthy }
+  authentik-worker:
+    image: *authentik-image
+    command: worker
+    environment: *authentik-env
+    shm_size: 512mb
+    volumes:
+      - ${E2E_OIDC_DIR:?}/authentik:/blueprints/e2e:ro
+    depends_on: *authentik-needs
+
+  authelia:
+    image: ghcr.io/authelia/authelia:4.39.28
+    ports: ["127.0.0.1:5303:9091"]
+    volumes:
+      - ${E2E_OIDC_DIR:?}/authelia:/config:ro
+
+  pocketid:
+    image: ghcr.io/pocket-id/pocket-id:v3.5.0
+    ports: ["127.0.0.1:5304:1411"]
+    environment:
+      APP_URL: http://localhost:5304
+      ENCRYPTION_KEY: e2e-only-encryption-key-0123456789
+      STATIC_API_KEY: e2e-only-static-api-key-0123456789
+      ANALYTICS_DISABLED: "true"
+      VERSION_CHECK_DISABLED: "true"
+      DISABLE_RATE_LIMITING: "true"
+    tmpfs: /app/data:uid=65532,gid=65532

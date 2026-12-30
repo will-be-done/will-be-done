@@ -1,6 +1,6 @@
 import { PostHog } from "posthog-node";
 
-export type AuthMethod = "password" | "google";
+export type AuthMethod = "password" | "google" | "oidc";
 
 export type BackendAnalyticsEvent =
   | {
@@ -18,7 +18,9 @@ export type BackendAnalyticsEvent =
         | "api_token_created"
         | "ai_agent_created"
         | "google_connected"
-        | "google_disconnected";
+        | "google_disconnected"
+        | "oidc_connected"
+        | "oidc_disconnected";
       distinctId: string;
     }
   | {

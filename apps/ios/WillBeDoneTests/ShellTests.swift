@@ -205,9 +205,16 @@ final class GoogleAuthTests: XCTestCase {
     }
 
     func testAcceptsOnlyTheServersLaunchEndpoint() {
-        let good = "https://example.com/api/auth/google/launch?id=\(token)&launch=\(token)"
-        XCTAssertEqual(GoogleAuth.validateLaunch(good, server: server)?.flowId, token)
+        for good in [
+            "https://example.com/api/auth/google/launch?id=\(token)&launch=\(token)",
+            "https://example.com/api/auth/oidc/pocket_id/launch?id=\(token)&launch=\(token)",
+        ] {
+            XCTAssertEqual(GoogleAuth.validateLaunch(good, server: server)?.flowId, token, good)
+        }
         for bad in [
+            "https://example.com/api/auth/oidc/launch?id=\(token)&launch=\(token)",
+            "https://example.com/api/auth/oidc/Pocket/launch?id=\(token)&launch=\(token)",
+            "https://example.com/api/auth/oidc/a/b/launch?id=\(token)&launch=\(token)",
             "https://evil.com/api/auth/google/launch?id=\(token)&launch=\(token)",
             "http://example.com/api/auth/google/launch?id=\(token)&launch=\(token)",
             "https://example.com/api/auth/google/other?id=\(token)&launch=\(token)",
