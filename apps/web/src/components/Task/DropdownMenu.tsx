@@ -11,6 +11,8 @@ import {
   CircleDashed,
   CircleCheck,
   Clock,
+  Eye,
+  EyeOff,
   FolderOpen,
   ListPlus,
   Maximize2,
@@ -97,6 +99,7 @@ export const TaskDropdownMenu = memo(function TaskDropdownMenu({
   canConvertToNote,
   canConvertToTask,
   canAddChecklistItem,
+  isSensitive,
   siblingLabel,
   selectionCount,
   onOpenChange,
@@ -112,6 +115,7 @@ export const TaskDropdownMenu = memo(function TaskDropdownMenu({
   onConvertToTemplate,
   onConvertToNote,
   onConvertToTask,
+  onToggleSensitive,
   onAddChecklistItem,
   onMoveUp,
   onMoveDown,
@@ -133,6 +137,7 @@ export const TaskDropdownMenu = memo(function TaskDropdownMenu({
   canConvertToNote: boolean;
   canConvertToTask: boolean;
   canAddChecklistItem: boolean;
+  isSensitive: boolean;
   siblingLabel: "task" | "note";
   // Set when the menu acts on a multi-selection; hides single-item actions.
   selectionCount?: number;
@@ -149,6 +154,7 @@ export const TaskDropdownMenu = memo(function TaskDropdownMenu({
   onConvertToTemplate: () => void;
   onConvertToNote: () => void;
   onConvertToTask: () => void;
+  onToggleSensitive: () => void;
   onAddChecklistItem: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
@@ -308,6 +314,15 @@ export const TaskDropdownMenu = memo(function TaskDropdownMenu({
                 <DropdownMenuShortcut>c</DropdownMenuShortcut>
               </DropdownMenuItem>
             )}
+            <DropdownMenuItem onSelect={onToggleSensitive}>
+              {isSensitive && !isBulk ? <Eye /> : <EyeOff />}
+              {isBulk
+                ? "Toggle sensitive"
+                : isSensitive
+                  ? "Unmark sensitive"
+                  : "Mark sensitive"}
+              <DropdownMenuShortcut>H</DropdownMenuShortcut>
+            </DropdownMenuItem>
             {!isBulk && canConvertToTemplate && (
               <DropdownMenuItem
                 onSelect={() => {

@@ -5,6 +5,7 @@ export const usersTable = defineTable("users", {
   email: v.string(),
   password: v.optional(v.string()),
   normalizedEmail: v.optional(v.string()),
+  // Legacy: moved to user_identities at startup (migrateGoogleIdentities).
   googleSubject: v.optional(v.string()),
   googleEmail: v.optional(v.string()),
   createdAt: v.string(),
@@ -13,8 +14,7 @@ export const usersTable = defineTable("users", {
 })
   .index("byIds", ["id"])
   .index("byEmail", ["email"])
-  .index("byNormalizedEmail", ["normalizedEmail"])
-  .index("byGoogleSubject", ["googleSubject"]);
+  .index("byNormalizedEmail", ["normalizedEmail"]);
 export type User = ExtractSchema<typeof usersTable>;
 
 export const tokensTable = defineTable("tokens", {

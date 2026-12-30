@@ -59,6 +59,7 @@ import {
   isDailyEntry,
   isTaskTemplate,
   isNote,
+  keepSensitive,
 } from "./tables";
 
 export const defaultTask: Task = {
@@ -527,6 +528,7 @@ export const createTaskFromTemplate = action({
       nature: taskTemplate.nature ?? "unknown",
       createdAt: taskTemplate.createdAt,
       ...keepCreatedBy(taskTemplate),
+      ...keepSensitive(taskTemplate),
       ...(taskTemplate.content === undefined
         ? {}
         : { content: taskTemplate.content }),

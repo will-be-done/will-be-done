@@ -39,6 +39,8 @@ export interface MobileShellAPI {
   readonly serverOrigin: string;
   runGoogleAuth(url: string): Promise<string | null>;
   cancelGoogleAuth(flowId: string): Promise<void>;
+  // Set by builds whose runGoogleAuth accepts OIDC launch URLs too.
+  readonly oidcSignIn?: true;
   // Downloads the server's newest web build; true when the page should reload
   // into it.
   updateWebApp(): Promise<boolean>;
@@ -49,4 +51,6 @@ export interface MobileShellAPI {
   // Removes shared items once they became tasks.
   ackSharedItems(ids: string[]): Promise<void>;
   readonly sqlite?: MobileShellSQLite;
+  // A light tap, as when a task is marked done.
+  haptic?(): Promise<void>;
 }

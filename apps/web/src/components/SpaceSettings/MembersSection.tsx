@@ -22,6 +22,7 @@ import {
   settingsButtonClass,
 } from "./SettingsUI";
 import { serverOrigin } from "@/lib/shell";
+import { SensitiveEmail } from "@/components/Sensitive/Sensitive";
 
 type InviteRole = Exclude<SpaceRole, "owner">;
 const inviteRoles: InviteRole[] = ["admin", "editor", "viewer"];
@@ -312,7 +313,12 @@ export function MembersSection() {
           return (
             <SettingsRow
               key={member.userId}
-              title={`${member.email}${self ? " (you)" : ""}`}
+              title={
+                <>
+                  <SensitiveEmail email={member.email} />
+                  {self && " (you)"}
+                </>
+              }
               description={
                 member.role === "owner"
                   ? "Owner: manages members and can delete the space"
@@ -399,7 +405,7 @@ export function MembersSection() {
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <h3 className="truncate text-[14px] font-medium text-content">
-                    {invite.email}
+                    <SensitiveEmail email={invite.email} />
                   </h3>
                   <p className="mt-1 text-[13px] text-content-tinted/60">
                     {roleLabels[invite.role]} · expires{" "}

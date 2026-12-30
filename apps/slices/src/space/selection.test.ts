@@ -31,6 +31,7 @@ import {
   projectSectionItemIds,
   projectSectionsTable,
   projectsTable,
+  setListItemsSensitive,
   setListItemsTaskState,
   stashEntriesTable,
   taskById,
@@ -197,6 +198,22 @@ describe("selection actions", () => {
     expect(
       selectSync(db, { selector: taskById, args: { id: "b" } })?.state,
     ).toBe("todo");
+  });
+
+  it("marks tasks sensitive through their entries and clears the mark", () => {
+    const db = createDB();
+    const sensitiveOf = () =>
+      ["a", "b", "c"].map(
+        (id) => selectSync(db, { selector: taskById, args: { id } })?.sensitive,
+      );
+    const listItems = [
+      { id: "entry-c", modelType: "dailyEntry" as const },
+      { id: "a", modelType: "task" as const },
+    ];
+    syncDispatch(db, setListItemsSensitive({ listItems, sensitive: true }));
+    expect(sensitiveOf()).toEqual([true, undefined, true]);
+    syncDispatch(db, setListItemsSensitive({ listItems, sensitive: false }));
+    expect(sensitiveOf()).toEqual([false, undefined, false]);
   });
 
   it("moves entries' tasks to a project in order and keeps them scheduled", () => {

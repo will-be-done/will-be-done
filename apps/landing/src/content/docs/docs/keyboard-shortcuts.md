@@ -65,6 +65,7 @@ to add a task to it.
 | `t`                               | Schedule for today                                          |
 | `r`                               | Clear the schedule                                          |
 | `Shift+S`                         | Move to Stash                                               |
+| `Shift+H`                         | Mark or unmark as sensitive (blurred until clicked)         |
 | `Shift+T`                         | Convert a task without a template into a recurring template |
 | `e`                               | Edit description in task details                            |
 | `c`                               | Add a checklist item                                        |
@@ -138,6 +139,7 @@ Click a task in the calendar to focus it.
 | `1`–`3`                           | Set the nature                                          |
 | `t`                               | Schedule for today                                      |
 | `Shift+S`                         | Move to Stash                                           |
+| `Shift+H`                         | Mark or unmark as sensitive                             |
 | `o`                               | Add a task starting when the task ends                  |
 | `Shift+O`                         | Add a task in the half hour before the task             |
 | `d`, `x`, `r`, `Backspace`        | Remove the task from its day and keep it in its project |
@@ -220,6 +222,12 @@ space, use the keys, or use the toolbar above the description.
 | `Mod+Shift+B`   | `>`          | Quote         |
 | `Mod+Alt+C`     | ` ``` `      | Code block    |
 |                 | `---`        | Divider       |
+
+## Desktop back and forward
+
+The desktop app has back and forward arrows next to the view tabs. Outside a
+text field, press `Cmd+[` and `Cmd+]` on macOS, or `Alt+ArrowLeft` and
+`Alt+ArrowRight` on Windows and Linux.
 
 ## Desktop quick add
 

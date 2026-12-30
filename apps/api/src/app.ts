@@ -21,8 +21,11 @@ import {
   createResendSender,
 } from "./email/service";
 import { AppEnv } from "./env";
-import { parseGoogleConfig } from "./google/config";
-import { createGoogleService } from "./google/service";
+import {
+  configuredDefinitions,
+  createSignInProviders,
+  type SignInProviders,
+} from "./sso/registry";
 import { captureException } from "./instrument";
 import { createServer } from "./server";
 import { getServerInstanceId } from "./serverInstance";
@@ -102,20 +105,22 @@ export class AccountEmail extends Context.Service<
   );
 }
 
-export class Google extends Context.Service<
-  Google,
-  ReturnType<typeof createGoogleService> | undefined
->()("@will-be-done/api/Google") {
+export class SignIn extends Context.Service<SignIn, SignInProviders>()(
+  "@will-be-done/api/SignIn",
+) {
   static readonly layer = Layer.effect(
-    Google,
+    SignIn,
     Effect.gen(function* () {
       const env = yield* AppEnv;
-      const config = parseGoogleConfig(env);
-      if (!config) return undefined;
-      return createGoogleService(yield* MainDatabase, config, {
-        analytics: yield* Analytics,
-        emailConfig: parseEmailConfig(env) ?? undefined,
-      });
+      return createSignInProviders(
+        yield* MainDatabase,
+        configuredDefinitions(env.google, env.signIn),
+        {
+          passwordLogin: env.signIn.passwordLogin,
+          analytics: yield* Analytics,
+          emailConfig: parseEmailConfig(env) ?? undefined,
+        },
+      );
     }),
   );
 }
@@ -131,15 +136,15 @@ export class ApiServer extends Context.Service<
       const mainDB = yield* MainDatabase;
       const analytics = yield* Analytics;
       const accountEmail = yield* AccountEmail;
-      const google = yield* Google;
+      const signIn = yield* SignIn;
       const calendars = yield* Calendars;
       const attachmentStorage = yield* AttachmentStorage;
       const server = yield* Effect.acquireRelease(
         Effect.sync(() =>
           createServer({
-            google,
+            signIn,
             appRouter: createAppRouter({
-              google,
+              signIn,
               mainDB,
               captchaConfig: getCaptchaConfig(),
               accountEmail: accountEmail?.service,
@@ -309,7 +314,7 @@ export const AppLive = Layer.mergeAll(
   Layer.provideMerge(
     Layer.mergeAll(
       AccountEmail.layer,
-      Google.layer,
+      SignIn.layer,
       Calendars.layer,
       AttachmentStorage.layer,
     ),

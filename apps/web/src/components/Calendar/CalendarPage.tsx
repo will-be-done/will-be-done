@@ -40,6 +40,7 @@ import {
   WeekdayHeader,
 } from "./DayCells";
 import { TimeGridView } from "./TimeGridView";
+import { EventTitle } from "./CalendarCard";
 import { useExternalTaskDrop } from "./useExternalTaskDrop";
 import { focusCardOnceShown, useCalendarKeys } from "./useCalendarKeys";
 import { ProjectsSplit } from "@/components/ProjectView/ProjectsSplit.tsx";
@@ -380,7 +381,7 @@ const DragGhost = () => {
       className="pointer-events-none fixed z-[2000] max-w-56 truncate rounded-md border border-accent bg-panel px-2 py-1 text-xs text-content shadow-lg"
       style={{ left: drag.x + 12, top: drag.y + 8 }}
     >
-      {drag.event.title}
+      <EventTitle event={drag.event} />
     </div>
   );
 };

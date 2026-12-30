@@ -36,6 +36,7 @@ const toEvent = (
     // Never equal to a calendar date, so any drop schedules the task.
     date: "",
     title: richTextMarkdownToPlainText(task?.title ?? "", "title"),
+    ...(task?.sensitive ? { sensitiveId: task.id } : {}),
     nature: task?.nature,
     projectColor: dragged?.projectColor ?? null,
     time: null,
@@ -63,8 +64,9 @@ export function useExternalTaskDrop(
     const element = ref.current;
     if (!element) return;
 
-    // Title, duration and color load once per drag; the preview fills in
-    // when ready.
+    // Title, duration and color load once per drag and are dropped when it
+    // leaves, so the next drag sees edits made meanwhile; the preview fills
+    // in when ready.
     const tasks = new Map<string, DraggedTask | undefined>();
     const load = (taskId: string) => {
       if (tasks.has(taskId)) return;
@@ -113,12 +115,17 @@ export function useExternalTaskDrop(
           drag: dragAt(draggedTaskId(source.data)!, location.current.input),
         });
       },
-      onDragLeave: clear,
+      onDragLeave: ({ source }) => {
+        tasks.delete(draggedTaskId(source.data)!);
+        clear();
+      },
       onDrop: ({ source, location }) => {
+        const taskId = draggedTaskId(source.data)!;
         commitCalendarDrag(
-          dragAt(draggedTaskId(source.data)!, location.current.input),
+          dragAt(taskId, location.current.input),
           commitRef.current,
         );
+        tasks.delete(taskId);
       },
     });
   }, [ref, select]);

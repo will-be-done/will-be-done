@@ -140,6 +140,7 @@ test("plans a day through bulk tools and reads it back", async () => {
         date: "2026-12-03",
         time: "09:30",
         nature: "red",
+        sensitive: true,
         checklist: ["Outline", "Draft"],
       },
       { title: "Buy milk", stash: true },
@@ -150,7 +151,9 @@ test("plans a day through bulk tools and reads it back", async () => {
   const specId = idOf(created.text, "Write spec");
   const milkId = idOf(created.text, "Buy milk");
   const thoughtId = idOf(created.text, "Inbox thought");
-  expect(created.text).toContain("2026-12-03 09:30 · red · checklist 0/2");
+  expect(created.text).toContain(
+    "2026-12-03 09:30 · red · sensitive · checklist 0/2",
+  );
 
   const spec = expectResponseStatus(
     await getTask(space.id, specId, options),
@@ -202,7 +205,13 @@ test("plans a day through bulk tools and reads it back", async () => {
 
   const updated = await call(client, "update_tasks", {
     updates: [
-      { id: specId, title: "Write the spec", state: "done", nature: null },
+      {
+        id: specId,
+        title: "Write the spec",
+        state: "done",
+        nature: null,
+        sensitive: false,
+      },
     ],
   });
   expect(updated.text).toContain("- [x] Write the spec");
@@ -210,10 +219,11 @@ test("plans a day through bulk tools and reads it back", async () => {
     await getTask(space.id, specId, options),
     200,
   ).data.task;
-  expect([done.title, done.state, done.nature]).toEqual([
+  expect([done.title, done.state, done.nature, done.sensitive]).toEqual([
     "Write the spec",
     "done",
     "unknown",
+    false,
   ]);
 
   const moved = await call(client, "move_tasks", {

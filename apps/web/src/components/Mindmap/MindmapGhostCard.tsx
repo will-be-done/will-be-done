@@ -4,6 +4,7 @@ import { noteById, taskById } from "@will-be-done/slices/space";
 import { StickyNote } from "lucide-react";
 import { cn } from "@/lib/utils.ts";
 import { RichTextView } from "@/components/RichText/RichTextView";
+import { Sensitive } from "@/components/Sensitive/Sensitive";
 import { ItemCover } from "@/components/Attachments/ItemCover";
 import type { LaidOutNode } from "./mindmapLayout.ts";
 import type { MindmapItem } from "./mindmapDnd.ts";
@@ -68,16 +69,21 @@ export function MindmapGhostCard({
         borderColor: branchColor(layout.branch),
       }}
     >
-      <ItemCover
-        attachmentId={
-          item ? item.coverAttachmentId : tree?.node.coverAttachmentId
-        }
-        muted={item?.type === "task" && item.state === "done"}
-        className={cn(
-          "aspect-[3/1] max-h-20 w-auto min-w-44",
-          nodeCoverClass(layout.depth),
-        )}
-      />
+      <Sensitive
+        id={item?.id ?? tree?.node.id ?? id}
+        sensitive={item ? item.sensitive : tree?.node.sensitive}
+      >
+        <ItemCover
+          attachmentId={
+            item ? item.coverAttachmentId : tree?.node.coverAttachmentId
+          }
+          muted={item?.type === "task" && item.state === "done"}
+          className={cn(
+            "aspect-[3/1] max-h-20 w-auto min-w-44",
+            nodeCoverClass(layout.depth),
+          )}
+        />
+      </Sensitive>
       <div className="flex items-start gap-2">
         {kind === "task" && (
           <span className="mt-0.5 size-4 shrink-0 rounded border border-content-tinted/60" />
@@ -87,7 +93,12 @@ export function MindmapGhostCard({
         )}
         <div className="min-w-0 flex-1">
           {title.trim() ? (
-            <RichTextView text={title} />
+            <Sensitive
+              id={item?.id ?? tree?.node.id ?? id}
+              sensitive={item ? item.sensitive : tree?.node.sensitive}
+            >
+              <RichTextView text={title} />
+            </Sensitive>
           ) : (
             <span className="italic text-content-tinted/50">
               {kind === "task"

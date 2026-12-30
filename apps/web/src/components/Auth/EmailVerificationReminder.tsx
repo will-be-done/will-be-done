@@ -4,6 +4,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { authUtils } from "@/lib/auth";
 import { isDemoMode } from "@/lib/demoMode";
 import { useTRPC } from "@/lib/trpc";
+import { SensitiveEmail } from "@/components/Sensitive/Sensitive";
 
 export function EmailVerificationReminder() {
   useSyncExternalStore(authUtils.subscribe, authUtils.getSnapshot);
@@ -70,7 +71,10 @@ function Reminder() {
       </button>
       <p>
         Confirm your email:{" "}
-        <span className="break-all font-medium">{account.data.email}</span>
+        <SensitiveEmail
+          email={account.data.email}
+          className="break-all font-medium"
+        />
       </p>
       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="text-xs text-slate-400">You can keep using the app.</p>

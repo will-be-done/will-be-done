@@ -14,6 +14,8 @@ const chromium = {
 
 export default defineConfig<AttachmentStorageOptions>({
   testDir: "./e2e",
+  // Needs Docker; see playwright.oidc.config.ts.
+  testIgnore: "oidc/**",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

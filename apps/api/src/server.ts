@@ -5,8 +5,8 @@ import multipart from "@fastify/multipart";
 import staticPlugin from "@fastify/static";
 import swagger from "@fastify/swagger";
 import websocket from "@fastify/websocket";
-import { googleRoutes } from "./google/routes";
-import type { GoogleService } from "./google/service";
+import { signInRoutes } from "./sso/routes";
+import type { SignInProviders } from "./sso/registry";
 import type { RateLimitConfig } from "./rateLimit";
 import { createAppRateLimiter, registerAppRateLimiting } from "./rateLimit";
 import scalarApiReference from "@scalar/fastify-api-reference";
@@ -41,7 +41,7 @@ export interface CreateServerOptions {
   rateLimit?: RateLimitConfig;
   mainDB?: DB;
   analytics?: BackendAnalytics;
-  google?: GoogleService;
+  signIn?: SignInProviders;
   // Built from the environment when not given.
   attachmentStorage?: AttachmentStore;
 }
@@ -53,7 +53,7 @@ export function createServer({
   rateLimit = { backend: "memory" },
   mainDB,
   analytics = noopBackendAnalytics,
-  google,
+  signIn,
   attachmentStorage = makeAttachmentStorage(getEnvConfig()),
 }: CreateServerOptions) {
   const rateLimitEnabled = rateLimit.enabled ?? true;
@@ -76,7 +76,8 @@ export function createServer({
     registerAppRateLimiting(server, rateLimit);
   }
 
-  if (google) googleRoutes(server, google);
+  for (const service of signIn?.byId.values() ?? [])
+    signInRoutes(server, service);
 
   server.register(websocket);
   server.register(multipart);

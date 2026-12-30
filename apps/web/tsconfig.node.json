@@ -26,6 +26,7 @@
     "shellManifest.ts",
     "shellManifest.test.ts",
     "playwright.config.ts",
+    "playwright.oidc.config.ts",
     "e2e"
   ]
 }

@@ -5,8 +5,8 @@ import {
   CertificateFormat,
   type GetTokenResponse,
 } from "google-auth-library/build/src/auth/oauth2client";
-import { createGoogleProvider } from "./provider";
-import type { GoogleFlow } from "./tables";
+import { createGoogleProvider } from "./googleProvider";
+import type { SignInFlow } from "./tables";
 
 const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const publicKey = keys.publicKey
@@ -17,8 +17,11 @@ const config = {
   clientSecret: "secret",
   appUrl: "https://app.example.com",
 };
-const flow: GoogleFlow = {
+const redirect = "https://app.example.com/api/auth/google/callback";
+const flow: SignInFlow = {
   id: "state",
+  providerId: "google",
+  appUrl: "https://app.example.com",
   secretHash: "hash",
   status: "launched",
   intent: "signin",
@@ -88,43 +91,47 @@ async function rejects(promise: Promise<unknown>) {
   expect(error).toBeInstanceOf(Error);
 }
 
-test("provider requests minimal scopes, PKCE, nonce, and the configured callback", () => {
-  const url = new URL(createGoogleProvider(config).authorizationUrl(flow));
+test("provider requests minimal scopes, PKCE, nonce, and the given callback", async () => {
+  const url = new URL(
+    await createGoogleProvider(config).authorizationUrl(flow, redirect),
+  );
   expect(url.origin).toBe("https://accounts.google.com");
   expect(url.searchParams.get("scope")).toBe("openid email");
   expect(url.searchParams.get("nonce")).toBe(flow.nonce!);
   expect(url.searchParams.get("state")).toBe(flow.id);
   expect(url.searchParams.get("code_challenge_method")).toBe("S256");
-  expect(url.searchParams.get("redirect_uri")).toBe(
-    "https://app.example.com/api/auth/google/callback",
-  );
+  expect(url.searchParams.get("redirect_uri")).toBe(redirect);
   expect(url.searchParams.has("access_type")).toBe(false);
 });
 
 test("valid signed Google claims produce a stable identity", async () => {
-  expect(await providerToken(signedToken()).verify("code", flow)).toEqual({
+  expect(
+    await providerToken(signedToken()).verify({ code: "code" }, flow, redirect),
+  ).toEqual({
     subject: "subject",
     email: "person@gmail.com",
     emailAuthoritative: true,
   });
 });
 
-test("authorization and concurrent token exchanges keep each flow's registered origin", async () => {
+test("authorization and concurrent token exchanges keep each flow's callback", async () => {
   const primary = "https://app.will-be-done.app";
   const secondary = "https://app2.will-be-done.app";
   const provider = providerToken(signedToken(), { ...config, appUrl: primary });
   const first = { ...flow, appUrl: primary };
   const second = { ...flow, id: "second", appUrl: secondary };
+  const callback = (current: SignInFlow) =>
+    `${current.appUrl}/api/auth/google/callback`;
   for (const current of [first, second, first]) {
     expect(
-      new URL(provider.authorizationUrl(current)).searchParams.get(
-        "redirect_uri",
-      ),
-    ).toBe(`${current.appUrl}/api/auth/google/callback`);
+      new URL(
+        await provider.authorizationUrl(current, callback(current)),
+      ).searchParams.get("redirect_uri"),
+    ).toBe(callback(current));
   }
   await Promise.all([
-    provider.verify("first-code", first),
-    provider.verify("second-code", second),
+    provider.verify({ code: "first-code" }, first, callback(first)),
+    provider.verify({ code: "second-code" }, second, callback(second)),
   ]);
   expect(OAuth2Client.prototype.getToken).toHaveBeenNthCalledWith(1, {
     code: "first-code",
@@ -148,21 +155,36 @@ for (const [label, claims] of [
   ["invalid email", { email: "invalid" }],
 ] as const) {
   test(`rejects ${label}`, async () => {
-    await rejects(providerToken(signedToken(claims)).verify("code", flow));
+    await rejects(
+      providerToken(signedToken(claims)).verify(
+        { code: "code" },
+        flow,
+        redirect,
+      ),
+    );
   });
 }
 test("rejects a corrupted signature", async () => {
-  await rejects(providerToken(signedToken({}, true)).verify("code", flow));
+  await rejects(
+    providerToken(signedToken({}, true)).verify(
+      { code: "code" },
+      flow,
+      redirect,
+    ),
+  );
 });
 test("rejects a malformed JWT", async () => {
-  await rejects(providerToken("not-a-jwt").verify("code", flow));
+  await rejects(
+    providerToken("not-a-jwt").verify({ code: "code" }, flow, redirect),
+  );
 });
 test("third-party email requires app verification", async () => {
   expect(
     (
       await providerToken(signedToken({ email: "person@example.com" })).verify(
-        "code",
+        { code: "code" },
         flow,
+        redirect,
       )
     ).emailAuthoritative,
   ).toBe(false);
@@ -172,7 +194,7 @@ test("verified Workspace email is authoritative", async () => {
     (
       await providerToken(
         signedToken({ email: "person@example.com", hd: "example.com" }),
-      ).verify("code", flow)
+      ).verify({ code: "code" }, flow, redirect)
     ).emailAuthoritative,
   ).toBe(true);
 });

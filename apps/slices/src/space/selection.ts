@@ -157,6 +157,37 @@ export const setListItemsNature = action({
   },
 });
 
+export const setListItemsSensitive = action({
+  name: "setListItemsSensitive",
+  args: { listItems: listItemRefs, sensitive: v.boolean() },
+  handler: function* setListItemsSensitive({ listItems, sensitive }) {
+    const changed = (yield* itemsOfListItems({ listItems })).filter(
+      (item) => (item.sensitive ?? false) !== sensitive,
+    );
+    const tasks = changed.filter(isTask);
+    const templates = changed.filter(isTaskTemplate);
+    const notes = changed.filter(isNote);
+    if (tasks.length > 0) {
+      yield* upsert(
+        tasksTable,
+        tasks.map((task) => ({ ...task, sensitive })),
+      );
+    }
+    if (templates.length > 0) {
+      yield* upsert(
+        taskTemplatesTable,
+        templates.map((template) => ({ ...template, sensitive })),
+      );
+    }
+    if (notes.length > 0) {
+      yield* upsert(
+        notesTable,
+        notes.map((note) => ({ ...note, sensitive })),
+      );
+    }
+  },
+});
+
 export const deleteListItems = action({
   name: "deleteListItems",
   args: { listItems: listItemRefs },

@@ -5,11 +5,18 @@ import { listenForGoogleAuth, stopGoogleAuth, validateGoogleAuthLaunch } from '.
 const proof = 'a'.repeat(43)
 const launch = `https://app.example.com/api/auth/google/launch?id=${proof}&launch=${proof}`
 test('opens only the configured server launch URL from its renderer', () => {
-  assert.equal(
-    validateGoogleAuthLaunch('https://app.example.com', 'https://app.example.com/account', launch),
-    launch
-  )
+  const oidc = launch.replace('/google/', '/oidc/pocket_id/')
+  for (const url of [launch, oidc]) {
+    assert.equal(
+      validateGoogleAuthLaunch('https://app.example.com', 'https://app.example.com/account', url),
+      url
+    )
+  }
   for (const url of [
+    launch.replace('/google/', '/oidc/'),
+    launch.replace('/google/', '/oidc/Pocket/'),
+    launch.replace('/google/', '/oidc/a/b/'),
+    launch.replace('/google/', '/github/'),
     launch.replace('app.example.com', 'evil.example.com'),
     'file:///tmp/login',
     'javascript:alert(1)',

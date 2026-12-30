@@ -70,6 +70,7 @@ export interface NewTask {
   title: string;
   content?: string;
   nature?: Nature;
+  sensitive?: boolean;
   durationMinutes?: number;
   sectionId?: string;
   date?: string;
@@ -84,6 +85,7 @@ export interface TaskUpdate {
   content?: string | null;
   state?: "todo" | "done";
   nature?: Nature | null;
+  sensitive?: boolean;
   durationMinutes?: number | null;
 }
 
@@ -160,6 +162,7 @@ function* createOneTask(index: Entry, draft: NewTask): ActionGenerator<Task> {
       title: draft.title,
       ...(draft.content === undefined ? {} : { content: draft.content }),
       ...(draft.nature === undefined ? {} : { nature: draft.nature }),
+      ...(draft.sensitive === undefined ? {} : { sensitive: draft.sensitive }),
       ...(draft.durationMinutes === undefined
         ? {}
         : { durationMinutes: draft.durationMinutes }),
@@ -207,6 +210,9 @@ export const updateTasks = action({
           ? { content: update.content }
           : {}),
         ...(typeof update.nature === "string" ? { nature: update.nature } : {}),
+        ...(update.sensitive === undefined
+          ? {}
+          : { sensitive: update.sensitive }),
         ...(update.durationMinutes === undefined
           ? {}
           : { durationMinutes: update.durationMinutes }),

@@ -1,42 +1,31 @@
-import { createHash } from "node:crypto";
 import { OAuth2Client, CodeChallengeMethod } from "google-auth-library";
 import { z } from "zod";
-import type { GoogleConfig } from "./config";
-import { resolveGoogleAppUrl } from "./config";
-import type { GoogleFlow, GoogleProfile } from "./tables";
+import type { GoogleConfig } from "./googleConfig";
+import { codeChallenge, type SignInProvider } from "./provider";
 
-export interface GoogleProvider {
-  authorizationUrl(flow: GoogleFlow): string;
-  verify(code: string, flow: GoogleFlow): Promise<GoogleProfile>;
-}
-
-export function createGoogleProvider(config: GoogleConfig): GoogleProvider {
+export function createGoogleProvider(config: GoogleConfig): SignInProvider {
   const client = new OAuth2Client({
     clientId: config.clientId,
     clientSecret: config.clientSecret,
     redirectUri: `${config.appUrl}/api/auth/google/callback`,
     transporterOptions: { timeout: 10_000, retry: false },
   });
-  const redirectUri = (flow: GoogleFlow) =>
-    `${resolveGoogleAppUrl(config, flow.appUrl)}/api/auth/google/callback`;
   return {
-    authorizationUrl(flow) {
+    async authorizationUrl(flow, redirectUri) {
       return client.generateAuthUrl({
-        redirect_uri: redirectUri(flow),
+        redirect_uri: redirectUri,
         scope: ["openid", "email"],
         state: flow.id,
         nonce: flow.nonce,
-        code_challenge: createHash("sha256")
-          .update(z.string().parse(flow.pkceVerifier))
-          .digest("base64url"),
+        code_challenge: codeChallenge(flow),
         code_challenge_method: CodeChallengeMethod.S256,
         prompt: "select_account",
       });
     },
-    async verify(code, flow) {
+    async verify({ code }, flow, redirectUri) {
       const { tokens } = await client.getToken({
         code,
-        redirect_uri: redirectUri(flow),
+        redirect_uri: redirectUri,
         codeVerifier: flow.pkceVerifier,
       });
       if (!tokens.id_token) throw new Error("Missing Google ID token");
