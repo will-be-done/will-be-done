@@ -121,3 +121,48 @@ export const signInRouter = (
       }),
   });
 };
+
+// The iOS app opens its cached web build first, and builds from before signIn
+// call google.*. Remove once those builds are gone.
+export const legacyGoogleRouter = (signIn: ReturnType<typeof signInRouter>) => {
+  const provider = "google";
+  const legacyProof = proof.omit({ provider: true });
+  const legacyBegin = beginInput.omit({ provider: true }).optional();
+  return router({
+    beginSignIn: publicProcedure
+      .input(legacyBegin)
+      .mutation(({ ctx, input }) =>
+        signIn.createCaller(ctx).beginSignIn({ ...input, provider }),
+      ),
+    beginLink: protectedProcedure
+      .input(legacyBegin)
+      .mutation(({ ctx, input }) =>
+        signIn.createCaller(ctx).beginLink({ ...input, provider }),
+      ),
+    poll: publicProcedure
+      .input(legacyProof)
+      .mutation(({ ctx, input }) =>
+        signIn.createCaller(ctx).poll({ ...input, provider }),
+      ),
+    completeSignIn: publicProcedure
+      .input(legacyProof)
+      .mutation(({ ctx, input }) =>
+        signIn.createCaller(ctx).completeSignIn({ ...input, provider }),
+      ),
+    completeLink: protectedProcedure
+      .input(legacyProof.extend({ password }))
+      .mutation(({ ctx, input }) =>
+        signIn.createCaller(ctx).completeLink({ ...input, provider }),
+      ),
+    cancel: publicProcedure
+      .input(legacyProof)
+      .mutation(({ ctx, input }) =>
+        signIn.createCaller(ctx).cancel({ ...input, provider }),
+      ),
+    disconnect: protectedProcedure
+      .input(z.object({ password }))
+      .mutation(({ ctx, input }) =>
+        signIn.createCaller(ctx).disconnect({ ...input, provider }),
+      ),
+  });
+};

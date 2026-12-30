@@ -40,7 +40,7 @@ import {
 } from "./email/service";
 
 import type { FeedbackService } from "./email/feedback";
-import { signInRouter } from "./sso/router";
+import { legacyGoogleRouter, signInRouter } from "./sso/router";
 import { identitiesOfUser, setConfirmationPassword } from "./sso/actions";
 import { googleIssuer } from "./sso/tables";
 import { noSignInProviders, type SignInProviders } from "./sso/registry";
@@ -104,8 +104,10 @@ export function createAppRouter({
     }
   };
 
+  const signInRoutes = signInRouter(mainDB, signIn, analytics);
   return router({
-    signIn: signInRouter(mainDB, signIn, analytics),
+    signIn: signInRoutes,
+    google: legacyGoogleRouter(signInRoutes),
     calendars: calendarsRouter(mainDB, calendars, (spaceId, userId, write) =>
       checkDatabaseAccess(spaceId, "space", userId, write),
     ),
@@ -123,6 +125,7 @@ export function createAppRouter({
     }),
     getAuthConfig: publicProcedure.query(() => ({
       emailEnabled: accountEmail?.enabled ?? false,
+      // For cached web builds, see legacyGoogleRouter.
       googleEnabled: signIn.byId.has("google"),
       providers: [...signIn.byId.values()].map(({ definition }) => ({
         id: definition.id,
@@ -176,6 +179,9 @@ export function createAppRouter({
         emailVerifiedAt: user.emailVerifiedAt ?? null,
         hasPassword: Boolean(user.password),
         connections,
+        // For cached web builds, see legacyGoogleRouter.
+        googleEmail:
+          connections.find((row) => row.provider === "google")?.email ?? null,
       };
     }),
     setConfirmationPassword: protectedProcedure
@@ -191,6 +197,7 @@ export function createAppRouter({
           mainDB,
           setConfirmationPassword({
             userId: ctx.user.id,
+            tokenId: ctx.tokenId!,
             hashedPassword: await Bun.password.hash(input.password),
             now: Date.now(),
           }),

@@ -200,17 +200,23 @@ issuer must match your provider's exactly, including a trailing slash.
 
 New users can create an account through the provider; set
 `WBD_OIDC_AUTHENTIK_SIGNUP=false` to only let existing users connect it in
-Account settings. A provider's email never takes over an existing account
-unless you set `WBD_OIDC_AUTHENTIK_LINK_BY_EMAIL=true` and the provider marks
-the email as verified. Authentik marks every email as unverified unless you
-give the client a custom `email` scope mapping.
+Account settings. While password sign-in is on, a provider's email never takes
+over an existing account unless you set `WBD_OIDC_AUTHENTIK_LINK_BY_EMAIL=true`
+and the provider marks the email as verified. If your server sends email, the
+account's own address must be confirmed too. If it doesn't, turn linking on only
+when you trust everyone who could have registered on the server. Authentik marks
+every email as unverified unless you give the client a custom `email` scope
+mapping.
 
 To sign in only through your providers, set `WBD_PASSWORD_LOGIN=false`. The
 server then refuses password sign-in, sign-up, and password reset, and existing
-users with a verified matching email are linked when they first sign in through
-the provider. Users can still set a password in Account settings, which only
-confirms connecting or disconnecting providers. The desktop and iPhone apps
-need their latest version to sign in with your own provider.
+users with a matching email are linked when they first sign in through the
+provider, even without `LINK_BY_EMAIL`, if both emails meet the conditions
+above. If your server sends email, ask everyone to confirm their address before
+you make this change, or they may be locked out. Users can still set a password
+in Account settings, which only confirms connecting or disconnecting providers.
+The desktop and iPhone apps need their latest version to sign in with your own
+provider.
 
 ## Calendar connections
 

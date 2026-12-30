@@ -11,7 +11,9 @@ can turn password sign-in off.
   provider keeps users' accounts. Its ID is a hash of the pair, so two accounts
   racing to link one identity cannot both win. An account holds at most one
   identity per issuer. Google links used to live on `users.googleSubject`;
-  startup moves them (`migrateGoogleIdentities`).
+  startup moves them (`migrateGoogleIdentities`) and clears the old fields, so
+  rolling the server back to a version without `user_identities` is not
+  supported: it would not recognize accounts that sign in with Google.
 - Flows live in `sign_in_flows`, bound to their provider. Desktop and iOS open
   the launch URL in the system browser and get the result on a loopback
   listener at `/google-auth`; every provider uses that path because installed
@@ -24,6 +26,10 @@ can turn password sign-in off.
   Google) and the provider allows it: `WBD_OIDC_<ID>_LINK_BY_EMAIL=true`, or
   password login is off. Otherwise someone who can set that email in an IdP
   would take over the account.
+- When the server sends email, the matching account must also have confirmed its
+  address: someone else could have registered it, and would keep their password
+  and sessions after the owner links it. A server without email delivery cannot
+  confirm addresses, so it links unconfirmed accounts and accepts that risk.
 - With `WBD_PASSWORD_LOGIN=false` the server refuses password login, signup,
   and reset; the password only confirms connecting and disconnecting providers.
   A user without one sets it once in Account settings, and a forgotten one
@@ -91,8 +97,9 @@ iOS app runs the same loopback flow inside the system sign-in sheet
    `WBD_EMAIL_FROM`, and `WBD_EMAIL_PUBLIC_APP_URL` together. Use the same public
    app URL for email links so recovery opens this deployment.
 
-   Google sign-in works without email delivery. A Google-created account cannot
-   disconnect Google until its app email is confirmed and it has a password.
+   Google sign-in works without email delivery. With password login on, a
+   Google-created account cannot disconnect Google until its app email is
+   confirmed and it has a password.
 
 5. Restart the API. Startup backfills the normalized email index without changing
    existing user IDs, email spellings, passwords, or account data.
@@ -100,11 +107,14 @@ iOS app runs the same loopback flow inside the system sign-in sheet
    has no matching app account. Confirm that the app opens the spaces screen.
 7. Open **Account settings**. To establish a password, select **Email me a
    password setup link** and follow the email link. Password setup signs out your
-   existing sessions. Sign in again with your email and new password.
-8. To connect an existing account, sign in with its password. Open **Account
-   settings**, select **Connect Google**, choose the Google account, then confirm
-   its email and your current app password. A different Google email is allowed;
-   the app account email stays the same.
+   existing sessions. Sign in again with your email and new password. With
+   password login off, set the password directly in Account settings instead; it
+   only confirms changes, and you keep signing in with Google.
+8. To connect an existing account, sign in with its password, or through another
+   provider when password login is off. Open **Account settings**, select
+   **Connect Google**, choose the Google account, then confirm its email and your
+   current app password. A different Google email is allowed; the app account
+   email stays the same.
 9. To disconnect Google, confirm the app email, enter the current app password,
    and select **Disconnect Google**. Existing app sessions remain active.
 10. Test the desktop app against the same server. Select **Continue with Google**.
@@ -119,8 +129,8 @@ iOS app runs the same loopback flow inside the system sign-in sheet
 
 If Google sign-in reports an existing email, sign in with the account's existing
 method and connect Google from Account settings. Use email password recovery if
-you have forgotten the password. Google email matches never link accounts
-automatically.
+you have forgotten the password. Google email matches link accounts
+automatically only when password login is off.
 
 If Google reports a redirect URI mismatch, compare its registered URI with
 the domain where sign-in started plus `/api/auth/google/callback`. Check the hostname,
@@ -181,7 +191,8 @@ Issuers and client settings per IdP:
 `pnpm -C apps/web test:e2e:oidc` starts the four IdPs in Docker
 (`scripts/e2e-oidc`), runs the API and web app against them with and without
 password sign-in, and signs in through each one's own login page. It needs
-Docker, `openssl`, and free ports 5301-5304, 5180-5181, and 3210-3211. CI runs
+Docker, Bun, `openssl`, Playwright's Chromium (`pnpm -C apps/web exec playwright
+install chromium`), and free ports 5301-5304, 5180-5181, and 3210-3211. CI runs
 it when sign-in code changes. After raising an image version in `compose.yaml`,
 fix the login steps in `apps/web/e2e/oidc/oidc.spec.ts` if a login page changed.
 
@@ -190,4 +201,8 @@ fix the login steps in `apps/web/e2e/oidc/oidc.spec.ts` if a login page changed.
 Set `WBD_PASSWORD_LOGIN=false` with Google or at least one OIDC provider
 configured. Existing password users get in by signing in with an IdP whose
 verified email matches their account, or by connecting the IdP in Account
-settings before the switch. API tokens and MCP keep working.
+settings before the switch. Google vouches only for Gmail and Workspace
+addresses, so users with any other Google address must connect Google before the
+switch. If the server sends email, they must also confirm their account's
+address before the switch, or keep a signed-in device to do it from. API tokens
+and MCP keep working.

@@ -17,7 +17,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
-    "@types/bun": "latest",
+    "@types/bun": "1.4.5",
     "@typescript/native-preview": "^7.0.0-dev.20260304.1",
     "eslint": "^9.39.1",
     "eslint-plugin-unused-imports": "^4.3.0",

@@ -66,11 +66,12 @@ export function createOidcProvider(
         : {};
       const fromToken = claimsSchema.parse(idToken);
       const fromUserInfo = claimsSchema.parse(userInfo);
-      const email = fromUserInfo.email ?? fromToken.email;
+      const source = fromUserInfo.email ? fromUserInfo : fromToken;
+      const { email } = source;
       if (!email) throw new Error("The identity provider sent no email");
-      // The token's claim vouches only for the address in the token.
+      // email_verified vouches only for the address sent along with it.
       const verified =
-        fromUserInfo.email_verified ??
+        source.email_verified ??
         (fromToken.email === email ? fromToken.email_verified : undefined);
       return { subject, email, emailAuthoritative: verified === true };
     },

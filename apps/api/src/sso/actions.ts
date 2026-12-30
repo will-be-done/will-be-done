@@ -342,6 +342,15 @@ export const completeSignInFlow = action({
               ? `An account with this email already exists. Sign in with your existing method, then connect ${name} in Account settings.`
               : `An account with this email already exists, and ${name} did not confirm the address. Ask your administrator to connect it.`,
           });
+        // Someone else may have registered this address. Without email delivery
+        // nobody can confirm one, so those servers link anyway.
+        if (emailConfig && !match.emailVerifiedAt)
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: passwordLogin
+              ? "An account with this email already exists, but its email was never confirmed. Sign in with your existing method, confirm the email in Account settings, then try again."
+              : "An account with this email already exists, but its email was never confirmed. Confirm it in Account settings on a device where you are still signed in, then try again.",
+          });
         if (!(yield* addIdentity(match, flow, issuer, timestamp)))
           throw otherAccount();
         user = match;
@@ -435,10 +444,17 @@ export const disconnectIdentity = action({
 // With password login off, the password only confirms account changes.
 export const setConfirmationPassword = action({
   name: "setConfirmationPassword",
-  args: { userId: v.string(), hashedPassword: v.string(), now: v.number() },
-  handler: function* ({ userId, hashedPassword, now }) {
+  args: {
+    userId: v.string(),
+    tokenId: v.string(),
+    hashedPassword: v.string(),
+    now: v.number(),
+  },
+  handler: function* ({ userId, tokenId, hashedPassword, now }) {
     const user = yield* getUserById({ id: userId });
-    if (!user) throw new TRPCError({ code: "UNAUTHORIZED" });
+    const token = yield* getTokenById({ id: tokenId });
+    if (!user || token?.userId !== userId)
+      throw new TRPCError({ code: "UNAUTHORIZED" });
     if (user.password)
       throw new TRPCError({
         code: "PRECONDITION_FAILED",

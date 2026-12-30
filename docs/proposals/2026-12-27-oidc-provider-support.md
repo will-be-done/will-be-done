@@ -21,18 +21,24 @@ that link on `users.googleSubject`.
    `WBD_OIDC_PUBLIC_APP_URL` is the origin for redirect URIs.
    Self-hosters run several IdPs rarely, but env keeps docker-compose simple.
 2. Routes `/api/auth/oidc/<id>/{launch,callback}`; Google keeps
-   `/api/auth/google/*` so installed desktop and iOS builds keep working.
+   `/api/auth/google/*` so installed desktop and iOS builds keep working. The
+   old `google.*` tRPC calls stay as an adapter over `signIn.*` for now, because
+   the iOS app opens its cached web build first.
 3. An identity is `(issuer, subject)` in `user_identities`, never an email or a
-   slug. Google links move there at startup. One identity per issuer per user.
+   slug. Google links move there at startup; rolling the server back after that
+   is not supported. One identity per issuer per user.
 4. An email match with an account that has not linked the IdP is refused,
-   unless `_LINK_BY_EMAIL=true` and the IdP says `email_verified: true`.
+   unless `_LINK_BY_EMAIL=true` and the IdP says `email_verified: true`. For
+   Google, only Gmail and Workspace addresses count as verified. If the server
+   sends email, the account must also have confirmed its address, since someone
+   else could have registered it; without email delivery nobody can, so it links.
 5. `_SIGNUP` (default true) allows creating accounts through that IdP.
 6. A new account's email is verified only when `email_verified` is true.
 7. `WBD_PASSWORD_LOGIN=false` (needs a provider) refuses password sign-in,
    sign-up and reset on the server, and hides them in the apps. Then:
    - the password only confirms changes; a user without one may set it in
      Account settings from any session; a forgotten one cannot be replaced;
-   - email matches link automatically when `email_verified` is true;
+   - email matches link without `_LINK_BY_EMAIL`; the other checks in 4 apply;
    - connecting a provider needs the password ("set a password first");
    - disconnecting needs the password and another connected provider.
      With password login on, every provider follows today's Google rules.

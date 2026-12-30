@@ -47,6 +47,7 @@ import {
   hashSecret,
   identitiesOfUser,
   migrateGoogleIdentities,
+  setConfirmationPassword,
 } from "./actions";
 import {
   parseGoogleConfig,
@@ -101,7 +102,12 @@ async function fixture(
   {
     passwordLogin = true,
     oidc = [],
-  }: { passwordLogin?: boolean; oidc?: OidcProviderConfig[] } = {},
+    email = true,
+  }: {
+    passwordLogin?: boolean;
+    oidc?: OidcProviderConfig[];
+    email?: boolean;
+  } = {},
 ) {
   const sql = new Database(path);
   const db = new DB(
@@ -143,7 +149,7 @@ async function fixture(
   const events: BackendAnalyticsEvent[] = [];
   const options = {
     now: () => time,
-    emailConfig,
+    emailConfig: email ? emailConfig : undefined,
     analytics: {
       capture: (event: BackendAnalyticsEvent) => events.push(event),
       shutdown: async () => {},
@@ -172,7 +178,9 @@ async function fixture(
     mainDB: db,
     captchaConfig: null,
     signIn: providers,
-    accountEmail: createAccountEmailService(db, emailConfig),
+    accountEmail: email
+      ? createAccountEmailService(db, emailConfig)
+      : undefined,
   });
   const publicCaller = router.createCaller({ user: null });
   const user = async (id: string) =>
@@ -1171,6 +1179,32 @@ describe("OIDC providers", () => {
     }
   });
 
+  test("an unconfirmed account links by email only when the server cannot send email", async () => {
+    for (const passwordLogin of [true, false])
+      for (const email of [true, false]) {
+        const f = await fixture(":memory:", usersTable, config, {
+          oidc: [{ ...pocket, linkByEmail: true }],
+          passwordLogin,
+          email,
+        });
+        const account = await f.passwordAccount("person@gmail.com", false);
+        const service = f.providers.byId.get("pocketid")!;
+        const signIn = async () =>
+          service.completeSignIn(await f.ready(undefined, service));
+        if (email) {
+          await rejects(signIn(), "its email was never confirmed");
+          expect(
+            await f.identity(account.userId, pocket.issuer),
+          ).toBeUndefined();
+          await asyncDispatch(
+            f.db,
+            changeUser({ id: account.userId, verified: true }),
+          );
+        }
+        expect((await signIn()).userId).toBe(account.userId);
+      }
+  });
+
   test("sign-up can be turned off per provider", async () => {
     const f = await fixture(":memory:", usersTable, config, {
       oidc: [{ ...pocket, signup: false }],
@@ -1278,6 +1312,35 @@ describe("OIDC providers", () => {
   });
 });
 
+test("web builds cached before signIn replaced google keep working", async () => {
+  const f = await fixture();
+  const google = f.publicCaller.google;
+  await google.cancel(await google.beginSignIn({ desktop: true }));
+  const flow = await f.ready();
+  expect((await google.poll(flow)).status).toBe("ready");
+  const { userId, token } = await google.completeSignIn(flow);
+  const session = { userId, tokenId: token! };
+  await asyncDispatch(
+    f.db,
+    setConfirmationPassword({
+      ...session,
+      hashedPassword: await Bun.password.hash(password),
+      now: Date.now(),
+    }),
+  );
+  const caller = f.router.createCaller({
+    user: { id: userId, email: "person@gmail.com" },
+    tokenId: token!,
+  });
+  expect(await caller.getAuthConfig()).toMatchObject({ googleEnabled: true });
+  expect((await caller.getAccount()).googleEmail).toBe("person@gmail.com");
+  await caller.google.disconnect({ password });
+  expect((await caller.getAccount()).googleEmail).toBeNull();
+  await caller.google.cancel(await caller.google.beginLink({ desktop: true }));
+  await caller.google.completeLink({ ...(await f.ready(session)), password });
+  expect((await caller.getAccount()).googleEmail).toBe("person@gmail.com");
+});
+
 describe("servers without password sign-in", () => {
   async function passwordFree() {
     const f = await fixture(":memory:", usersTable, config, {
@@ -1361,6 +1424,16 @@ describe("servers without password sign-in", () => {
         password,
       ),
       "Set a password in Account settings first",
+    );
+    // The session can be revoked while the password is being hashed.
+    await rejects(
+      f.router
+        .createCaller({
+          user: { id: session.userId, email: "person@gmail.com" },
+          tokenId: "revoked",
+        })
+        .setConfirmationPassword({ password: "revoked-password" }),
+      "UNAUTHORIZED",
     );
     await caller.setConfirmationPassword({ password });
     await rejects(

@@ -95,7 +95,7 @@ function SpacePageComponent() {
   const trpc = useTRPC();
   const authConfig = useQuery(trpc.getAuthConfig.queryOptions());
   const showAccount =
-    authConfig.data?.emailEnabled || authConfig.data?.providers.length;
+    authConfig.data?.emailEnabled || Boolean(authConfig.data?.providers.length);
 
   const { data: spaces = [] } = useAsyncSelector({
     selector: listSpaces,

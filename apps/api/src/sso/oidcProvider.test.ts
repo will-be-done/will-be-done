@@ -189,6 +189,14 @@ for (const [label, options, expected] of [
     { email: "token@example.com", emailAuthoritative: false },
   ],
   [
+    "no email_verified from userinfo that names no address",
+    {
+      idToken: { email: "token@example.com", email_verified: false },
+      userInfo: { email_verified: true },
+    },
+    { email: "token@example.com", emailAuthoritative: false },
+  ],
+  [
     "no email_verified from the ID token for another address",
     { idToken: tokenEmail, userInfo: { email: "other@example.com" } },
     { email: "other@example.com", emailAuthoritative: false },
