@@ -289,7 +289,9 @@ equality reads can return from memory while persistence is still pending.
 Write transaction scans reuse coverage already known by the committed cache.
 Reads the cache covers do not take HybridDB's lock: they return the last
 committed state at once, even while a write transaction or a storage read holds
-it. Only reads that go to the primary wait for the lock.
+it. Reads that go to the primary do not take the lock either, so writes never
+wait for them; their rows enter the cache only when nothing changed those rows in
+the cache during the read and no write transaction holds the lock.
 
 Pass `uncachedTables: [table]` to `new HybridDB(primary, cache, options)` for
 large tables read through bounded queries: their rows never enter the cache,
