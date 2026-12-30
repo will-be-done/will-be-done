@@ -345,28 +345,24 @@ export const copyItems = action({
     fromParentType: checklistParentType,
     toParentId: v.string(),
     toParentType: checklistParentType,
-    // Ids derived from the target, so devices generating the same repeat
-    // produce one set of items instead of one set each.
-    stableIds: v.optional(v.boolean()),
   },
   handler: function* copyItems({
     fromParentId,
     fromParentType,
     toParentId,
     toParentType,
-    stableIds,
   }) {
     const sourceItems = yield* checklistItemChildren({
       parentId: fromParentId,
       parentType: fromParentType,
     });
     const now = Date.now();
-    const ids = stableIds
-      ? yield* genUUIDV5Many(
-          checklistItemType,
-          sourceItems.map((item) => `${toParentId}:${item.id}`),
-        )
-      : sourceItems.map(() => uuidv7());
+    // Ids derived from the target, so devices generating the same repeat
+    // produce one set of items instead of one set each.
+    const ids = yield* genUUIDV5Many(
+      checklistItemType,
+      sourceItems.map((item) => `${toParentId}:${item.id}`),
+    );
     const copiedItems = sourceItems.map((item, index) => ({
       ...item,
       id: ids[index]!,
@@ -377,12 +373,11 @@ export const copyItems = action({
       checkedAt: null,
     }));
 
-    const existing =
-      stableIds && ids.length > 0
-        ? yield* selectFrom(checklistItemsTable, "byId").where((q) =>
-            ids.map((id) => q.eq("id", id)),
-          )
-        : [];
+    const existing = ids.length
+      ? yield* selectFrom(checklistItemsTable, "byId").where((q) =>
+          ids.map((id) => q.eq("id", id)),
+        )
+      : [];
     const existingIds = new Set(existing.map((item) => item.id));
     const newItems = copiedItems.filter((item) => !existingIds.has(item.id));
 
