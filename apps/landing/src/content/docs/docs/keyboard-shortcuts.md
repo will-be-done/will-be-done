@@ -9,8 +9,10 @@ sidebar:
 
 Click a task to focus it. Navigation and action shortcuts apply while you are
 outside a text field. Press `i` or `Enter` to edit a focused task's title.
-Press `Enter` or `Esc` to finish editing a title. In a description, `Enter`
-starts a new line and `Shift+Enter` or `Esc` finishes editing.
+In a list, `Enter` saves the title and starts the next task below it, or the
+next note below a note, so you can type several in a row; `Esc` finishes
+editing. In a description, `Enter` starts a new line and `Shift+Enter` or `Esc`
+finishes editing.
 
 In this reference, `Shift+O` means hold Shift and press O. Control-based movement
 uses `Ctrl` on macOS too.

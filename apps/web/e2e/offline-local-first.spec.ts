@@ -32,7 +32,7 @@ test("allows local task writes while offline and keeps them after reconnect", as
 
   await offlineItem.dblclick();
   await offlineItem.getByLabel("Edit task title").fill(editedTitle);
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
 
   await expect(taskItem(page, editedTitle)).toBeVisible();
   await expect(taskItem(page, initialTitle)).toHaveCount(0);

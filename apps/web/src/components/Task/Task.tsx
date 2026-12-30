@@ -30,6 +30,7 @@ import { isInputElement } from "../../utils/isInputElement";
 import {
   RichTextEditor,
   type RichTextEditorHandle,
+  type RichTextExitKey,
 } from "@/components/RichText/LazyRichTextEditor";
 import { RichTextView } from "@/components/RichText/RichTextView";
 import { viewTextOffset } from "@/components/RichText/caret";
@@ -104,7 +105,8 @@ import {
   useFocusStore,
   parseColumnKey,
   scrollFocusedIntoView,
-  removePreparedTextInput,
+  prepareTextInputFocus,
+  takePreparedTextInput,
 } from "@/store/focusSlice.ts";
 
 import { useCurrentDate } from "../DaysBoard/hooks";
@@ -1464,21 +1466,34 @@ export const PreloadedTaskComp = ({
   //   }
   // }, [isFocused]);
 
-  const handleTitleExit = useCallback(() => {
-    useFocusStore.getState().resetEdit();
-    ref.current?.focus();
-  }, []);
+  const handleTitleExit = useCallback(
+    (key: RichTextExitKey) => {
+      useFocusStore.getState().resetEdit();
+      if (key === "Enter" && !(isTask(item) && item.state === "done")) {
+        // Holds keys typed before the new task's editor mounts, which the row
+        // would otherwise take as shortcuts.
+        prepareTextInputFocus();
+        handleAddSiblingTask("after");
+      } else {
+        ref.current?.focus();
+      }
+    },
+    [handleAddSiblingTask, item],
+  );
 
   const handleTitleFocus = useCallback(() => {
     if (item.sensitive) revealSensitive(item.id);
-    removePreparedTextInput();
+    const typed = takePreparedTextInput();
+    if (typed) titleEditorRef.current?.insertText(typed);
     setTitleCaretOffset(undefined);
     useFocusStore.getState().editByKey(focusableItemKey);
   }, [focusableItemKey, item.id, item.sensitive]);
 
   const handleTitleBlur = useCallback(() => {
-    useFocusStore.getState().resetEdit();
-  }, []);
+    // The blur lands a tick late, after Enter may have started the next task.
+    const focus = useFocusStore.getState();
+    if (focus.editItemKey === focusableItemKey) focus.resetEdit();
+  }, [focusableItemKey]);
 
   // const [isHidden, setIsHidden] = useState(false);
   // const isSelfDragging = dragId === listItem.id;

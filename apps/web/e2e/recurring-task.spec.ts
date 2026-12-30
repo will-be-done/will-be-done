@@ -100,7 +100,7 @@ test("previews upcoming occurrences in the timeline and day views", async ({
   await occurrence.click();
   await page.keyboard.press("KeyO");
   await page.getByLabel("Edit task title").fill(addedTitle);
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
   await expect(dailyTaskItem(page, addedTitle)).toBeVisible();
 
   await page.getByRole("link", { name: "projects", exact: true }).click();

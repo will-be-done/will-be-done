@@ -43,7 +43,7 @@ test("creates, edits, toggles, deletes, and restores a task across Today and Inb
   const editSynced = waitForSyncedText(page, editedTitle);
   await createdItem.dblclick();
   await createdItem.getByLabel("Edit task title").fill(editedTitle);
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
 
   expect(await editedItem.textContent()).toContain(editedTitle);
   expect(await editedItem.textContent()).not.toContain(initialTitle);

@@ -114,7 +114,7 @@ export async function loadEditorCode(page: Page) {
 export async function createTodayTask(page: Page, title: string) {
   await page.getByRole("button", { name: "Add task" }).click();
   await page.getByLabel("Edit task title").fill(title);
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
 
   const item = taskItem(page, title);
   await expect(item).toBeVisible();
@@ -131,7 +131,7 @@ export async function createProjectTask(page: Page, title: string) {
     .focus();
   await page.keyboard.press("KeyO");
   await page.getByLabel("Edit task title").fill(title);
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
 
   const item = projectTaskItem(page, title);
   await expect(item).toBeVisible();

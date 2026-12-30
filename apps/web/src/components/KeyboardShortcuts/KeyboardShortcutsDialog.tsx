@@ -70,6 +70,10 @@ const shortcutGroups: ShortcutGroup[] = [
     description: "Actions for the selected task",
     shortcuts: [
       { bindings: [["I"], ["Enter"]], description: "Edit task" },
+      {
+        bindings: [["Enter"]],
+        description: "While editing, save and add a task after",
+      },
       { bindings: [["Esc"]], description: "Stop editing" },
       { bindings: [["J"], ["K"]], description: "Move between tasks" },
       { bindings: [["H"], ["L"]], description: "Move between columns" },

@@ -45,6 +45,7 @@ const posAtTextOffset = (doc: Node, offset: number) => {
 export type RichTextEditorHandle = {
   focusEnd: () => void;
   flush: () => void;
+  insertText: (text: string) => void;
   blur: () => void;
   // Opens the file picker; picked files go where the cursor is, or at the end.
   pickFiles: () => void;
@@ -278,6 +279,10 @@ export function RichTextEditor({
     () => ({
       focusEnd,
       flush,
+      insertText: (text) => {
+        if (!editor || editor.isDestroyed) return;
+        editor.view.dispatch(editor.state.tr.insertText(text));
+      },
       blur: () => editor?.commands.blur(),
       pickFiles: () => {
         if (!editor || editor.isDestroyed) return;

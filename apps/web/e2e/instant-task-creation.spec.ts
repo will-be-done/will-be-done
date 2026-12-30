@@ -101,7 +101,7 @@ async function addTask(
   await expectInstant(page, action, async () => {
     await add.click();
     await page.getByLabel("Edit task title").fill(title);
-    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
     await expect(itemOf(page, title)).toBeVisible();
   });
 }
@@ -115,7 +115,7 @@ async function addSiblings(page: Page, itemOf: ItemOf, title: string) {
     await expectInstant(page, "createTaskNextToListItem", async () => {
       await page.keyboard.press(key);
       await page.getByLabel("Edit task title").fill(sibling);
-      await page.keyboard.press("Enter");
+      await page.keyboard.press("Escape");
       await expect(itemOf(page, sibling)).toBeVisible();
     });
   }

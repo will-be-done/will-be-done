@@ -46,7 +46,7 @@ for (const source of ["Inbox", "project"] as const) {
         await projectTaskItem(page, siblingTitle).click();
         await page.keyboard.press("KeyO");
         await page.getByLabel("Edit task title").fill(title);
-        await page.keyboard.press("Enter");
+        await page.keyboard.press("Escape");
         await expect(projectTaskItem(page, title)).toBeVisible();
       }
 
@@ -185,7 +185,7 @@ test("creates projects and moves a task between them", async ({ page }) => {
 
   await page.keyboard.press("KeyO");
   await page.getByLabel("Edit task title").fill(siblingTitle);
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
   await expect(projectTaskItem(page, siblingTitle)).toBeVisible();
   await expect(projectTaskItem(page, taskTitle)).toHaveCount(0);
   await expect(projectSidebarLink(page, sourceProject, 1)).toBeVisible();

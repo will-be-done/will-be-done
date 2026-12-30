@@ -433,7 +433,7 @@ test("moves focus and tasks by keyboard across days past the screen edge", async
   const title = uniqueE2EName("E2E task moved by keyboard");
   await page.keyboard.press("KeyI");
   await page.getByLabel("Edit task title").fill(title);
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
   await expect(dayColumn(page, addDays(monday, -5))).toContainText(title);
   await dailyTaskItem(page, title).click();
   await page.keyboard.press("Control+KeyH");
@@ -747,7 +747,7 @@ async function addTaskByEmptyDay(page: Page, date: Date, title: string) {
     .getByRole("button", { name: "Add task", exact: true })
     .click();
   await page.getByLabel("Edit task title").fill(title);
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
   await expect(dayColumn(page, date)).toContainText(title);
 }
 

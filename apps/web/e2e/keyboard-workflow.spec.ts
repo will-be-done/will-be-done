@@ -31,7 +31,7 @@ test("supports a keyboard-only planning loop", async ({ page }) => {
 
   await page.keyboard.press("KeyO");
   await page.getByLabel("Edit task title").fill(belowTitle);
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
   await expect(projectTaskItem(page, belowTitle)).toBeVisible();
 
   await projectTaskItem(page, belowTitle).click();
@@ -39,7 +39,7 @@ test("supports a keyboard-only planning loop", async ({ page }) => {
   await page.keyboard.press("KeyO");
   await page.keyboard.up("Shift");
   await page.getByLabel("Edit task title").fill(aboveTitle);
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
   await expect(projectTaskItem(page, aboveTitle)).toBeVisible();
 
   await projectTaskItem(page, firstTitle).click();
@@ -99,6 +99,38 @@ test("supports a keyboard-only planning loop", async ({ page }) => {
     "aria-hidden",
     "true",
   );
+});
+
+test("Enter in a task title adds the next task", async ({ page }) => {
+  const spaceName = uniqueE2EName("E2E Enter Chain Space");
+  const firstTitle = uniqueE2EName("E2E chain first");
+  const secondTitle = uniqueE2EName("E2E chain second");
+
+  await signupUser(page);
+  await createSpace(page, spaceName);
+  await openSpace(page, spaceName);
+  await page.getByRole("link", { name: /^Inbox(?:\s+\d+)?$/ }).click();
+
+  await page
+    .locator(
+      '[data-column-model-type="projectSection"] [data-focus-placeholder]',
+    )
+    .first()
+    .focus();
+  await page.keyboard.press("KeyO");
+  await page.getByLabel("Edit task title").fill(firstTitle);
+  // Typed at once, before the new task's editor mounts: keys must reach its
+  // title, not run row shortcuts such as "e" or "s".
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(secondTitle);
+  await expect(page.getByLabel("Edit task title")).toHaveText(secondTitle);
+  await page.keyboard.press("Escape");
+
+  const titles = page.locator('[data-focusable-key^="task^^"]');
+  await expect(titles).toHaveCount(2);
+  await expect(titles.nth(0)).toContainText(firstTitle);
+  await expect(titles.nth(1)).toContainText(secondTitle);
+  await expectFocused(projectTaskItem(page, secondTitle));
 });
 
 test("shows the keyboard shortcut guide with ?", async ({ page }) => {
