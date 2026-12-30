@@ -377,11 +377,14 @@ export const copyItems = action({
       checkedAt: null,
     }));
 
-    const newItems: ChecklistItem[] = [];
-    for (const item of copiedItems) {
-      if (stableIds && (yield* checklistItemById({ id: item.id }))) continue;
-      newItems.push(item);
-    }
+    const existing =
+      stableIds && ids.length > 0
+        ? yield* selectFrom(checklistItemsTable, "byId").where((q) =>
+            ids.map((id) => q.eq("id", id)),
+          )
+        : [];
+    const existingIds = new Set(existing.map((item) => item.id));
+    const newItems = copiedItems.filter((item) => !existingIds.has(item.id));
 
     if (newItems.length) {
       yield* insert(checklistItemsTable, newItems);
