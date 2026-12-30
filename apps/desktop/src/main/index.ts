@@ -588,8 +588,8 @@ if (gotTheLock) {
 
     electronApp.setAppUserModelId(app.name)
 
-    // Set dock icon on macOS (needed for dev mode)
-    if (process.platform === 'darwin') {
+    // Packaged builds use the bundle's icon.icns; overriding it makes the Dock icon change on launch.
+    if (process.platform === 'darwin' && !app.isPackaged) {
       app.dock?.setIcon(nativeImage.createFromPath(icon))
     }
 

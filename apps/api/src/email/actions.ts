@@ -154,7 +154,7 @@ function* issueChallenge(
   return { queued: true, retryAfterSeconds: 60 };
 }
 
-export function* enqueueGoogleAccountEmail(
+export function* enqueueProviderAccountEmail(
   config: EmailTemplateConfig,
   user: User,
   now: number,

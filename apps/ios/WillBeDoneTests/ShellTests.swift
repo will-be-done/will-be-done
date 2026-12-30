@@ -205,9 +205,16 @@ final class GoogleAuthTests: XCTestCase {
     }
 
     func testAcceptsOnlyTheServersLaunchEndpoint() {
-        let good = "https://example.com/api/auth/google/launch?id=\(token)&launch=\(token)"
-        XCTAssertEqual(GoogleAuth.validateLaunch(good, server: server)?.flowId, token)
+        for good in [
+            "https://example.com/api/auth/google/launch?id=\(token)&launch=\(token)",
+            "https://example.com/api/auth/oidc/pocket_id/launch?id=\(token)&launch=\(token)",
+        ] {
+            XCTAssertEqual(GoogleAuth.validateLaunch(good, server: server)?.flowId, token, good)
+        }
         for bad in [
+            "https://example.com/api/auth/oidc/launch?id=\(token)&launch=\(token)",
+            "https://example.com/api/auth/oidc/Pocket/launch?id=\(token)&launch=\(token)",
+            "https://example.com/api/auth/oidc/a/b/launch?id=\(token)&launch=\(token)",
             "https://evil.com/api/auth/google/launch?id=\(token)&launch=\(token)",
             "http://example.com/api/auth/google/launch?id=\(token)&launch=\(token)",
             "https://example.com/api/auth/google/other?id=\(token)&launch=\(token)",
@@ -434,5 +441,19 @@ final class BuildSwitchTests: XCTestCase {
         XCTAssertEqual(builds.fail(first), b)
         builds.commit(second)
         XCTAssertEqual(builds.committed, b)
+    }
+}
+
+final class ScrollClampTests: XCTestCase {
+    func testPageThatFitsCannotBeLiftedForTheKeyboard() {
+        let screen = CGSize(width: 390, height: 500)
+        XCTAssertEqual(ScrollClamp.offset(CGPoint(x: 0, y: 120), content: screen, bounds: screen), .zero)
+    }
+
+    func testTallPageStillScrollsWithinItsEnd() {
+        let bounds = CGSize(width: 390, height: 500)
+        let content = CGSize(width: 390, height: 800)
+        XCTAssertEqual(ScrollClamp.offset(CGPoint(x: 0, y: 200), content: content, bounds: bounds), CGPoint(x: 0, y: 200))
+        XCTAssertEqual(ScrollClamp.offset(CGPoint(x: -5, y: 450), content: content, bounds: bounds), CGPoint(x: 0, y: 300))
     }
 }

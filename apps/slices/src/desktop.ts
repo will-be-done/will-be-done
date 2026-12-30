@@ -14,7 +14,10 @@ export type ServerCheckResult =
 export type EditHistoryCommand = "undo" | "redo";
 
 export interface DesktopAPI {
+  // Opens a sign-in provider's launch URL in the system browser.
   runGoogleAuth(url: string): Promise<string | null>;
+  // Present in builds whose runGoogleAuth accepts OIDC launch URLs too.
+  readonly oidcSignIn: true;
   cancelGoogleAuth(flowId: string): Promise<void>;
   getServerUrl(): Promise<string>;
   checkServerUrl(url?: string): Promise<ServerCheckResult>;
@@ -28,7 +31,11 @@ export interface DesktopAPI {
 }
 
 // Methods added after the first desktop release.
-type AddedLaterMethods = "runGoogleAuth" | "cancelGoogleAuth" | "onEditHistory";
+type AddedLaterMethods =
+  | "runGoogleAuth"
+  | "cancelGoogleAuth"
+  | "oidcSignIn"
+  | "onEditHistory";
 
 export type InstalledDesktopAPI = Omit<DesktopAPI, AddedLaterMethods> &
   Partial<Pick<DesktopAPI, AddedLaterMethods>>;

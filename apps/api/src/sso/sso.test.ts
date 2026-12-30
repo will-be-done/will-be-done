@@ -30,15 +30,31 @@ import { authenticateBearerToken } from "../services/authentication";
 import { action } from "../builders";
 import { accountEmailTables, emailChallengesTable } from "../email/tables";
 import { createAccountEmailService } from "../email/service";
-import { googleFlowsTable, type GoogleProfile } from "./tables";
-import { createGoogleService, type GoogleService } from "./service";
+import {
+  googleIssuer,
+  signInFlowsTable,
+  userIdentitiesTable,
+  type SignInProfile,
+} from "./tables";
+import {
+  googleDefinition,
+  oidcDefinition,
+  type SignInService,
+} from "./service";
+import { createSignInProviders } from "./registry";
 import type { BackendAnalyticsEvent } from "../analytics";
-import { hashSecret } from "./actions";
+import {
+  hashSecret,
+  identitiesOfUser,
+  migrateGoogleIdentities,
+  setConfirmationPassword,
+} from "./actions";
 import {
   parseGoogleConfig,
   resolveGoogleAppUrl,
   type GoogleConfig,
-} from "./config";
+} from "./googleConfig";
+import { parseSignInConfig, type OidcProviderConfig } from "./config";
 
 const cleanup: (() => void | Promise<void>)[] = [];
 afterEach(async () => {
@@ -83,6 +99,15 @@ async function fixture(
   path = ":memory:",
   userTable: TableDefinition = usersTable,
   googleConfig: GoogleConfig = config,
+  {
+    passwordLogin = true,
+    oidc = [],
+    email = true,
+  }: {
+    passwordLogin?: boolean;
+    oidc?: OidcProviderConfig[];
+    email?: boolean;
+  } = {},
 ) {
   const sql = new Database(path);
   const db = new DB(
@@ -109,13 +134,14 @@ async function fixture(
     db.loadTables([
       userTable,
       tokensTable,
-      googleFlowsTable,
+      signInFlowsTable,
+      userIdentitiesTable,
       ...accountEmailTables,
     ]),
   );
   cleanup.push(() => sql.close());
   let time = Date.now();
-  let profile: GoogleProfile = {
+  let profile: SignInProfile = {
     subject: "google-user-1",
     email: "person@gmail.com",
     emailAuthoritative: true,
@@ -123,30 +149,46 @@ async function fixture(
   const events: BackendAnalyticsEvent[] = [];
   const options = {
     now: () => time,
-    emailConfig,
+    emailConfig: email ? emailConfig : undefined,
     analytics: {
       capture: (event: BackendAnalyticsEvent) => events.push(event),
       shutdown: async () => {},
     },
-    provider: {
-      authorizationUrl: (flow: { id: string }) =>
-        `https://accounts.google.test/authorize?state=${flow.id}`,
-      async verify(code: string) {
-        if (code !== "valid") throw new Error("Invalid token");
-        return profile;
-      },
+  };
+  const provider = {
+    authorizationUrl: async (flow: { id: string }) =>
+      `https://accounts.google.test/authorize?state=${flow.id}`,
+    async verify({ code }: { code: string }) {
+      if (code !== "valid") throw new Error("Invalid token");
+      return profile;
     },
   };
-  const google = createGoogleService(db, googleConfig, options);
+  const providers = createSignInProviders(
+    db,
+    [
+      googleDefinition(googleConfig, provider),
+      ...oidc.map((entry) =>
+        oidcDefinition(entry, googleConfig.appUrl, provider),
+      ),
+    ],
+    { ...options, passwordLogin },
+  );
+  const google = providers.byId.get("google")!;
   const router = createAppRouter({
     mainDB: db,
     captchaConfig: null,
-    google,
-    accountEmail: createAccountEmailService(db, emailConfig),
+    signIn: providers,
+    accountEmail: email
+      ? createAccountEmailService(db, emailConfig)
+      : undefined,
   });
   const publicCaller = router.createCaller({ user: null });
   const user = async (id: string) =>
     selectAsync(db, { selector: getUserById, args: { id } });
+  const identity = async (userId: string, issuer = googleIssuer) =>
+    (
+      await selectAsync(db, { selector: identitiesOfUser, args: { userId } })
+    ).find((row) => row.issuer === issuer);
   async function passwordAccount(email = "app@example.com", verified = true) {
     const account = await asyncDispatch(
       db,
@@ -163,7 +205,7 @@ async function fixture(
   }
   async function ready(
     session?: { userId: string; tokenId: string },
-    service: GoogleService = google,
+    service: SignInService = google,
   ) {
     const flow = await service.begin(session, { desktop: true });
     const url = new URL(flow.launchUrl);
@@ -173,16 +215,17 @@ async function fixture(
       "browser-cookie",
       { loopbackPort: 49152 },
     );
-    const completion = await service.callback(
-      flow.id,
-      "browser-cookie",
-      "valid",
-    );
+    const completion = await service.callback(flow.id, "browser-cookie", {
+      code: "valid",
+    });
     return { ...flow, completion };
   }
   return {
     db,
     google,
+    provider,
+    providers,
+    identity,
     events,
     router,
     publicCaller,
@@ -190,7 +233,7 @@ async function fixture(
     passwordAccount,
     ready,
     options,
-    setProfile: (next: GoogleProfile) => {
+    setProfile: (next: SignInProfile) => {
       profile = next;
     },
     advance: (milliseconds: number) => {
@@ -203,7 +246,10 @@ describe("Google accounts", () => {
   test("signup is passwordless; stable subject wins over changed email and cannot be replayed", async () => {
     const f = await fixture();
     const flow = await f.ready();
-    const result = await f.publicCaller.google.completeSignIn(flow);
+    const result = await f.publicCaller.signIn.completeSignIn({
+      ...flow,
+      provider: "google",
+    });
     const user = (await f.user(result.userId))!;
     expect(user.password).toBeUndefined();
     expect(user.emailVerifiedAt).toBeString();
@@ -217,14 +263,14 @@ describe("Google accounts", () => {
       "Invalid credentials",
     );
     f.setProfile({
-      subject: user.googleSubject!,
+      subject: "google-user-1",
       email: "changed@gmail.com",
       emailAuthoritative: true,
     });
     const again = await f.google.completeSignIn(await f.ready());
     expect(again.userId).toBe(user.id);
     expect((await f.user(user.id))!.email).toBe(user.email);
-    expect((await f.user(user.id))!.googleEmail).toBe("changed@gmail.com");
+    expect((await f.identity(user.id))!.email).toBe("changed@gmail.com");
     expect(f.events).toEqual([
       {
         name: "user_signed_up",
@@ -247,7 +293,7 @@ describe("Google accounts", () => {
       f.google.completeSignIn(flow),
       "Sign in with your existing method",
     );
-    expect((await f.user(account.userId))!.googleSubject).toBeUndefined();
+    expect(await f.identity(account.userId)).toBeUndefined();
     await rejects(
       f.publicCaller.register({ email: "person@gmail.com", password }),
       "User already exists",
@@ -273,14 +319,28 @@ describe("Google accounts", () => {
       f.google.completeLink(flow, session, "wrong-password"),
       "Incorrect password",
     );
-    await rejects(f.publicCaller.google.completeLink({ ...flow, password }));
+    await rejects(
+      f.publicCaller.signIn.completeLink({
+        ...flow,
+        password,
+        provider: "google",
+      }),
+    );
     const other = await f.passwordAccount("other@example.com");
-    await rejects(other.caller.google.completeLink({ ...flow, password }));
-    await account.caller.google.completeLink({ ...flow, password });
-    expect(await f.user(account.userId)).toMatchObject({
-      email: "app@example.com",
-      googleEmail: "person@gmail.com",
+    await rejects(
+      other.caller.signIn.completeLink({
+        ...flow,
+        password,
+        provider: "google",
+      }),
+    );
+    await account.caller.signIn.completeLink({
+      ...flow,
+      password,
+      provider: "google",
     });
+    expect((await f.user(account.userId))!.email).toBe("app@example.com");
+    expect((await f.identity(account.userId))!.email).toBe("person@gmail.com");
     expect((await f.google.completeSignIn(await f.ready())).userId).toBe(
       account.userId,
     );
@@ -289,11 +349,15 @@ describe("Google accounts", () => {
       tokenId: other.token,
     });
     await rejects(
-      other.caller.google.completeLink({ ...conflicting, password }),
+      other.caller.signIn.completeLink({
+        ...conflicting,
+        password,
+        provider: "google",
+      }),
       "another user",
     );
-    await account.caller.google.disconnect({ password });
-    expect((await f.user(account.userId))!.googleSubject).toBeUndefined();
+    await account.caller.signIn.disconnect({ password, provider: "google" });
+    expect(await f.identity(account.userId)).toBeUndefined();
     expect(await f.google.completeSignIn(await f.ready())).toBeDefined();
   });
 
@@ -353,7 +417,7 @@ describe("Google accounts", () => {
       { userId: account.userId, tokenId: login.token },
       password,
     );
-    expect((await f.user(account.userId))!.googleSubject).toBeUndefined();
+    expect(await f.identity(account.userId)).toBeUndefined();
   });
 
   test("wrong proof, expired, cancelled, and denied flows never authenticate", async () => {
@@ -404,8 +468,11 @@ describe("Google accounts", () => {
     expect(
       results.filter((result) => result.status === "fulfilled"),
     ).toHaveLength(1);
-    const users = [await f.user(first.userId), await f.user(second.userId)];
-    expect(users.filter((user) => user?.googleSubject)).toHaveLength(1);
+    const owners = [
+      await f.identity(first.userId),
+      await f.identity(second.userId),
+    ];
+    expect(owners.filter(Boolean)).toHaveLength(1);
   });
 
   test("disabling Google still allows an authenticated user to disconnect", async () => {
@@ -421,9 +488,12 @@ describe("Google accounts", () => {
       tokenId: account.token,
     });
     expect((await caller.getAuthConfig()).googleEnabled).toBe(false);
-    await rejects(caller.google.beginSignIn(), "not configured");
-    await caller.google.disconnect({ password });
-    expect((await f.user(account.userId))!.googleSubject).toBeUndefined();
+    await rejects(
+      caller.signIn.beginSignIn({ provider: "google" }),
+      "not configured",
+    );
+    await caller.signIn.disconnect({ password, provider: "google" });
+    expect(await f.identity(account.userId)).toBeUndefined();
   });
 
   test("upgrades a persisted users table created before Google support", async () => {
@@ -573,7 +643,7 @@ describe("Google accounts", () => {
     const server = createServer({
       appRouter: f.router,
       mainDB: f.db,
-      google: f.google,
+      signIn: f.providers,
       serveFrontend: false,
       logger: false,
       rateLimit: { enabled: false, backend: "memory" },
@@ -618,7 +688,33 @@ describe("Google accounts", () => {
       email: "person@gmail.com",
     });
     await f.google.completeLink({ ...flow, completion }, session, password);
-    expect((await f.user(account.userId))!.googleSubject).toBe("google-user-1");
+    expect((await f.identity(account.userId))!.subject).toBe("google-user-1");
+  });
+
+  test("an unreachable provider returns to the app with the reason", async () => {
+    const f = await fixture();
+    f.provider.authorizationUrl = () => Promise.reject(new Error("offline"));
+    const server = createServer({
+      appRouter: f.router,
+      mainDB: f.db,
+      signIn: f.providers,
+      serveFrontend: false,
+      logger: false,
+      rateLimit: { enabled: false, backend: "memory" },
+    });
+    cleanup.push(() => server.close());
+    const flow = await f.google.begin(undefined, { desktop: true });
+    const url = new URL(flow.launchUrl);
+    const launch = await server.inject({
+      url: `${url.pathname}${url.search}&port=49152`,
+    });
+    expect(launch.headers.location).toBe(
+      `http://127.0.0.1:49152/google-auth?state=${flow.id}`,
+    );
+    expect(await f.google.poll(flow)).toMatchObject({
+      status: "error",
+      error: "Could not reach Google. Please try again.",
+    });
   });
 
   test("HTTP launch binds the browser; tRPC completes through the real server", async () => {
@@ -626,7 +722,7 @@ describe("Google accounts", () => {
     const server = createServer({
       appRouter: f.router,
       mainDB: f.db,
-      google: f.google,
+      signIn: f.providers,
       serveFrontend: false,
       logger: false,
       rateLimit: { enabled: false, backend: "memory" },
@@ -639,12 +735,12 @@ describe("Google accounts", () => {
     });
     const begin = await server.inject({
       method: "POST",
-      url: "/api/trpc/google.beginSignIn",
-      payload: {},
+      url: "/api/trpc/signIn.beginSignIn",
+      payload: { provider: "google" },
     });
     expect(begin.statusCode).toBe(200);
     const flow = begin.json<{
-      result: { data: Awaited<ReturnType<GoogleService["begin"]>> };
+      result: { data: Awaited<ReturnType<SignInService["begin"]>> };
     }>().result.data;
     const initiatorCookie = String(begin.headers["set-cookie"]).split(";")[0];
     const launchUrl = `${base}${new URL(flow.launchUrl).pathname}${new URL(flow.launchUrl).search}`;
@@ -653,7 +749,7 @@ describe("Google accounts", () => {
       (
         await fetch(launchUrl, {
           redirect: "manual",
-          headers: { cookie: `wbd_google_${flow.id}=${"x".repeat(43)}` },
+          headers: { cookie: `wbd_auth_${flow.id}=${"x".repeat(43)}` },
         })
       ).status,
     ).toBe(400);
@@ -673,7 +769,7 @@ describe("Google accounts", () => {
     expect(
       (
         await fetch(callback, {
-          headers: { cookie: `wbd_google_${flow.id}=${"x".repeat(43)}` },
+          headers: { cookie: `wbd_auth_${flow.id}=${"x".repeat(43)}` },
         })
       ).status,
     ).toBe(400);
@@ -681,11 +777,16 @@ describe("Google accounts", () => {
     expect(completed.status).toBe(200);
     expect(await completed.text()).toContain("window.close()");
     expect((await fetch(callback, { headers: { cookie } })).status).toBe(400);
-    expect(await client.google.poll.mutate(flow)).toMatchObject({
+    expect(
+      await client.signIn.poll.mutate({ ...flow, provider: "google" }),
+    ).toMatchObject({
       status: "ready",
       email: null,
     });
-    const result = await client.google.completeSignIn.mutate(flow);
+    const result = await client.signIn.completeSignIn.mutate({
+      ...flow,
+      provider: "google",
+    });
     expect(
       await authenticateBearerToken(`Bearer ${result.token}`, f.db),
     ).toMatchObject({ id: result.userId });
@@ -706,7 +807,7 @@ describe("Google accounts", () => {
           const server = createServer({
             appRouter: f.router,
             mainDB: f.db,
-            google: f.google,
+            signIn: f.providers,
             serveFrontend: false,
             logger: false,
             rateLimit: { enabled: false, backend: "memory" },
@@ -718,7 +819,7 @@ describe("Google accounts", () => {
               ? { url: `${url.pathname}${url.search}&port=49152` }
               : {
                   url: url.pathname + url.search,
-                  headers: { cookie: `wbd_google_${flow.id}=browser` },
+                  headers: { cookie: `wbd_auth_${flow.id}=browser` },
                 },
           );
           const cookies = [launch.headers["set-cookie"]].flat() as string[];
@@ -757,7 +858,7 @@ describe("Google accounts", () => {
               `style-src 'nonce-${nonce}'`,
             );
             expect(callback.body).toContain(`href="${config.appUrl}"`);
-            expect(callback.body).toContain(`wbd-google-${flow.id}`);
+            expect(callback.body).toContain(`wbd-auth-${flow.id}`);
             expect(callback.body).toContain("window.close()");
           }
           expect((await f.google.poll({ ...flow, completion })).status).toBe(
@@ -794,49 +895,15 @@ describe("Google accounts", () => {
     const completion = await second.google.callback(
       pending.id,
       "reopened-browser",
-      "valid",
+      { code: "valid" },
     );
     expect((await second.google.poll({ ...pending, completion })).status).toBe(
       "ready",
     );
     expect((await second.google.poll(flow)).status).toBe("ready");
     const result = await second.google.completeSignIn(flow);
-    expect((await first.user(result.userId))!.googleSubject).toBe(
+    expect((await first.identity(result.userId))!.subject).toBe(
       "google-user-1",
-    );
-  });
-
-  test("flows created before origin tracking retain the configured origin", async () => {
-    const f = await fixture();
-    const pending = await f.google.begin(undefined, { desktop: true });
-    const removeAppUrl = action({
-      name: "removeGoogleAppUrlForLegacyTest",
-      args: { id: v.string() },
-      handler: function* ({ id }) {
-        const flow = (yield* selectFrom(googleFlowsTable, "byId")
-          .where((q) => q.eq("id", id))
-          .first())!;
-        const { appUrl: _appUrl, ...legacy } = flow;
-        yield* upsert(googleFlowsTable, [legacy]);
-      },
-    });
-    await asyncDispatch(f.db, removeAppUrl({ id: pending.id }));
-    expect((await f.google.returnTarget(pending.id)).appUrl).toBe(
-      config.appUrl,
-    );
-    await f.google.launch(
-      pending.id,
-      new URL(pending.launchUrl).searchParams.get("launch")!,
-      "legacy-cookie",
-      { loopbackPort: 49152 },
-    );
-    const completion = await f.google.callback(
-      pending.id,
-      "legacy-cookie",
-      "valid",
-    );
-    expect((await f.google.poll({ ...pending, completion })).status).toBe(
-      "ready",
     );
   });
 
@@ -855,7 +922,7 @@ describe("Google accounts", () => {
           const server = createServer({
             appRouter: f.router,
             mainDB: f.db,
-            google: f.google,
+            signIn: f.providers,
             serveFrontend: false,
             logger: false,
             rateLimit: { enabled: false, backend: "memory" },
@@ -863,16 +930,16 @@ describe("Google accounts", () => {
           cleanup.push(() => server.close());
           const begin = await server.inject({
             method: "POST",
-            url: `/api/trpc/google.${link ? "beginLink" : "beginSignIn"}`,
+            url: `/api/trpc/signIn.${link ? "beginLink" : "beginSignIn"}`,
             headers: {
               origin,
               ...(account ? { authorization: `Bearer ${account.token}` } : {}),
             },
-            payload: { desktop },
+            payload: { desktop, provider: "google" },
           });
           expect(begin.statusCode).toBe(200);
           const flow = begin.json<{
-            result: { data: Awaited<ReturnType<GoogleService["begin"]>> };
+            result: { data: Awaited<ReturnType<SignInService["begin"]>> };
           }>().result.data;
           const launchUrl = new URL(flow.launchUrl);
           expect(launchUrl.origin).toBe(origin);
@@ -918,7 +985,7 @@ describe("Google accounts", () => {
               { userId: account.userId, tokenId: account.token },
               password,
             );
-            expect((await f.user(account.userId))!.googleSubject).toBe(
+            expect((await f.identity(account.userId))!.subject).toBe(
               "google-user-1",
             );
           } else {
@@ -940,7 +1007,7 @@ describe("Google accounts", () => {
     const server = createServer({
       appRouter: f.router,
       mainDB: f.db,
-      google: f.google,
+      signIn: f.providers,
       serveFrontend: false,
       logger: false,
       rateLimit: { enabled: false, backend: "memory" },
@@ -953,22 +1020,22 @@ describe("Google accounts", () => {
     ]) {
       const response = await server.inject({
         method: "POST",
-        url: "/api/trpc/google.beginSignIn",
+        url: "/api/trpc/signIn.beginSignIn",
         headers: { origin },
-        payload: {},
+        payload: { provider: "google" },
       });
       expect(response.statusCode).toBe(400);
       expect(response.headers["set-cookie"]).toBeUndefined();
     }
     const response = await server.inject({
       method: "POST",
-      url: "/api/trpc/google.beginSignIn",
+      url: "/api/trpc/signIn.beginSignIn",
       headers: {
         host: "evil.example.com",
         "x-forwarded-host": "evil.example.com",
         "x-forwarded-proto": "https",
       },
-      payload: {},
+      payload: { provider: "google" },
     });
     expect(response.statusCode).toBe(200);
     expect(
@@ -1030,4 +1097,480 @@ test("Google configuration is optional, complete, and restricts public URLs", ()
       WBD_GOOGLE_PUBLIC_APP_URL: "http://localhost:5173",
     })!.appUrl,
   ).toBe("http://localhost:5173");
+});
+
+const pocket: OidcProviderConfig = {
+  id: "pocketid",
+  name: "Pocket ID",
+  issuer: "https://id.example.com",
+  clientId: "client",
+  clientSecret: "secret",
+  signup: true,
+  linkByEmail: false,
+};
+const authentik: OidcProviderConfig = {
+  ...pocket,
+  id: "authentik",
+  name: "Authentik",
+  issuer: "https://auth.example.com/application/o/wbd/",
+};
+
+describe("OIDC providers", () => {
+  test("an OIDC identity is separate from Google and keyed by its issuer", async () => {
+    const f = await fixture(":memory:", usersTable, config, { oidc: [pocket] });
+    const service = f.providers.byId.get("pocketid")!;
+    const flow = await f.ready(undefined, service);
+    expect(new URL(flow.launchUrl).pathname).toBe(
+      "/api/auth/oidc/pocketid/launch",
+    );
+    // A Google flow cannot be completed as another provider's.
+    await rejects(f.google.completeSignIn(flow));
+    const result = await f.publicCaller.signIn.completeSignIn({
+      ...flow,
+      provider: "pocketid",
+    });
+    expect(await f.identity(result.userId, pocket.issuer)).toMatchObject({
+      subject: "google-user-1",
+    });
+    expect(await f.identity(result.userId)).toBeUndefined();
+    await rejects(
+      f.google.completeSignIn(await f.ready()),
+      "Sign in with your existing method",
+    );
+    const caller = f.router.createCaller({
+      user: { id: result.userId, email: "person@gmail.com" },
+      tokenId: result.token,
+    });
+    expect((await caller.getAuthConfig()).providers).toEqual([
+      { id: "google", kind: "google", name: "Google" },
+      { id: "pocketid", kind: "oidc", name: "Pocket ID" },
+    ]);
+    expect((await caller.getAccount()).connections).toEqual([
+      { provider: "pocketid", email: "person@gmail.com" },
+    ]);
+    expect(f.events.at(-1)).toMatchObject({
+      name: "user_signed_up",
+      properties: { auth_method: "oidc" },
+    });
+  });
+
+  test("link by email needs the flag and a verified address", async () => {
+    for (const [linkByEmail, emailAuthoritative, links] of [
+      [false, true, false],
+      [true, false, false],
+      [true, true, true],
+    ] as const) {
+      const f = await fixture(":memory:", usersTable, config, {
+        oidc: [{ ...pocket, linkByEmail }],
+      });
+      const account = await f.passwordAccount("person@gmail.com");
+      f.setProfile({
+        subject: "sub",
+        email: "Person@Gmail.com",
+        emailAuthoritative,
+      });
+      const service = f.providers.byId.get("pocketid")!;
+      const signIn = service.completeSignIn(await f.ready(undefined, service));
+      if (links) expect((await signIn).userId).toBe(account.userId);
+      else await rejects(signIn, "already exists");
+      expect(Boolean(await f.identity(account.userId, pocket.issuer))).toBe(
+        links,
+      );
+    }
+  });
+
+  test("an unconfirmed account links by email only when the server cannot send email", async () => {
+    for (const passwordLogin of [true, false])
+      for (const email of [true, false]) {
+        const f = await fixture(":memory:", usersTable, config, {
+          oidc: [{ ...pocket, linkByEmail: true }],
+          passwordLogin,
+          email,
+        });
+        const account = await f.passwordAccount("person@gmail.com", false);
+        const service = f.providers.byId.get("pocketid")!;
+        const signIn = async () =>
+          service.completeSignIn(await f.ready(undefined, service));
+        if (email) {
+          await rejects(signIn(), "its email was never confirmed");
+          expect(
+            await f.identity(account.userId, pocket.issuer),
+          ).toBeUndefined();
+          await asyncDispatch(
+            f.db,
+            changeUser({ id: account.userId, verified: true }),
+          );
+        }
+        expect((await signIn()).userId).toBe(account.userId);
+      }
+  });
+
+  test("sign-up can be turned off per provider", async () => {
+    const f = await fixture(":memory:", usersTable, config, {
+      oidc: [{ ...pocket, signup: false }],
+    });
+    const service = f.providers.byId.get("pocketid")!;
+    await rejects(
+      service.completeSignIn(await f.ready(undefined, service)),
+      "does not create new accounts",
+    );
+    const account = await f.passwordAccount();
+    const session = { userId: account.userId, tokenId: account.token };
+    await service.completeLink(
+      await f.ready(session, service),
+      session,
+      password,
+    );
+    expect(
+      (await service.completeSignIn(await f.ready(undefined, service))).userId,
+    ).toBe(account.userId);
+  });
+
+  test("one identity per issuer per account", async () => {
+    const f = await fixture(":memory:", usersTable, config, { oidc: [pocket] });
+    const service = f.providers.byId.get("pocketid")!;
+    const account = await f.passwordAccount();
+    const session = { userId: account.userId, tokenId: account.token };
+    await service.completeLink(
+      await f.ready(session, service),
+      session,
+      password,
+    );
+    f.setProfile({
+      subject: "second",
+      email: "second@example.com",
+      emailAuthoritative: true,
+    });
+    await rejects(
+      service.completeLink(await f.ready(session, service), session, password),
+      "Disconnect your current Pocket ID account",
+    );
+  });
+
+  test("a removed provider's identity is kept, hidden, and works when it returns", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "oidc-removed-"));
+    cleanup.push(() => rmSync(directory, { recursive: true, force: true }));
+    const path = join(directory, "main.sqlite");
+    const before = await fixture(path, usersTable, config, { oidc: [pocket] });
+    const service = before.providers.byId.get("pocketid")!;
+    const created = await service.completeSignIn(
+      await before.ready(undefined, service),
+    );
+    const without = await fixture(path, usersTable, config);
+    const caller = without.router.createCaller({
+      user: { id: created.userId, email: "person@gmail.com" },
+      tokenId: created.token,
+    });
+    expect((await caller.getAccount()).connections).toEqual([]);
+    await rejects(
+      caller.signIn.disconnect({ provider: "pocketid", password }),
+      "not configured",
+    );
+    // Back under another slug: same issuer, same account.
+    const renamed = await fixture(path, usersTable, config, {
+      oidc: [{ ...pocket, id: "pocket" }],
+    });
+    const again = renamed.providers.byId.get("pocket")!;
+    expect(
+      (await again.completeSignIn(await renamed.ready(undefined, again)))
+        .userId,
+    ).toBe(created.userId);
+  });
+
+  test("Google links on the users table move to user_identities", async () => {
+    const f = await fixture();
+    const legacy = action({
+      name: "insertLegacyGoogleUser",
+      args: {},
+      handler: function* () {
+        yield* insert(usersTable, [
+          {
+            id: "legacy",
+            email: "legacy@example.com",
+            normalizedEmail: "legacy@example.com",
+            googleSubject: "google-user-1",
+            googleEmail: "legacy@gmail.com",
+            createdAt: "old",
+            updatedAt: "old",
+          },
+        ]);
+      },
+    });
+    await asyncDispatch(f.db, legacy({}));
+    expect(await asyncDispatch(f.db, migrateGoogleIdentities({}))).toBeNull();
+    await asyncDispatch(f.db, migrateGoogleIdentities({}));
+    const user = (await f.user("legacy"))!;
+    expect(user.googleSubject).toBeUndefined();
+    expect(user.googleEmail).toBeUndefined();
+    expect(await f.identity("legacy")).toMatchObject({
+      subject: "google-user-1",
+      email: "legacy@gmail.com",
+    });
+    expect((await f.google.completeSignIn(await f.ready())).userId).toBe(
+      "legacy",
+    );
+  });
+});
+
+test("web builds cached before signIn replaced google keep working", async () => {
+  const f = await fixture();
+  const google = f.publicCaller.google;
+  await google.cancel(await google.beginSignIn({ desktop: true }));
+  const flow = await f.ready();
+  expect((await google.poll(flow)).status).toBe("ready");
+  const { userId, token } = await google.completeSignIn(flow);
+  const session = { userId, tokenId: token! };
+  await asyncDispatch(
+    f.db,
+    setConfirmationPassword({
+      ...session,
+      hashedPassword: await Bun.password.hash(password),
+      now: Date.now(),
+    }),
+  );
+  const caller = f.router.createCaller({
+    user: { id: userId, email: "person@gmail.com" },
+    tokenId: token!,
+  });
+  expect(await caller.getAuthConfig()).toMatchObject({ googleEnabled: true });
+  expect((await caller.getAccount()).googleEmail).toBe("person@gmail.com");
+  await caller.google.disconnect({ password });
+  expect((await caller.getAccount()).googleEmail).toBeNull();
+  await caller.google.cancel(await caller.google.beginLink({ desktop: true }));
+  await caller.google.completeLink({ ...(await f.ready(session)), password });
+  expect((await caller.getAccount()).googleEmail).toBe("person@gmail.com");
+});
+
+describe("servers without password sign-in", () => {
+  async function passwordFree() {
+    const f = await fixture(":memory:", usersTable, config, {
+      passwordLogin: false,
+      oidc: [pocket, authentik],
+    });
+    const pocketService = f.providers.byId.get("pocketid")!;
+    const authentikService = f.providers.byId.get("authentik")!;
+    const created = await pocketService.completeSignIn(
+      await f.ready(undefined, pocketService),
+    );
+    const session = { userId: created.userId, tokenId: created.token };
+    const caller = f.router.createCaller({
+      user: { id: created.userId, email: "person@gmail.com" },
+      tokenId: created.token,
+    });
+    return { f, pocketService, authentikService, session, caller };
+  }
+
+  test("password sign-in, sign-up and reset are refused", async () => {
+    const { f } = await passwordFree();
+    const refused = "signs in only through its sign-in providers";
+    await rejects(
+      f.publicCaller.register({ email: "new@example.com", password }),
+      refused,
+    );
+    await rejects(
+      f.publicCaller.login({ email: "person@gmail.com", password }),
+      refused,
+    );
+    await rejects(
+      f.publicCaller.requestPasswordReset({ email: "person@gmail.com" }),
+      refused,
+    );
+    await rejects(
+      f.publicCaller.resetPassword({ token: "token", password }),
+      refused,
+    );
+    expect((await f.publicCaller.getAuthConfig()).passwordLogin).toBe(false);
+  });
+
+  test("an existing account links by verified email only", async () => {
+    const { f, authentikService } = await passwordFree();
+    const account = await f.passwordAccount("old@example.com");
+    f.setProfile({
+      subject: "old",
+      email: "old@example.com",
+      emailAuthoritative: false,
+    });
+    await rejects(
+      authentikService.completeSignIn(
+        await f.ready(undefined, authentikService),
+      ),
+      "did not confirm the address",
+    );
+    f.setProfile({
+      subject: "old",
+      email: "old@example.com",
+      emailAuthoritative: true,
+    });
+    expect(
+      (
+        await authentikService.completeSignIn(
+          await f.ready(undefined, authentikService),
+        )
+      ).userId,
+    ).toBe(account.userId);
+  });
+
+  test("connecting needs a password, which a passwordless user sets once", async () => {
+    const { f, authentikService, session, caller } = await passwordFree();
+    f.setProfile({
+      subject: "authentik-user",
+      email: "person@gmail.com",
+      emailAuthoritative: true,
+    });
+    await rejects(
+      authentikService.completeLink(
+        await f.ready(session, authentikService),
+        session,
+        password,
+      ),
+      "Set a password in Account settings first",
+    );
+    // The session can be revoked while the password is being hashed.
+    await rejects(
+      f.router
+        .createCaller({
+          user: { id: session.userId, email: "person@gmail.com" },
+          tokenId: "revoked",
+        })
+        .setConfirmationPassword({ password: "revoked-password" }),
+      "UNAUTHORIZED",
+    );
+    await caller.setConfirmationPassword({ password });
+    await rejects(
+      caller.setConfirmationPassword({ password: "another-password" }),
+      "already has a password",
+    );
+    await rejects(
+      authentikService.completeLink(
+        await f.ready(session, authentikService),
+        session,
+        "wrong-password",
+      ),
+      "Incorrect password",
+    );
+    await authentikService.completeLink(
+      await f.ready(session, authentikService),
+      session,
+      password,
+    );
+    expect(
+      (await caller.getAccount()).connections.map((row) => row.provider),
+    ).toEqual(["pocketid", "authentik"]);
+  });
+
+  test("disconnecting needs the password and another configured provider", async () => {
+    const { f, authentikService, session, caller } = await passwordFree();
+    await caller.setConfirmationPassword({ password });
+    await rejects(
+      caller.signIn.disconnect({ provider: "pocketid", password }),
+      "Connect another sign-in provider",
+    );
+    f.setProfile({
+      subject: "authentik-user",
+      email: "person@gmail.com",
+      emailAuthoritative: true,
+    });
+    await authentikService.completeLink(
+      await f.ready(session, authentikService),
+      session,
+      password,
+    );
+    await rejects(
+      caller.signIn.disconnect({
+        provider: "pocketid",
+        password: "wrong-password",
+      }),
+      "Incorrect password",
+    );
+    // The email is unconfirmed, which only servers with passwords require.
+    await caller.signIn.disconnect({ provider: "pocketid", password });
+    expect(await f.identity(session.userId, pocket.issuer)).toBeUndefined();
+    expect(await f.identity(session.userId, authentik.issuer)).toBeDefined();
+  });
+
+  test("with password login on, setting a password goes through email", async () => {
+    const f = await fixture();
+    const account = await f.google.completeSignIn(await f.ready());
+    const caller = f.router.createCaller({
+      user: { id: account.userId, email: "person@gmail.com" },
+      tokenId: account.token,
+    });
+    await rejects(
+      caller.setConfirmationPassword({ password }),
+      "emailed password setup link",
+    );
+  });
+});
+
+test("OIDC configuration lists providers, requires each one's keys, and guards password-free servers", () => {
+  const env = {
+    WBD_OIDC_PROVIDERS: "pocketid, authentik",
+    WBD_OIDC_PUBLIC_APP_URL: "https://todo.example.com",
+    WBD_OIDC_POCKETID_ISSUER: "https://id.example.com",
+    WBD_OIDC_POCKETID_CLIENT_ID: "pocket-client",
+    WBD_OIDC_POCKETID_CLIENT_SECRET: "pocket-secret",
+    WBD_OIDC_POCKETID_NAME: "Pocket ID",
+    WBD_OIDC_AUTHENTIK_ISSUER: "https://auth.example.com/application/o/wbd/",
+    WBD_OIDC_AUTHENTIK_CLIENT_ID: "authentik-client",
+    WBD_OIDC_AUTHENTIK_CLIENT_SECRET: "authentik-secret",
+    WBD_OIDC_AUTHENTIK_SIGNUP: "false",
+    WBD_OIDC_AUTHENTIK_LINK_BY_EMAIL: "true",
+  };
+  expect(parseSignInConfig(env, false)).toEqual({
+    appUrl: "https://todo.example.com",
+    passwordLogin: true,
+    providers: [
+      {
+        id: "pocketid",
+        name: "Pocket ID",
+        issuer: "https://id.example.com",
+        clientId: "pocket-client",
+        clientSecret: "pocket-secret",
+        signup: true,
+        linkByEmail: false,
+      },
+      {
+        id: "authentik",
+        name: "authentik",
+        issuer: "https://auth.example.com/application/o/wbd/",
+        clientId: "authentik-client",
+        clientSecret: "authentik-secret",
+        signup: false,
+        linkByEmail: true,
+      },
+    ],
+  });
+  expect(parseSignInConfig({}, false)).toEqual({
+    appUrl: null,
+    passwordLogin: true,
+    providers: [],
+  });
+  for (const [changes, message] of [
+    [
+      { WBD_OIDC_POCKETID_CLIENT_SECRET: "" },
+      "WBD_OIDC_POCKETID_CLIENT_SECRET",
+    ],
+    [{ WBD_OIDC_PUBLIC_APP_URL: "" }, "WBD_OIDC_PUBLIC_APP_URL"],
+    [{ WBD_OIDC_PROVIDERS: "Pocket-ID" }, "lowercase"],
+    [{ WBD_OIDC_PROVIDERS: "google" }, "lowercase"],
+    [{ WBD_OIDC_PROVIDERS: "pocketid,pocketid" }, "twice"],
+    [{ WBD_OIDC_POCKETID_ISSUER: "http://id.example.com" }, "HTTPS"],
+    [{ WBD_OIDC_POCKETID_SIGNUP: "yes" }, "true or false"],
+  ] as const) {
+    expect(() => parseSignInConfig({ ...env, ...changes }, false)).toThrow(
+      message,
+    );
+  }
+  expect(
+    parseSignInConfig(
+      { ...env, WBD_OIDC_POCKETID_ISSUER: "http://localhost:1411" },
+      false,
+    ).providers[0]!.issuer,
+  ).toBe("http://localhost:1411");
+  expect(() =>
+    parseSignInConfig({ WBD_PASSWORD_LOGIN: "false" }, false),
+  ).toThrow("needs Google or an OIDC provider");
+  expect(
+    parseSignInConfig({ WBD_PASSWORD_LOGIN: "false" }, true).passwordLogin,
+  ).toBe(false);
 });

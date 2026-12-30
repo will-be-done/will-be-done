@@ -1,4 +1,4 @@
-import { GoogleSignIn } from "@/components/Auth/GoogleSignIn";
+import { SignInProviders } from "@/components/Auth/SignInProviders";
 import {
   createFileRoute,
   Link,
@@ -92,6 +92,7 @@ function SignupPage() {
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
 
   const captchaConfigQuery = useQuery(trpc.getCaptchaConfig.queryOptions());
+  const authConfig = useQuery(trpc.getAuthConfig.queryOptions());
   // An invite only works for the address it was sent to.
   const inviteToken = getPendingInviteToken();
   const invite = useQuery(
@@ -186,146 +187,148 @@ function SignupPage() {
 
           {/* Form card */}
           <div className="rounded-lg bg-white/[0.03] p-8 ring-1 ring-white/[0.06] backdrop-blur-sm safari:bg-white/[0.08] safari:backdrop-blur-none">
-            <GoogleSignIn source="signup" />
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div>
-                <label
-                  htmlFor="email"
-                  className="mb-2 block text-[13px] font-medium text-slate-300"
-                >
-                  Email address
-                </label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  readOnly={!!invitedEmail}
-                  value={invitedEmail ?? email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="block w-full rounded-md bg-white/[0.05] px-4 py-3 text-[14px] text-white placeholder-slate-500 ring-1 ring-white/[0.08] transition-all read-only:cursor-default read-only:text-slate-400 focus:bg-white/[0.07] focus:outline-none focus:ring-blue-500/50"
-                  placeholder="you@example.com"
-                />
-                {invitedEmail && (
-                  <p className="mt-2 text-[12px] text-slate-500">
-                    You were invited at this address.
-                  </p>
-                )}
-              </div>
+            <SignInProviders source="signup" />
+            {authConfig.data?.passwordLogin !== false && (
+              <form onSubmit={handleSubmit} className="space-y-5">
+                <div>
+                  <label
+                    htmlFor="email"
+                    className="mb-2 block text-[13px] font-medium text-slate-300"
+                  >
+                    Email address
+                  </label>
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    readOnly={!!invitedEmail}
+                    value={invitedEmail ?? email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="block w-full rounded-md bg-white/[0.05] px-4 py-3 text-[14px] text-white placeholder-slate-500 ring-1 ring-white/[0.08] transition-all read-only:cursor-default read-only:text-slate-400 focus:bg-white/[0.07] focus:outline-none focus:ring-blue-500/50"
+                    placeholder="you@example.com"
+                  />
+                  {invitedEmail && (
+                    <p className="mt-2 text-[12px] text-slate-500">
+                      You were invited at this address.
+                    </p>
+                  )}
+                </div>
 
-              <div>
-                <label
-                  htmlFor="password"
-                  className="mb-2 block text-[13px] font-medium text-slate-300"
-                >
-                  Password
-                </label>
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={8}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="block w-full rounded-md bg-white/[0.05] px-4 py-3 text-[14px] text-white placeholder-slate-500 ring-1 ring-white/[0.08] transition-all focus:bg-white/[0.07] focus:outline-none focus:ring-blue-500/50"
-                  placeholder="Min. 8 characters"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="confirm-password"
-                  className="mb-2 block text-[13px] font-medium text-slate-300"
-                >
-                  Confirm password
-                </label>
-                <input
-                  id="confirm-password"
-                  name="confirm-password"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={8}
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="block w-full rounded-md bg-white/[0.05] px-4 py-3 text-[14px] text-white placeholder-slate-500 ring-1 ring-white/[0.08] transition-all focus:bg-white/[0.07] focus:outline-none focus:ring-blue-500/50"
-                  placeholder="Confirm your password"
-                />
-              </div>
-
-              {captchaEnabled && captchaSiteKey && (
-                <div className="flex justify-center">
-                  <Turnstile
-                    siteKey={captchaSiteKey}
-                    onSuccess={setCaptchaToken}
-                    options={{ theme: "dark" }}
+                <div>
+                  <label
+                    htmlFor="password"
+                    className="mb-2 block text-[13px] font-medium text-slate-300"
+                  >
+                    Password
+                  </label>
+                  <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="block w-full rounded-md bg-white/[0.05] px-4 py-3 text-[14px] text-white placeholder-slate-500 ring-1 ring-white/[0.08] transition-all focus:bg-white/[0.07] focus:outline-none focus:ring-blue-500/50"
+                    placeholder="Min. 8 characters"
                   />
                 </div>
-              )}
 
-              {(error || registerMutation.error) && (
-                <div className="rounded-md bg-red-500/10 px-4 py-3 text-[13px] text-red-400 ring-1 ring-red-500/20">
-                  {error ||
-                    (registerMutation.error instanceof Error
-                      ? registerMutation.error.message
-                      : "An error occurred")}
+                <div>
+                  <label
+                    htmlFor="confirm-password"
+                    className="mb-2 block text-[13px] font-medium text-slate-300"
+                  >
+                    Confirm password
+                  </label>
+                  <input
+                    id="confirm-password"
+                    name="confirm-password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    required
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="block w-full rounded-md bg-white/[0.05] px-4 py-3 text-[14px] text-white placeholder-slate-500 ring-1 ring-white/[0.08] transition-all focus:bg-white/[0.07] focus:outline-none focus:ring-blue-500/50"
+                    placeholder="Confirm your password"
+                  />
                 </div>
-              )}
 
-              <button
-                type="submit"
-                disabled={
-                  registerMutation.isPending ||
-                  (captchaEnabled && !captchaToken)
-                }
-                className="group mt-2 w-full cursor-pointer rounded-lg bg-blue-500 px-5 py-3 text-[14px] font-semibold text-white shadow-lg shadow-blue-500/25 transition-all hover:bg-blue-400 hover:shadow-blue-500/30 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {registerMutation.isPending ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <svg
-                      className="h-4 w-4 animate-spin"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                    >
-                      <circle
-                        className="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        strokeWidth="4"
-                      />
-                      <path
-                        className="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                      />
-                    </svg>
-                    Creating account...
-                  </span>
-                ) : (
-                  <span className="flex items-center justify-center gap-2">
-                    Create account
-                    <svg
-                      className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M13 7l5 5m0 0l-5 5m5-5H6"
-                      />
-                    </svg>
-                  </span>
+                {captchaEnabled && captchaSiteKey && (
+                  <div className="flex justify-center">
+                    <Turnstile
+                      siteKey={captchaSiteKey}
+                      onSuccess={setCaptchaToken}
+                      options={{ theme: "dark" }}
+                    />
+                  </div>
                 )}
-              </button>
-            </form>
+
+                {(error || registerMutation.error) && (
+                  <div className="rounded-md bg-red-500/10 px-4 py-3 text-[13px] text-red-400 ring-1 ring-red-500/20">
+                    {error ||
+                      (registerMutation.error instanceof Error
+                        ? registerMutation.error.message
+                        : "An error occurred")}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={
+                    registerMutation.isPending ||
+                    (captchaEnabled && !captchaToken)
+                  }
+                  className="group mt-2 w-full cursor-pointer rounded-lg bg-blue-500 px-5 py-3 text-[14px] font-semibold text-white shadow-lg shadow-blue-500/25 transition-all hover:bg-blue-400 hover:shadow-blue-500/30 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {registerMutation.isPending ? (
+                    <span className="flex items-center justify-center gap-2">
+                      <svg
+                        className="h-4 w-4 animate-spin"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                      >
+                        <circle
+                          className="opacity-25"
+                          cx="12"
+                          cy="12"
+                          r="10"
+                          stroke="currentColor"
+                          strokeWidth="4"
+                        />
+                        <path
+                          className="opacity-75"
+                          fill="currentColor"
+                          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                        />
+                      </svg>
+                      Creating account...
+                    </span>
+                  ) : (
+                    <span className="flex items-center justify-center gap-2">
+                      Create account
+                      <svg
+                        className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M13 7l5 5m0 0l-5 5m5-5H6"
+                        />
+                      </svg>
+                    </span>
+                  )}
+                </button>
+              </form>
+            )}
           </div>
 
           {/* Sign in link */}

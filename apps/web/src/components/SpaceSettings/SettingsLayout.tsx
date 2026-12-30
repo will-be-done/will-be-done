@@ -74,7 +74,7 @@ export function SettingsLayout() {
   );
   const showAccount =
     !isDemoMode() &&
-    (authConfig.data?.emailEnabled || authConfig.data?.googleEnabled);
+    (authConfig.data?.emailEnabled || authConfig.data?.providers.length);
   const sections = SECTIONS.filter(
     (section) =>
       (section.label !== "Account" || showAccount) &&

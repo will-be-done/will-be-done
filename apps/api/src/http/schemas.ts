@@ -367,6 +367,9 @@ export const StashTaskParamsSchema = TaskParamsSchema;
 
 export const TaskStateSchema = z.enum(["todo", "done"]);
 export const TaskNatureSchema = z.enum(["red", "green", "unknown"]);
+export const SensitiveSchema = z
+  .boolean()
+  .describe("Blurred in the apps until clicked");
 
 export const TaskSchema = z.object({
   type: z.literal("task"),
@@ -376,6 +379,7 @@ export const TaskSchema = z.object({
   state: TaskStateSchema,
   projectSectionId: z.string().describe("Parent project section identifier"),
   nature: TaskNatureSchema,
+  sensitive: SensitiveSchema,
   createdBy: CreatedBySchema,
   createdByAgent: CreatedByAgentSchema,
   createdAt: z
@@ -409,6 +413,7 @@ export const TaskTemplateSchema = z.object({
   content: z.string().optional(),
   projectSectionId: z.string().describe("Parent project section identifier"),
   nature: TaskNatureSchema,
+  sensitive: SensitiveSchema,
   repeatRule: z.string(),
   repeatRuleDtStart: z.number().int().nonnegative(),
   time: TaskTimeSchema.nullable().describe(
@@ -431,6 +436,7 @@ export const CreateTaskTemplateBodySchema = z
     title: z.string().trim().min(1),
     content: z.string().nullable().optional(),
     nature: TaskNatureSchema.nullable().optional(),
+    sensitive: SensitiveSchema.optional(),
     repeatRule: RepeatRuleSchema.optional(),
     repeatRuleDtStart: z.number().int().nonnegative().optional(),
     time: TaskTimeSchema.nullable().optional(),
@@ -444,6 +450,7 @@ export const UpdateTaskTemplateBodySchema = z
     title: z.string().trim().min(1).optional(),
     content: z.string().nullable().optional(),
     nature: TaskNatureSchema.nullable().optional(),
+    sensitive: SensitiveSchema.optional(),
     repeatRule: RepeatRuleSchema.optional(),
     repeatRuleDtStart: z.number().int().nonnegative().optional(),
     time: TaskTimeSchema.nullable().optional(),
@@ -459,6 +466,7 @@ export const ConvertTaskToTemplateBodySchema = z
     title: z.string().trim().min(1).optional(),
     content: z.string().nullable().optional(),
     nature: TaskNatureSchema.nullable().optional(),
+    sensitive: SensitiveSchema.optional(),
     repeatRule: RepeatRuleSchema.optional(),
     repeatRuleDtStart: z.number().int().nonnegative().optional(),
     time: TaskTimeSchema.nullable().optional(),
@@ -483,6 +491,7 @@ export const NoteSchema = z.object({
   title: z.string(),
   content: z.string().optional(),
   projectSectionId: z.string().describe("Parent project section identifier"),
+  sensitive: SensitiveSchema,
   createdBy: CreatedBySchema,
   createdByAgent: CreatedByAgentSchema,
   createdAt: z.number().int().nonnegative(),
@@ -497,6 +506,7 @@ export const UpdateNoteBodySchema = z
   .object({
     title: z.string().trim().min(1).optional(),
     content: z.string().optional(),
+    sensitive: SensitiveSchema.optional(),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, {
@@ -533,6 +543,7 @@ export const CreateTaskBodySchema = z
     title: z.string().trim().min(1),
     content: z.string().optional(),
     nature: TaskNatureSchema.optional(),
+    sensitive: SensitiveSchema.optional(),
     durationMinutes: DurationMinutesSchema.optional(),
     placement: PlacementSchema.optional(),
   })
@@ -673,6 +684,7 @@ export const UpdateTaskBodySchema = z
     content: z.string().nullable().optional(),
     state: TaskStateSchema.optional(),
     nature: TaskNatureSchema.nullable().optional(),
+    sensitive: SensitiveSchema.optional(),
     scheduledTime: TaskTimeSchema.nullable()
       .optional()
       .describe(
@@ -828,6 +840,9 @@ export const MindmapNodeSchema = z.object({
   position: MindmapPointSchema.nullable().describe(
     "Set on floating topics only",
   ),
+  sensitive: SensitiveSchema.describe(
+    "Blurred in the apps until clicked; a task or note node shows its item's",
+  ),
   collapsed: z.boolean(),
   createdBy: CreatedBySchema,
   createdByAgent: CreatedByAgentSchema,
@@ -948,6 +963,9 @@ export const UpdateMindmapNodeBodySchema = z
       .nullable()
       .optional()
       .describe("Topics only; an image attached to the topic, or null"),
+    sensitive: SensitiveSchema.optional().describe(
+      "Topics other than the central topic; blurred in the apps until clicked",
+    ),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, {

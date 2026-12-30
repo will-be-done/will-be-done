@@ -5,6 +5,8 @@ import { useFocusStore } from "@/store/focusSlice.ts";
 import { useItemDetailsOpen } from "@/components/ItemDetails/ItemDetailsStore.ts";
 import { type CalendarEvent, isDraggable } from "./calendarModel";
 import { cardClass, cardStyle } from "./styles";
+import { Sensitive } from "@/components/Sensitive/Sensitive";
+import { useIsConcealed } from "@/components/Sensitive/revealStore";
 import {
   type DragCommit,
   holdTouchScroll,
@@ -26,6 +28,10 @@ export const CalendarCard = ({
   onCommit: DragCommit;
 }) => {
   const isFocused = useFocusStore((s) => s.focusItemKey === event.focusKey);
+  const isConcealed = useIsConcealed(
+    event.sensitiveId ?? "",
+    !!event.sensitiveId,
+  );
   const canDrag = isDraggable(event) && (!event.isProjected || inTimeView);
   const meta = [
     event.time && formatTaskTime(event.time),
@@ -42,7 +48,7 @@ export const CalendarCard = ({
       onPointerDown={(e) => {
         if (canDrag) startCalendarDrag(e, event, "move", onCommit);
       }}
-      title={event.title}
+      title={isConcealed ? undefined : event.title}
       style={cardStyle(event)}
       className={cn(
         cardClass(event, isFocused, canDrag),
@@ -57,15 +63,18 @@ export const CalendarCard = ({
               {formatTaskTime(event.time)}
             </span>
           )}
-          <span className={cn("truncate", event.isDone && "line-through")}>
-            {event.title}
-          </span>
+          <EventTitle
+            as="span"
+            event={event}
+            className={cn("truncate", event.isDone && "line-through")}
+          />
         </div>
       ) : (
         <>
-          <div className={cn("truncate", event.isDone && "line-through")}>
-            {event.title}
-          </div>
+          <EventTitle
+            event={event}
+            className={cn("truncate", event.isDone && "line-through")}
+          />
           {(meta.length > 0 || event.isProjected) && (
             <div className="flex items-center gap-1.5 text-xs tabular-nums text-content-tinted">
               {event.isProjected && <Repeat className="h-3 w-3" />}
@@ -77,3 +86,22 @@ export const CalendarCard = ({
     </div>
   );
 };
+
+export const EventTitle = ({
+  event,
+  className,
+  as,
+}: {
+  event: Pick<CalendarEvent, "title" | "sensitiveId">;
+  className?: string;
+  as?: "div" | "span";
+}) => (
+  <Sensitive
+    id={event.sensitiveId ?? ""}
+    sensitive={!!event.sensitiveId}
+    className={className}
+    as={as}
+  >
+    {event.title}
+  </Sensitive>
+);

@@ -12,13 +12,13 @@ final class GoogleAuth: NSObject, ASWebAuthenticationPresentationContextProvidin
 
     private var active: (flowId: String, stop: () -> Void)?
 
-    /// Only the selected server may open its fixed Google launch endpoint, as in the desktop
+    /// Only the selected server may open its Google or OIDC launch endpoints, as in the desktop
     /// app's `validateGoogleAuthLaunch`.
     nonisolated static func validateLaunch(_ input: String, server: Server) -> (url: URL, flowId: String)? {
         guard let url = URL(string: input), let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
               Server.authority(of: url) == server.authority, url.scheme?.lowercased() == server.origin.scheme,
               url.user == nil, url.password == nil, parts.fragment == nil,
-              parts.path == "/api/auth/google/launch"
+              isLaunchPath(parts.path)
         else { return nil }
         let items = parts.queryItems ?? []
         let id = items.first { $0.name == "id" }?.value ?? ""
@@ -27,6 +27,16 @@ final class GoogleAuth: NSObject, ASWebAuthenticationPresentationContextProvidin
         let secure = server.origin.scheme == "https" || ["localhost", "127.0.0.1", "[::1]"].contains(server.origin.host ?? "")
         guard secure else { return nil }
         return (url, id)
+    }
+
+    /// `/api/auth/google/launch` or `/api/auth/oidc/<provider>/launch`.
+    nonisolated static func isLaunchPath(_ path: String) -> Bool {
+        if path == "/api/auth/google/launch" { return true }
+        let prefix = "/api/auth/oidc/", suffix = "/launch"
+        guard path.hasPrefix(prefix), path.hasSuffix(suffix) else { return false }
+        let provider = path.dropFirst(prefix.count).dropLast(suffix.count)
+        return (1...32).contains(provider.count)
+            && provider.allSatisfy { $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == "_") }
     }
 
     nonisolated static func isToken(_ value: String) -> Bool {

@@ -57,6 +57,7 @@ import {
   isTask,
   isDailyEntry,
   isNote,
+  keepSensitive,
 } from "./tables";
 
 export const defaultTaskTemplate: TaskTemplate = {
@@ -105,6 +106,7 @@ const templateToTask = selector({
       nature: tmpl.nature,
       createdAt: epoch,
       ...keepCreatedBy(tmpl),
+      ...keepSensitive(tmpl),
       templateId: tmpl.id,
       templateDate: epoch,
       ...(tmpl.durationMinutes == null
@@ -629,6 +631,7 @@ export const createTaskTemplateFromTask = action({
       orderToken: task.orderToken,
       createdAt: task.createdAt,
       ...keepCreatedBy(task),
+      ...keepSensitive(task),
       repeatRule: defaultRule,
       repeatRuleDtStart: now,
       lastGeneratedAt: now,

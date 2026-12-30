@@ -1300,6 +1300,8 @@ describe("real Fastify account endpoints", () => {
     expect(await disabled.getAuthConfig()).toEqual({
       emailEnabled: false,
       googleEnabled: false,
+      providers: [],
+      passwordLogin: true,
       feedbackEnabled: false,
     });
     await expectRejection(
@@ -1471,7 +1473,7 @@ test("revoked sessions cannot receive further subscription notifications", async
   const stream = await caller.onChangesAvailable({
     dbId: user.userId,
     dbType: "user",
-    syncVersion: 15,
+    syncVersion: 16,
   });
   const iterator = stream[Symbol.asyncIterator]();
   try {

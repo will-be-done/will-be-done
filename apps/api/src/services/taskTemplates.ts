@@ -24,6 +24,7 @@ export interface TaskTemplateUpdates {
   title?: string;
   content?: string | null;
   nature?: "red" | "green" | "unknown" | null;
+  sensitive?: boolean;
   repeatRule?: string;
   repeatRuleDtStart?: number;
   time?: string | null;
@@ -51,6 +52,9 @@ async function applyUpdates(
       ? { content: updates.content }
       : {}),
     ...(typeof updates.nature === "string" ? { nature: updates.nature } : {}),
+    ...(updates.sensitive === undefined
+      ? {}
+      : { sensitive: updates.sensitive }),
     ...(updates.repeatRule === undefined
       ? {}
       : { repeatRule: updates.repeatRule }),
@@ -95,6 +99,7 @@ export async function createSectionTaskTemplate({
   title,
   content,
   nature,
+  sensitive,
   repeatRule,
   repeatRuleDtStart,
   time,
@@ -107,6 +112,7 @@ export async function createSectionTaskTemplate({
   title: string;
   content?: string | null;
   nature?: "red" | "green" | "unknown" | null;
+  sensitive?: boolean;
   repeatRule?: string;
   repeatRuleDtStart?: number;
   time?: string | null;
@@ -129,6 +135,7 @@ export async function createSectionTaskTemplate({
         }),
         ...(typeof content === "string" ? { content } : {}),
         ...(typeof nature === "string" ? { nature } : {}),
+        ...(sensitive === undefined ? {} : { sensitive }),
         ...(repeatRule === undefined ? {} : { repeatRule }),
         repeatRuleDtStart: repeatRuleDtStart ?? now,
         ...(time == null ? {} : { time }),
@@ -247,6 +254,9 @@ export async function convertTaskToTemplate({
         ...(typeof updates.nature === "string"
           ? { nature: updates.nature }
           : {}),
+        ...(updates.sensitive === undefined
+          ? {}
+          : { sensitive: updates.sensitive }),
         ...(updates.repeatRule === undefined
           ? {}
           : { repeatRule: updates.repeatRule }),

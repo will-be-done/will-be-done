@@ -10,79 +10,94 @@ import {
 } from "effect";
 import { AuthSession, PageEvents } from "@/services/browser";
 
-export type GoogleFlow = {
+export type SignInFlow = {
   id: string;
   secret: string;
   expiresAt: number;
   completion?: string;
 };
 
-type GoogleProof = { id: string; secret: string; completion?: string };
+type SignInProof = { id: string; secret: string; completion?: string };
 
-export class GoogleFlowError extends Data.TaggedError("GoogleFlowError")<{
+export type AuthProvider = {
+  id: string;
+  kind: "google" | "oidc";
+  name: string;
+};
+
+export const signInFailed = (provider: AuthProvider) =>
+  `${provider.name} sign-in failed. Please try again.`;
+
+export class SignInFlowError extends Data.TaggedError("SignInFlowError")<{
   readonly reason: "google_error" | "expired" | "request_failed";
   readonly message: string;
 }> {}
 
-export class GoogleAuthApi extends Context.Service<
-  GoogleAuthApi,
+export class SignInApi extends Context.Service<
+  SignInApi,
   {
     readonly begin: (
       intent: "signin" | "link",
       desktop: boolean,
-    ) => Effect.Effect<GoogleFlow & { launchUrl: string }, GoogleFlowError>;
-    readonly poll: (proof: GoogleProof) => Effect.Effect<
+    ) => Effect.Effect<SignInFlow & { launchUrl: string }, SignInFlowError>;
+    readonly poll: (proof: SignInProof) => Effect.Effect<
       {
         status: "pending" | "ready" | "error";
         email: string | null;
         error: string | null;
       },
-      GoogleFlowError
+      SignInFlowError
     >;
     readonly completeSignIn: (
-      proof: GoogleProof,
-    ) => Effect.Effect<{ token: string; userId: string }, GoogleFlowError>;
+      proof: SignInProof,
+    ) => Effect.Effect<{ token: string; userId: string }, SignInFlowError>;
     readonly completeLink: (
-      proof: GoogleProof & { password: string },
-    ) => Effect.Effect<void, GoogleFlowError>;
+      proof: SignInProof & { password: string },
+    ) => Effect.Effect<void, SignInFlowError>;
     // Closes the flow on the server and stops a desktop browser hand-off.
-    readonly cancel: (flow: GoogleFlow) => Effect.Effect<void>;
-    // Emits when the popup reports that Google returned to the app.
+    readonly cancel: (flow: SignInFlow) => Effect.Effect<void>;
+    // Emits when the popup reports that the provider returned to the app.
     readonly completions: (flowId: string) => Stream.Stream<void>;
   }
->()("@will-be-done/web/GoogleAuthApi") {}
+>()("@will-be-done/web/SignInApi") {}
 
-export type ActiveGoogleFlow = {
-  fiber?: Fiber.Fiber<GoogleFlowOutcome, GoogleFlowError>;
-  flow?: GoogleFlow;
+export type ActiveSignInFlow = {
+  fiber?: Fiber.Fiber<SignInFlowOutcome, SignInFlowError>;
+  flow?: SignInFlow;
   popup?: Window;
   session: string;
 };
 
-export type GoogleFlowOutcome =
+export type SignInFlowOutcome =
   | { type: "link-ready"; email: string | null }
   | { type: "signed-in"; token: string; userId: string };
 
 const POLL_INTERVAL_MS = 2000;
 const MAX_CONSECUTIVE_POLL_FAILURES = 3;
-export const DEFAULT_GOOGLE_ERROR = "Google sign-in failed. Please try again.";
-
-// The desktop or iOS app, which opens Google outside the web view and returns
-// the code from its loopback listener.
-export type NativeGoogleAuth = {
+// The desktop or iOS app, which opens the provider outside the web view and
+// returns the code from its loopback listener.
+export type NativeSignIn = {
   runGoogleAuth?: (url: string) => Promise<string | null>;
+  // Builds that accept OIDC launch URLs; older ones open only Google's.
+  oidcSignIn?: boolean;
 };
 
-export const nativeGoogleAuth = (): NativeGoogleAuth | undefined =>
+export const nativeSupports = (native: NativeSignIn, provider: AuthProvider) =>
+  Boolean(
+    native.runGoogleAuth && (provider.kind === "google" || native.oidcSignIn),
+  );
+
+export const nativeSignIn = (): NativeSignIn | undefined =>
   window.mobileShell ?? window.desktopApi ?? window.api;
 
-export const runGoogleFlow = (
+export const runSignInFlow = (
+  provider: AuthProvider,
   intent: "signin" | "link",
-  desktop: NativeGoogleAuth | undefined,
-  current: ActiveGoogleFlow,
+  desktop: NativeSignIn | undefined,
+  current: ActiveSignInFlow,
 ) =>
   Effect.gen(function* () {
-    const api = yield* GoogleAuthApi;
+    const api = yield* SignInApi;
     const page = yield* PageEvents;
     const session = yield* AuthSession;
     // Interrupting before the flow id is recorded would leave it open on the server.
@@ -97,29 +112,29 @@ export const runGoogleFlow = (
 
     const pollWake = yield* Queue.dropping<void>(1);
     if (desktop) {
-      if (!desktop.runGoogleAuth) {
-        return yield* new GoogleFlowError({
+      const runGoogleAuth = desktop.runGoogleAuth;
+      if (!runGoogleAuth || !nativeSupports(desktop, provider)) {
+        return yield* new SignInFlowError({
           reason: "request_failed",
-          message: "Update the app to continue with Google.",
+          message: `Update the app to continue with ${provider.name}.`,
         });
       }
-      const runGoogleAuth = desktop.runGoogleAuth;
       // Resolves once the browser returns to the app's loopback listener.
       const completion = yield* Effect.tryPromise({
         try: () => runGoogleAuth(flow.launchUrl),
         catch: (cause) =>
-          new GoogleFlowError({
+          new SignInFlowError({
             reason: "request_failed",
             message:
-              cause instanceof Error ? cause.message : DEFAULT_GOOGLE_ERROR,
+              cause instanceof Error ? cause.message : signInFailed(provider),
           }),
       });
       if (!completion) {
         // Without the returned code this flow can never become ready.
         const result = yield* api.poll({ id: flow.id, secret: flow.secret });
-        return yield* new GoogleFlowError({
+        return yield* new SignInFlowError({
           reason: "google_error",
-          message: result.error ?? DEFAULT_GOOGLE_ERROR,
+          message: result.error ?? signInFailed(provider),
         });
       }
       flow.completion = completion;
@@ -152,14 +167,14 @@ export const runGoogleFlow = (
     while ((yield* Clock.currentTimeMillis) < flow.expiresAt) {
       const result = yield* poll;
       if (result.status === "error") {
-        return yield* new GoogleFlowError({
+        return yield* new SignInFlowError({
           reason: "google_error",
-          message: result.error ?? DEFAULT_GOOGLE_ERROR,
+          message: result.error ?? signInFailed(provider),
         });
       }
       if (result.status === "ready") {
         current.popup?.close();
-        // Another tab may have signed in or out while the user was at Google.
+        // Another tab may have signed in or out while the user was away.
         if ((yield* session.id) !== current.session) {
           return yield* Effect.interrupt;
         }
@@ -178,16 +193,16 @@ export const runGoogleFlow = (
         Queue.take(pollWake),
       );
     }
-    return yield* new GoogleFlowError({
+    return yield* new SignInFlowError({
       reason: "expired",
-      message: "Google sign-in expired. Please try again.",
+      message: `${provider.name} sign-in expired. Please try again.`,
     });
   }).pipe(Effect.scoped);
 
 // Waits for an in-flight begin request so its flow is cancelled too.
-export const cancelActiveFlow = (current: ActiveGoogleFlow) =>
+export const cancelActiveFlow = (current: ActiveSignInFlow) =>
   Effect.gen(function* () {
     current.popup?.close();
     if (current.fiber) yield* Fiber.interrupt(current.fiber);
-    if (current.flow) yield* (yield* GoogleAuthApi).cancel(current.flow);
+    if (current.flow) yield* (yield* SignInApi).cancel(current.flow);
   });

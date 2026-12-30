@@ -69,6 +69,7 @@ import {
   trashSnapshot,
   type TrashedTaskRow,
   type TrashSnapshot,
+  keepSensitive,
 } from "./tables";
 import { uuidv7 } from "uuidv7";
 import {
@@ -110,6 +111,7 @@ interface TaskBackup {
   createdBy?: string;
   createdByAgent?: string;
   nature?: "red" | "green" | "unknown";
+  sensitive?: boolean;
   templateId: string | null;
   templateDate: number | null;
   durationMinutes?: number;
@@ -168,6 +170,7 @@ interface TaskTemplateBackup {
   projectSectionId: string;
   time?: string;
   durationMinutes?: number;
+  sensitive?: boolean;
 }
 
 interface NoteBackup {
@@ -180,6 +183,7 @@ interface NoteBackup {
   createdBy?: string;
   createdByAgent?: string;
   projectSectionId: string;
+  sensitive?: boolean;
 }
 
 interface ChecklistItemBackup {
@@ -217,6 +221,7 @@ interface MindmapNodeBackup {
   title: string;
   content?: string;
   coverAttachmentId?: string | null;
+  sensitive?: boolean;
   collapsed: boolean;
   createdAt: number;
   createdBy?: string;
@@ -329,6 +334,7 @@ const backupSchema = v.object({
       templateDate: v.union(v.number(), v.null()),
       coverAttachmentId: v.optional(v.union(v.string(), v.null())),
       durationMinutes: v.optional(v.number()),
+      sensitive: v.optional(v.boolean()),
       dailyListId: v.optional(v.union(v.string(), v.null())),
       dailyListOrderToken: v.optional(v.union(v.string(), v.null())),
     }),
@@ -380,6 +386,7 @@ const backupSchema = v.object({
       projectSectionId: v.string(),
       time: v.optional(v.string()),
       durationMinutes: v.optional(v.number()),
+      sensitive: v.optional(v.boolean()),
     }),
   ),
   projectSections: v.array(
@@ -468,6 +475,7 @@ const backupSchema = v.object({
         title: v.string(),
         content: v.optional(v.string()),
         coverAttachmentId: v.optional(v.union(v.string(), v.null())),
+        sensitive: v.optional(v.boolean()),
         collapsed: v.boolean(),
         createdAt: v.number(),
         createdBy: v.optional(v.string()),
@@ -487,6 +495,7 @@ const backupSchema = v.object({
         createdByAgent: v.optional(v.string()),
         projectSectionId: v.string(),
         coverAttachmentId: v.optional(v.union(v.string(), v.null())),
+        sensitive: v.optional(v.boolean()),
       }),
     ),
   ),
@@ -822,6 +831,7 @@ const getNewModels = action({
         lastToggledAt: taskBackup.lastToggledAt,
         createdAt: taskBackup.createdAt,
         ...creatorOf(taskBackup),
+        ...keepSensitive(taskBackup),
         nature: taskBackup.nature || "unknown",
         templateId: taskBackup.templateId ?? null,
         templateDate: taskBackup.templateDate ?? null,
@@ -886,6 +896,7 @@ const getNewModels = action({
           templateBackup.repeatRuleDtStart ?? templateBackup.createdAt,
         createdAt: templateBackup.createdAt,
         ...creatorOf(templateBackup),
+        ...keepSensitive(templateBackup),
         lastGeneratedAt: templateBackup.lastGeneratedAt,
         ...(templateBackup.coverAttachmentId === undefined
           ? {}
@@ -919,6 +930,7 @@ const getNewModels = action({
         orderToken: noteBackup.orderToken,
         createdAt: noteBackup.createdAt,
         ...creatorOf(noteBackup),
+        ...keepSensitive(noteBackup),
         ...(noteBackup.coverAttachmentId === undefined
           ? {}
           : { coverAttachmentId: noteBackup.coverAttachmentId }),
@@ -1311,6 +1323,7 @@ export const getSpaceBackup = selector({
         lastToggledAt: task.lastToggledAt,
         createdAt: task.createdAt,
         ...keepCreatedBy(task),
+        ...keepSensitive(task),
         templateId: task.templateId,
         templateDate: task.templateDate,
         ...(task.coverAttachmentId === undefined
@@ -1363,6 +1376,7 @@ export const getSpaceBackup = selector({
         repeatRuleDtStart: template.repeatRuleDtStart,
         createdAt: template.createdAt,
         ...keepCreatedBy(template),
+        ...keepSensitive(template),
         lastGeneratedAt: template.lastGeneratedAt,
         ...(template.coverAttachmentId === undefined
           ? {}
@@ -1413,6 +1427,7 @@ export const getSpaceBackup = selector({
         orderToken: note.orderToken,
         createdAt: note.createdAt,
         ...keepCreatedBy(note),
+        ...keepSensitive(note),
         ...(note.coverAttachmentId === undefined
           ? {}
           : { coverAttachmentId: note.coverAttachmentId }),

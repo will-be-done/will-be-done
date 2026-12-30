@@ -11,7 +11,8 @@ import {
 } from "@will-be-done/hyperdb";
 import path from "path";
 import { getEnvConfig } from "../env";
-import { googleFlowsTable } from "../google/tables";
+import { signInFlowsTable, userIdentitiesTable } from "../sso/tables";
+import { migrateGoogleIdentities } from "../sso/actions";
 import { calendarSourcesTable } from "../calendars/tables";
 import { backfillUserEmails } from "../slices/authSlice";
 import { sharingTables } from "../sharing/tables";
@@ -174,7 +175,8 @@ export const getMainHyperDB = async () => {
     await execAsync(
       db.loadTables([
         ...accountEmailTables,
-        googleFlowsTable,
+        signInFlowsTable,
+        userIdentitiesTable,
         calendarSourcesTable,
         usersTable,
         tokensTable,
@@ -190,6 +192,10 @@ export const getMainHyperDB = async () => {
     let after = await asyncDispatch(db, backfillUserEmails({}));
     while (after !== null) {
       after = await asyncDispatch(db, backfillUserEmails({ after }));
+    }
+    after = await asyncDispatch(db, migrateGoogleIdentities({}));
+    while (after !== null) {
+      after = await asyncDispatch(db, migrateGoogleIdentities({ after }));
     }
     mainDB = db;
     return db;

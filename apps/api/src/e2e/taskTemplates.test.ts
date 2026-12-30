@@ -33,6 +33,7 @@ test("covers every task-template operation and both conversions", async () => {
         title: "Template A",
         content: "Template content",
         nature: "red",
+        sensitive: true,
         repeatRule: "FREQ=DAILY;INTERVAL=1",
         repeatRuleDtStart,
       },
@@ -41,6 +42,7 @@ test("covers every task-template operation and both conversions", async () => {
     201,
   );
   const templateA = created.data.template;
+  expect(templateA.sensitive).toBe(true);
 
   const fetched = await coverOperation(
     "getTaskTemplate",
@@ -57,6 +59,7 @@ test("covers every task-template operation and both conversions", async () => {
       {
         title: "Updated template",
         repeatRule: "FREQ=WEEKLY;INTERVAL=1",
+        sensitive: false,
       },
       options,
     ),
@@ -65,6 +68,7 @@ test("covers every task-template operation and both conversions", async () => {
   expect(updated.data.template).toMatchObject({
     title: "Updated template",
     repeatRule: "FREQ=WEEKLY;INTERVAL=1",
+    sensitive: false,
   });
 
   const destination = expectResponseStatus(
