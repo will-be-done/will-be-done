@@ -13,6 +13,7 @@ import {
   projectSidebarLink,
   signupUser,
   uniqueE2EName,
+  waitForSyncedText,
 } from "./helpers";
 
 // Creating a task must finish in memory, in the same frame: no storage read,
@@ -26,6 +27,7 @@ const watchedActions = [
   "createTaskInSection",
   "createTaskNextToListItem",
   "appDeleteModel",
+  "convertTaskToNote",
 ];
 
 async function expectInstant(
@@ -207,5 +209,42 @@ test("deletes a task instantly", async ({ page }) => {
   await expectInstant(page, "appDeleteModel", async () => {
     await page.keyboard.press("Backspace");
     await expect(projectItem(page, "Delete me")).toHaveCount(0);
+  });
+});
+
+test("converts a task to a note instantly", async ({ page }) => {
+  await projectSidebarLink(page, "Inbox").click();
+  await expect(
+    page.getByRole("heading", { name: "Inbox", level: 1 }),
+  ).toBeVisible();
+  const add = page.getByRole("button", { name: "Add task" });
+  await expect(add).toHaveCount(1);
+  // The tasks must be stored before the reload below.
+  const stored = waitForSyncedText(page, "Focus me");
+  for (const title of ["Make me a note", "Focus me"]) {
+    await addTask(page, {
+      action: "createTaskInSection",
+      add,
+      itemOf: projectItem,
+      title,
+    });
+  }
+  await stored;
+  // A fresh page has not read the comments of the task to convert, as when
+  // the details panel shows another item.
+  await page.reload();
+  await expect(projectItem(page, "Focus me")).toBeVisible();
+  await projectItem(page, "Focus me").focus();
+
+  const task = projectItem(page, "Make me a note");
+  await task.hover();
+  await task.getByRole("button", { name: "Task actions" }).click();
+  await expectInstant(page, "convertTaskToNote", async () => {
+    await page.getByRole("menuitem", { name: "Convert to note" }).click();
+    await expect(
+      page
+        .locator('[data-focusable-key^="note^^"]')
+        .filter({ hasText: "Make me a note" }),
+    ).toBeVisible();
   });
 });
