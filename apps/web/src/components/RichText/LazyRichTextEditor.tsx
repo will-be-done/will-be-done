@@ -36,6 +36,7 @@ export function RichTextEditor({
       focusEnd: () =>
         editor.current ? editor.current.focusEnd() : setFocusRequested(true),
       flush: () => editor.current?.flush(),
+      insertText: (text) => editor.current?.insertText(text),
       pickFiles: () => editor.current?.pickFiles(),
       filesInserted: () => editor.current?.filesInserted() ?? Promise.resolve(),
       blur: () => {

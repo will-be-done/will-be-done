@@ -74,6 +74,13 @@ export const removePreparedTextInput = () => {
   preparedTextInput = null;
 };
 
+// Text typed into the prepared input before the real editor took focus.
+export const takePreparedTextInput = () => {
+  const text = preparedTextInput?.value ?? "";
+  removePreparedTextInput();
+  return text;
+};
+
 export const prepareTextInputFocus = () => {
   if (typeof document === "undefined") return;
 

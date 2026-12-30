@@ -50,7 +50,7 @@ test("formats titles and descriptions as markdown and keeps them after reload", 
   ]);
   await page.keyboard.type(" ");
   await expect(titleEditor.locator(".rich-text-marker")).toHaveCount(0);
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
   await expect(item.locator("strong")).toHaveText("urgent");
 
   const { description } = await openTaskDetails(page, taskTitle);
@@ -206,11 +206,11 @@ test("opens single-line editors with the caret where the text was clicked", asyn
   const titleEditor = item.getByLabel("Edit task title");
   await expect(titleEditor).toBeFocused();
   await page.keyboard.type(" **now** later");
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
   await item.locator("strong").dblclick({ position: { x: 1, y: 5 } });
   await expect(titleEditor).toBeFocused();
   await page.keyboard.type("X");
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
   await expect(item.locator("[data-rich-text-view]")).toHaveText(
     `${taskTitle} Xnow later`,
   );
@@ -245,7 +245,7 @@ test("shows a title changed back in another tab", async ({ context, page }) => {
   await page.keyboard.press("Enter");
   await expect(item.getByLabel("Edit task title")).toBeFocused();
   await page.keyboard.type(" edited");
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
   await expect(item).toContainText(`${taskTitle} edited`);
 
   const otherPage = await context.newPage();
@@ -258,7 +258,7 @@ test("shows a title changed back in another tab", async ({ context, page }) => {
   for (let i = 0; i < " edited".length; i++) {
     await otherPage.keyboard.press("Backspace");
   }
-  await otherPage.keyboard.press("Enter");
+  await otherPage.keyboard.press("Escape");
   await expect(otherItem.locator("[data-rich-text-view]")).toHaveText(
     taskTitle,
   );
