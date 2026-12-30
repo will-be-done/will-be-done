@@ -298,5 +298,9 @@ test.describe("on a phone", () => {
     await expect(
       page.getByTestId("stash-section").getByText(title),
     ).toBeVisible();
+    // The hidden side panel must not mount a second copy of the card.
+    await expect(page.getByTestId("stash-panel").getByText(title)).toHaveCount(
+      0,
+    );
   });
 });
