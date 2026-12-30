@@ -216,6 +216,10 @@ lifts its children and restoring brings it back`.
 - Unlike the other space tables, the web client does not preload these into
   memory; HybridDB reads them from storage when a view first needs them. Their
   selectors must stay bounded by an index (one map's nodes), never full scans.
+  Only the keys of `byTaskId` and `byNoteId` are preloaded
+  (`deferredIndexKeys`), so deleting, trashing, or converting an item that is
+  on no map finds that out in memory instead of holding HybridDB's lock for a
+  storage read.
 - Backups include `mindmaps` and `mindmapNodes`, with topics' descriptions,
   covers, and file links. Loading a backup skips nodes whose map is missing or that link items
   none of which are live in the backup.

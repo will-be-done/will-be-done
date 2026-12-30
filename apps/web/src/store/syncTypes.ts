@@ -25,6 +25,9 @@ export interface SyncConfig {
   // Loaded into memory after the first page has read what it shows. Cross-tab
   // merges and the sync loop start only once it has finished.
   deferredPreload?: Parameters<SubscribableDB["preloadTables"]>[0];
+  // Index keys of tables kept in storage, loaded with the deferred preload, so
+  // a lookup that finds nothing there needs no storage read.
+  deferredIndexKeys?: Parameters<SubscribableDB["preloadIndexKeys"]>[0];
   // Keeps `changes` in storage; a record loads together with its row.
   changesInStorage?: boolean;
   disableSync?: boolean;

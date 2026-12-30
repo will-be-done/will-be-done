@@ -13,6 +13,7 @@ import {
   projectSidebarLink,
   signupUser,
   uniqueE2EName,
+  waitForSyncedText,
 } from "./helpers";
 
 // Creating a task must finish in memory, in the same frame: no storage read,
@@ -21,10 +22,12 @@ import {
 
 type TracesGlobal = { __hyperdbTraces: HyperDBTraceInspector };
 
-const creationActions = [
+const watchedActions = [
   "createTaskInList",
   "createTaskInSection",
   "createTaskNextToListItem",
+  "appDeleteModel",
+  "convertTaskToNote",
 ];
 
 async function expectInstant(
@@ -47,7 +50,7 @@ async function expectInstant(
       ),
       storageWork: traces.filter((trace) => !trace.sync || !trace.inMem),
     };
-  }, creationActions);
+  }, watchedActions);
 
   expect(created.map((trace) => trace.name)).toEqual([action]);
   // A `begin` wait means another transaction held the lock; the message lists
@@ -184,4 +187,64 @@ test("creates tasks instantly in a project", async ({ page }) => {
     });
   }
   await addSiblings(page, projectItem, "Project first");
+});
+
+test("deletes a task instantly", async ({ page }) => {
+  await projectSidebarLink(page, "Inbox").click();
+  await expect(
+    page.getByRole("heading", { name: "Inbox", level: 1 }),
+  ).toBeVisible();
+  const add = page.getByRole("button", { name: "Add task" });
+  await expect(add).toHaveCount(1);
+  for (const title of ["Delete me", "Keep me"]) {
+    await addTask(page, {
+      action: "createTaskInSection",
+      add,
+      itemOf: projectItem,
+      title,
+    });
+  }
+
+  await projectItem(page, "Delete me").focus();
+  await expectInstant(page, "appDeleteModel", async () => {
+    await page.keyboard.press("Backspace");
+    await expect(projectItem(page, "Delete me")).toHaveCount(0);
+  });
+});
+
+test("converts a task to a note instantly", async ({ page }) => {
+  await projectSidebarLink(page, "Inbox").click();
+  await expect(
+    page.getByRole("heading", { name: "Inbox", level: 1 }),
+  ).toBeVisible();
+  const add = page.getByRole("button", { name: "Add task" });
+  await expect(add).toHaveCount(1);
+  // The tasks must be stored before the reload below.
+  const stored = waitForSyncedText(page, "Focus me");
+  for (const title of ["Make me a note", "Focus me"]) {
+    await addTask(page, {
+      action: "createTaskInSection",
+      add,
+      itemOf: projectItem,
+      title,
+    });
+  }
+  await stored;
+  // A fresh page has not read the comments of the task to convert, as when
+  // the details panel shows another item.
+  await page.reload();
+  await expect(projectItem(page, "Focus me")).toBeVisible();
+  await projectItem(page, "Focus me").focus();
+
+  const task = projectItem(page, "Make me a note");
+  await task.hover();
+  await task.getByRole("button", { name: "Task actions" }).click();
+  await expectInstant(page, "convertTaskToNote", async () => {
+    await page.getByRole("menuitem", { name: "Convert to note" }).click();
+    await expect(
+      page
+        .locator('[data-focusable-key^="note^^"]')
+        .filter({ hasText: "Make me a note" }),
+    ).toBeVisible();
+  });
 });

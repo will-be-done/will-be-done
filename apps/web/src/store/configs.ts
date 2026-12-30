@@ -2,7 +2,9 @@ import { changesTable, syncStateTable } from "@will-be-done/slices/common";
 import {
   attachmentsTable,
   checklistItemsTable,
+  commentsTable,
   itemAttachmentsTable,
+  mindmapNodesTable,
   createInboxIfNotExists,
   dailyListsTable,
   generateTasksFromTemplates,
@@ -149,6 +151,12 @@ export const spaceDBConfig = (dbId: string, access?: SpaceAccess) => {
     tableNameMap: registeredSpaceSyncableTableNameMap,
     beforeInit: installSpaceHooks(dbId),
     deferredPreload: spacePreloadedTables,
+    // Deleting or converting an item looks up its mindmap nodes and comments,
+    // which most items have none of.
+    deferredIndexKeys: [
+      { table: mindmapNodesTable, indexes: ["byTaskId", "byNoteId"] },
+      { table: commentsTable, indexes: ["byParentCreatedAt"] },
+    ],
     changesInStorage: true,
     afterInit: Effect.gen(function* () {
       const database = yield* Database;
