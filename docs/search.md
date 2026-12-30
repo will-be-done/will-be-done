@@ -1,7 +1,7 @@
 # Search Design and Invariants
 
-Global search finds Tasks, Notes, and mindmap topics by title and description,
-offline, on every replica. This document records why it is built this
+Global search finds Tasks, Notes, TaskTemplates, and mindmap topics by title
+and description, and Comments by their text, offline, on every replica. This document records why it is built this
 way and what must stay true when changing it. Update it in the same change when
 the index, tokenizer, ranking, or result-opening behavior changes.
 
@@ -102,7 +102,7 @@ runs can skew the totals slightly; they only affect ranking.
 
 Invariants:
 
-1. A DB that writes Tasks, Notes, or mindmap nodes without either hook
+1. A DB that writes an indexed table (`tableOfDocType`) without either hook
    installed must call `applySearchIndexOps` itself. The browser popup
    (`apps/web/src/store/popupStore.ts`) is such a DB.
 2. Changing what text is indexed, how it is tokenized, or repairing a corrupt
@@ -116,16 +116,21 @@ Invariants:
 
 ## What is indexed
 
-- Tasks, Notes, and topics: title and content (`content` is the description).
+- Tasks, Notes, TaskTemplates, and topics: title and content (`content` is
+  the description).
+- Comments: their text as content, with an empty title, so a title match
+  outranks a comment that mentions the same word.
 - Mindmap nodes only when they are topics (no `taskId`/`noteId`). A Task or
   Note node shows its item, which is already indexed; indexing both would
   duplicate the result. Converting a node to a topic indexes it.
 - Text goes through `richTextMarkdownToPlainText` first, so markdown syntax
   and link URLs are not searchable, only the visible text.
 
-Not indexed: TaskTemplates, trashed Tasks (they leave `tasks`), Projects,
-ProjectSections, checklist items, ExternalEvents. Results for topics whose
-mindmap row is missing are dropped at query time.
+Not indexed: trashed Tasks (they leave `tasks`), Projects, ProjectSections,
+checklist items, ExternalEvents. Results for topics whose mindmap row is
+missing are dropped at query time, and so are comments whose item or topic is
+gone. Comments stay in the index while their Task is trashed, so a restore
+needs no reindex.
 
 ## Tokenizer
 
@@ -190,8 +195,8 @@ content match. Two adjustments:
 - IDF uses `search_stats.docs` and the document frequency seen in the
   bounded scans (approximate when capped, see above).
 
-Done Tasks always come after everything else, even a weaker todo match: they
-are rarely what you are looking for. Within each group, ties go to the
+Done Tasks, and comments on them, always come after everything else, even a
+weaker todo match: they are rarely what you are looking for. Within each group, ties go to the
 newest.
 
 ## Highlighting
@@ -210,7 +215,8 @@ It must follow the tokenizer's folding rules. If the tokenizer starts
 folding something new, highlighting has to fold it too, or results appear
 without bold text.
 
-Only titles are highlighted; there is no content snippet yet.
+Only titles, and a comment's text, are highlighted; there is no description
+snippet yet.
 
 ## Opening a result
 
@@ -218,6 +224,8 @@ Only titles are highlighted; there is no content snippet yet.
   its place in a project. A done Task can be buried behind "Show More" in a
   long section, so a page always shows it; see
   `apps/web/src/components/ItemPage/`.
+- TaskTemplate: its page (`/templates/:id`).
+- Comment: what its item's own result opens, a page or the topic on its map.
 - Topic: it navigates to its mindmap with `itemId` set to the node ID,
   including the central topic. Saved pan and zoom can leave any topic offscreen.
   The map clears `itemId` from the URL once

@@ -402,10 +402,13 @@ export type MindmapNode = ExtractSchema<typeof mindmapNodesTable>;
 export type MindmapNodeSide = MindmapNode["side"];
 export const isMindmapNode = isObjectType<MindmapNode>(mindmapNodeType);
 
+// "comment" is commentType, declared further down.
 export const searchDocType = v.union(
   v.literal(taskType),
   v.literal(noteType),
   v.literal(mindmapNodeType),
+  v.literal(taskTemplateType),
+  v.literal("comment"),
 );
 // The search index is derived per replica and never synced. Each token row
 // is a distinct word of an item with how often it occurs in each field.

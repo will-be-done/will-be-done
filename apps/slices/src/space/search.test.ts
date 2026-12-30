@@ -23,7 +23,9 @@ import {
   createMindmapNode,
   updateMindmapNode,
 } from "./mindmaps";
+import { createComment, updateComment } from "./comments";
 import { convertTaskToNote } from "./notes";
+import { createTaskTemplate, deleteTemplates } from "./taskTemplates";
 import { createProjectSection, createTaskInSection } from "./projectSections";
 import {
   applySearchIndexOps,
@@ -156,12 +158,20 @@ function addTask(db: SubscribableDB, id: string, title: string, content = "") {
   ) as Task;
 }
 
-const idOf = (hit: SearchHit) =>
-  hit.type === "task"
-    ? hit.task.id
-    : hit.type === "note"
-      ? hit.note.id
-      : hit.node.id;
+const idOf = (hit: SearchHit) => {
+  switch (hit.type) {
+    case "task":
+      return hit.task.id;
+    case "note":
+      return hit.note.id;
+    case "template":
+      return hit.template.id;
+    case "comment":
+      return hit.comment.id;
+    case "mindmapNode":
+      return hit.node.id;
+  }
+};
 
 const search = (db: SubscribableDB, query: string, limit = 50) =>
   selectSync(db, { selector: searchSpace, args: { query, limit } }).map(idOf);
@@ -442,6 +452,55 @@ describe("search index", () => {
     expect(search(db, "launch").sort()).toEqual(["linked", "task"]);
   });
 
+  it("indexes templates and comments, and drops comments of gone items", () => {
+    const db = createDB();
+    addTask(db, "task", "Plan trip");
+    syncDispatch(
+      db,
+      createTaskTemplate({
+        now: 0,
+        template: {
+          id: "template",
+          title: "Water plants",
+          content: "Balcony *ferns*",
+          projectSectionId: "section",
+          orderToken: "a5",
+        },
+      }),
+    );
+    syncDispatch(
+      db,
+      createComment({
+        id: "comment",
+        parentType: "task",
+        parentId: "task",
+        content: "Ferns need shade",
+      }),
+    );
+    // The template's title outranks the comment's text.
+    expect(search(db, "fern")).toEqual(["template", "comment"]);
+    const [, hit] = selectSync(db, {
+      selector: searchSpace,
+      args: { query: "fern", limit: 10 },
+    });
+    expect(hit).toMatchObject({
+      type: "comment",
+      parent: { type: "task", id: "task", title: "Plan trip" },
+    });
+
+    syncDispatch(
+      db,
+      updateComment({ id: "comment", comment: { content: "Moss too" } }),
+    );
+    expect(search(db, "moss")).toEqual(["comment"]);
+    // A trashed task keeps its comments for a restore, but search drops them.
+    syncDispatch(db, trashTasks({ ids: ["task"] }));
+    expect(search(db, "moss")).toEqual([]);
+    syncDispatch(db, deleteTemplates({ taskTemplateIds: ["template"] }));
+    expect(search(db, "water")).toEqual([]);
+    expect(indexedTokens(db, "template")).toEqual([]);
+  });
+
   it("keeps counts, lengths and totals equal to a rebuild", async () => {
     const db = createDB();
     addTask(db, "a", "Milk and milk", "Buy *milk* today");
@@ -461,10 +520,32 @@ describe("search index", () => {
       }),
     );
     syncDispatch(db, convertMindmapNodeToTopic({ id: "linked" }));
+    syncDispatch(
+      db,
+      createTaskTemplate({
+        now: 0,
+        template: {
+          id: "weekly",
+          title: "Weekly review",
+          projectSectionId: "section",
+          orderToken: "a5",
+        },
+      }),
+    );
+    syncDispatch(
+      db,
+      createComment({
+        id: "comment",
+        parentType: "task",
+        parentId: "a",
+        content: "Check the *fridge*",
+      }),
+    );
 
     const maintained = selectSync(db, { selector: wholeIndex, args: {} });
-    // a, the note made from b, and the map's root and linked topics.
-    expect(maintained.stats).toEqual([expect.objectContaining({ docs: 4 })]);
+    // a, the note made from b, the map's root and linked topics, the template
+    // and the comment.
+    expect(maintained.stats).toEqual([expect.objectContaining({ docs: 6 })]);
     // Batches of two, so every table spans several transactions.
     await rebuildSearchIndex(db, 2);
     expect(selectSync(db, { selector: wholeIndex, args: {} })).toEqual(

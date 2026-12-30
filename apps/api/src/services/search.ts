@@ -25,11 +25,19 @@ export async function searchSpace({
     db,
     hits.flatMap((hit) => (hit.type === "task" ? [hit.task.id] : [])),
   );
-  return hits.map((hit) =>
-    hit.type === "task"
-      ? toPublicTask(hit.task, schedules.get(hit.task.id) ?? null)
-      : hit.type === "note"
-        ? toPublicNote(hit.note)
-        : toPublicNode({ node: hit.node }, hit.node.parentId),
+  // Template and comment hits are not part of the v1 result schema yet.
+  return hits.flatMap(
+    (hit): (PublicTask | PublicNote | PublicMindmapNode)[] => {
+      switch (hit.type) {
+        case "task":
+          return [toPublicTask(hit.task, schedules.get(hit.task.id) ?? null)];
+        case "note":
+          return [toPublicNote(hit.note)];
+        case "mindmapNode":
+          return [toPublicNode({ node: hit.node }, hit.node.parentId)];
+        default:
+          return [];
+      }
+    },
   );
 }

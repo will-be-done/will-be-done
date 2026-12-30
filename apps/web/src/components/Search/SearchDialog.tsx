@@ -11,7 +11,9 @@ import {
   Circle,
   CircleCheck,
   CornerDownLeft,
+  MessageSquare,
   Network,
+  Repeat,
   Search,
   StickyNote,
 } from "lucide-react";
@@ -89,12 +91,27 @@ export function SearchDialog() {
 const plainTitle = (title: string) =>
   richTextMarkdownToPlainText(title, "title").trim();
 
-const hitId = (hit: SearchHit) =>
-  hit.type === "task"
-    ? hit.task.id
-    : hit.type === "note"
-      ? hit.note.id
-      : hit.node.id;
+const hitId = (hit: SearchHit) => {
+  switch (hit.type) {
+    case "task":
+      return hit.task.id;
+    case "note":
+      return hit.note.id;
+    case "template":
+      return hit.template.id;
+    case "comment":
+      return hit.comment.id;
+    case "mindmapNode":
+      return hit.node.id;
+  }
+};
+
+const hitMindmapId = (hit: SearchHit) =>
+  hit.type === "mindmapNode"
+    ? hit.node.mindmapId
+    : hit.type === "comment"
+      ? hit.parent.mindmapId
+      : undefined;
 
 // Index writes bypass selector reactivity (docs/search.md), so the cached run
 // would outlive them; each indexed batch gets a new `indexVersion` key instead.
@@ -126,9 +143,10 @@ function SearchPalette({ spaceId }: { spaceId: string }) {
   });
   const mindmapIds = [
     ...new Set(
-      hits.flatMap((hit) =>
-        hit.type === "mindmapNode" ? [hit.node.mindmapId] : [],
-      ),
+      hits.flatMap((hit) => {
+        const mindmapId = hitMindmapId(hit);
+        return mindmapId ? [mindmapId] : [];
+      }),
     ),
   ];
   const { data: mindmaps = [] } = useAsyncSelector({
@@ -141,13 +159,10 @@ function SearchPalette({ spaceId }: { spaceId: string }) {
   );
   const projectSectionIds = [
     ...new Set(
-      hits.flatMap((hit) =>
-        hit.type === "task"
-          ? [hit.task.projectSectionId]
-          : hit.type === "note"
-            ? [hit.note.projectSectionId]
-            : [],
-      ),
+      hits.flatMap((hit) => {
+        const sectionId = hitSectionId(hit);
+        return sectionId ? [sectionId] : [];
+      }),
     ),
   ];
   const { data: projects = {} } = useAsyncSelector({
@@ -182,19 +197,29 @@ function SearchPalette({ spaceId }: { spaceId: string }) {
   const open = (hit: SearchHit) => {
     if (!canSelect) return;
     closeSearch();
-    if (hit.type === "mindmapNode") {
-      const { node } = hit;
+    const openTopic = (mindmapId: string, nodeId: string) =>
       void navigate({
         to: "/spaces/$spaceId/mindmaps/$mindmapId",
-        params: { spaceId, mindmapId: node.mindmapId },
-        search: {
-          projectId: "inbox",
-          itemId: node.id,
-        },
+        params: { spaceId, mindmapId },
+        search: { projectId: "inbox", itemId: nodeId },
       });
-      return;
+    switch (hit.type) {
+      case "mindmapNode":
+        return openTopic(hit.node.mindmapId, hit.node.id);
+      case "comment": {
+        const { parent } = hit;
+        if (parent.type !== "mindmapNode")
+          return openItemPage({ id: parent.id, type: parent.type });
+        if (parent.mindmapId) openTopic(parent.mindmapId, parent.id);
+        return;
+      }
+      case "task":
+        return openItemPage(hit.task);
+      case "note":
+        return openItemPage(hit.note);
+      case "template":
+        return openItemPage(hit.template);
     }
-    openItemPage(hit.type === "task" ? hit.task : hit.note);
   };
 
   return (
@@ -207,7 +232,7 @@ function SearchPalette({ spaceId }: { spaceId: string }) {
     >
       <DialogTitle className="sr-only">Search</DialogTitle>
       <DialogDescription className="sr-only">
-        Search tasks, notes, and mindmap topics.
+        Search tasks, notes, templates, mindmap topics, and comments.
       </DialogDescription>
       <div
         className="min-w-0"
@@ -246,7 +271,7 @@ function SearchPalette({ spaceId }: { spaceId: string }) {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             role="combobox"
-            aria-label="Search tasks, notes, and topics"
+            aria-label="Search tasks, notes, topics, and comments"
             aria-autocomplete="list"
             aria-expanded={isSearching}
             aria-controls={listId}
@@ -254,7 +279,7 @@ function SearchPalette({ spaceId }: { spaceId: string }) {
               isSearching && selected ? `${listId}-${selected}` : undefined
             }
             autoComplete="off"
-            placeholder="Search tasks, notes, and topics..."
+            placeholder="Search tasks, notes, topics, and comments..."
             className="h-13 w-full bg-transparent text-[15px] text-content outline-none placeholder:text-content-tinted/60"
           />
         </div>
@@ -280,6 +305,7 @@ function SearchPalette({ spaceId }: { spaceId: string }) {
                 aria-selected={hitId(hit) === selected}
                 aria-disabled={!canSelect}
                 data-selected={hitId(hit) === selected}
+                data-search-hit={hit.type}
                 onPointerMove={() => {
                   if (canSelect) setSelectedId(hitId(hit));
                 }}
@@ -290,11 +316,7 @@ function SearchPalette({ spaceId }: { spaceId: string }) {
                   hit={hit}
                   query={deferredQuery}
                   project={projects[hitSectionId(hit) ?? ""]}
-                  mindmapTitle={
-                    hit.type === "mindmapNode"
-                      ? mindmapTitles.get(hit.node.mindmapId)
-                      : undefined
-                  }
+                  mindmapTitle={mindmapTitles.get(hitMindmapId(hit) ?? "")}
                 />
               </div>
             ))}
@@ -327,7 +349,41 @@ const hitSectionId = (hit: SearchHit) =>
     ? hit.task.projectSectionId
     : hit.type === "note"
       ? hit.note.projectSectionId
-      : undefined;
+      : hit.type === "template"
+        ? hit.template.projectSectionId
+        : undefined;
+
+const hitText = (hit: SearchHit) => {
+  switch (hit.type) {
+    case "task":
+      return plainTitle(hit.task.title);
+    case "note":
+      return plainTitle(hit.note.title);
+    case "template":
+      return plainTitle(hit.template.title);
+    case "comment":
+      return richTextMarkdownToPlainText(hit.comment.content, "content")
+        .replace(/\s+/g, " ")
+        .trim();
+    case "mindmapNode":
+      return plainTitle(hit.node.title);
+  }
+};
+
+const hitSensitive = (hit: SearchHit) => {
+  switch (hit.type) {
+    case "task":
+      return hit.task.sensitive;
+    case "note":
+      return hit.note.sensitive;
+    case "template":
+      return hit.template.sensitive;
+    case "comment":
+      return hit.parent.sensitive;
+    case "mindmapNode":
+      return hit.node.sensitive;
+  }
+};
 
 function Keycap({ children }: { children: React.ReactNode }) {
   return (
@@ -353,6 +409,10 @@ function HitRow({
   const icon =
     hit.type === "mindmapNode" ? (
       <Network className={iconClass} />
+    ) : hit.type === "comment" ? (
+      <MessageSquare className={iconClass} />
+    ) : hit.type === "template" ? (
+      <Repeat className={iconClass} />
     ) : hit.type === "note" ? (
       <StickyNote className={iconClass} />
     ) : done ? (
@@ -360,12 +420,6 @@ function HitRow({
     ) : (
       <Circle className={iconClass} />
     );
-  const title =
-    hit.type === "task"
-      ? hit.task.title
-      : hit.type === "note"
-        ? hit.note.title
-        : hit.node.title;
 
   return (
     <>
@@ -373,17 +427,11 @@ function HitRow({
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <Sensitive
           id={hitId(hit)}
-          sensitive={
-            hit.type === "task"
-              ? hit.task.sensitive
-              : hit.type === "note"
-                ? hit.note.sensitive
-                : hit.node.sensitive
-          }
+          sensitive={hitSensitive(hit)}
           className="truncate"
         >
           <Title
-            title={title}
+            text={hitText(hit)}
             query={query}
             fallback={
               hit.type === "mindmapNode" ? "Untitled topic" : "Untitled"
@@ -392,7 +440,15 @@ function HitRow({
           />
         </Sensitive>
         <span className="flex min-w-0 items-center gap-1.5 text-xs text-content-tinted">
-          {hit.type === "mindmapNode" ? (
+          {hit.type === "comment" ? (
+            <span className="truncate">
+              on{" "}
+              {hit.parent.sensitive
+                ? "a private item"
+                : plainTitle(hit.parent.title) || "Untitled"}
+              {mindmapTitle && ` · ${mindmapTitle}`}
+            </span>
+          ) : hit.type === "mindmapNode" ? (
             <>
               <Network className="h-3 w-3 shrink-0" />
               <span className="truncate">{mindmapTitle}</span>
@@ -414,17 +470,16 @@ function HitRow({
 }
 
 function Title({
-  title,
+  text,
   query,
   fallback,
   done,
 }: {
-  title: string;
+  text: string;
   query: string;
   fallback: string;
   done: boolean;
 }) {
-  const text = plainTitle(title);
   let offset = 0;
   const segments = searchHighlights(text, query).map((segment) => {
     const start = offset;

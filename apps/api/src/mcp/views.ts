@@ -11,6 +11,12 @@ import {
   decodeTrashedTask,
   listScheduledTasks,
   memberProfiles,
+  mindmapNodesTable,
+  mindmapNodeType,
+  mindmapsWithTitles,
+  mindmapsWithTitlesByIds,
+  mindmapTree,
+  externalEventOccurrencesInRange,
   noteType,
   notesTable,
   projectById,
@@ -24,11 +30,16 @@ import {
   stashEntriesTable,
   taskTemplatesTable,
   taskTemplateType,
+  type Project,
+  type SearchCommentParent,
   taskType,
   tasksByIds,
   tasksTable,
   trashedTasksTable,
   type ChecklistItem,
+  type ExternalEventOccurrence,
+  type MindmapNode,
+  type MindmapTreeNode,
   type Comment,
   type CommentParentType,
   type Note,
@@ -49,6 +60,8 @@ const projectViewItemLimit = 500;
 const agendaListLimit = 100;
 const doneTasksPerSection = 20;
 export const trashPageMax = 100;
+const templateListLimit = 100;
+const mindmapNodeLimit = 500;
 export const agendaMaxDays = 62;
 
 const idsArg = { ids: v.array(v.string()) };
@@ -226,7 +239,9 @@ const itemsByIds = selector({
   name: "mcpItemsByIds",
   args: idsArg,
   handler: function* ({ ids }) {
-    if (ids.length === 0) return { tasks: [], templates: [], notes: [] };
+    if (ids.length === 0) {
+      return { tasks: [], templates: [], notes: [], topics: [] };
+    }
     const tasks = yield* selectFrom(tasksTable, "byId").where((q) =>
       ids.map((id) => q.eq("id", id)),
     );
@@ -236,7 +251,22 @@ const itemsByIds = selector({
     const notes = yield* selectFrom(notesTable, "byId").where((q) =>
       ids.map((id) => q.eq("id", id)),
     );
-    return { tasks, templates, notes };
+    // Task and note nodes show their item; only topics have details.
+    const topics = (
+      (yield* selectFrom(mindmapNodesTable, "byId").where((q) =>
+        ids.map((id) => q.eq("id", id)),
+      )) as MindmapNode[]
+    ).filter((node) => node.taskId === null && node.noteId === undefined);
+    return { tasks, templates, notes, topics };
+  },
+});
+
+// Templates are a small collection; one more than the limit says "more".
+const templatesPage = selector({
+  name: "mcpTemplatesPage",
+  args: { limit: v.number() },
+  handler: function* ({ limit }) {
+    return yield* selectFrom(taskTemplatesTable, "byIds").limit(limit + 1);
   },
 });
 
@@ -350,6 +380,12 @@ function itemTitle(markdown: string) {
 
 function utcMinute(timestamp: number) {
   return `${new Date(timestamp).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+}
+
+const colorPart = ({ color }: Project) => (color ? ` · color ${color}` : "");
+
+function utcDate(timestamp: number) {
+  return new Date(timestamp).toISOString().slice(0, 10);
 }
 
 function weekday(date: string) {
@@ -486,6 +522,7 @@ function taskLine(
   if (task.templateId) parts.push(`from template (${task.templateId})`);
   if (task.state === "done")
     parts.push(`done ${utcMinute(task.lastToggledAt)}`);
+  parts.push(`created ${utcDate(task.createdAt)}`);
   const location = context.locations.get(task.projectSectionId);
   if (location) parts.push(`in ${location}`);
   parts.push(...creatorParts(task, context.creators));
@@ -499,10 +536,23 @@ function noteLine(
 ) {
   return [
     `- note: ${itemTitle(note.title)} (${note.id})`,
+    ...(note.sensitive ? ["sensitive"] : []),
     ...detailParts(note, context),
+    `created ${utcDate(note.createdAt)}`,
     ...(location ? [`in ${location}`] : []),
     ...creatorParts(note, context.creators),
   ].join(" · ");
+}
+
+function templateParts(template: TaskTemplate) {
+  return [
+    `repeats ${template.repeatRule}${template.time ? ` at ${template.time}` : ""}`,
+    ...(template.nature && template.nature !== "unknown"
+      ? [template.nature]
+      : []),
+    ...(template.durationMinutes ? [`${template.durationMinutes}m`] : []),
+    ...(template.sensitive ? ["sensitive"] : []),
+  ];
 }
 
 function templateLine(
@@ -512,7 +562,7 @@ function templateLine(
 ) {
   return [
     `- template: ${itemTitle(template.title)} (${template.id})`,
-    `repeats ${template.repeatRule}`,
+    ...templateParts(template),
     ...detailParts(template, context),
     ...(location ? [`in ${location}`] : []),
     ...creatorParts(template, context.creators),
@@ -522,6 +572,88 @@ function templateLine(
 const commentedAs =
   (parentType: CommentParentType) =>
   ({ id }: { id: string }): CommentedItem => ({ parentType, parentId: id });
+
+function nextDate(date: string) {
+  const day = new Date(`${date}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + 1);
+  return day.toISOString().slice(0, 10);
+}
+
+function zonedParts(ms: number, timeZone: string) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    })
+      .formatToParts(ms)
+      .map((part) => [part.type, part.value]),
+  );
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    time: `${parts.hour}:${parts.minute}`,
+    asUtcMs: Date.UTC(
+      Number(parts.year),
+      Number(parts.month) - 1,
+      Number(parts.day),
+      Number(parts.hour),
+      Number(parts.minute),
+      Number(parts.second),
+    ),
+  };
+}
+
+// Midnight of a date in a zone, as a UTC instant. Two passes settle the offset
+// around DST changes.
+function zonedMidnightMs(date: string, timeZone: string) {
+  const wall = Date.parse(`${date}T00:00:00Z`);
+  let guess = wall;
+  for (let pass = 0; pass < 2; pass++) {
+    guess = wall - (zonedParts(guess, timeZone).asUtcMs - guess);
+  }
+  return guess;
+}
+
+// The local date of an instant on the server, which is how all-day events are
+// placed (expandExternalEvent uses the process zone).
+function localDate(ms: number) {
+  const day = new Date(ms);
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+}
+
+function eventIsOnDay(
+  event: ExternalEventOccurrence,
+  date: string,
+  startMs: number,
+  endMs: number,
+) {
+  if (event.allDay) {
+    const last = event.endMs > event.startMs ? event.endMs - 1 : event.startMs;
+    return localDate(event.startMs) <= date && date <= localDate(last);
+  }
+  return (
+    event.startMs < endMs &&
+    (event.endMs > startMs || event.startMs === startMs)
+  );
+}
+
+function eventLine(event: ExternalEventOccurrence, timeZone: string) {
+  const when = event.allDay
+    ? "all day"
+    : `${zonedParts(event.startMs, timeZone).time}–${zonedParts(event.endMs, timeZone).time}`;
+  return [
+    `- event ${when}: ${oneLine(event.title) || "(no title)"}`,
+    ...(event.location ? [`at ${oneLine(event.location)}`] : []),
+    event.calendarName,
+    ...(event.status === "tentative" ? ["tentative"] : []),
+    ...(event.free ? ["free"] : []),
+  ].join(" · ");
+}
 
 function moreLine(hidden: number, hint: string) {
   return hidden > 0 ? [`- …${hidden} more (${hint})`] : [];
@@ -563,7 +695,7 @@ export async function renderProjects(db: SpaceDatabase) {
       0,
     );
     lines.push(
-      `${indent}- ${project.icon ? `${project.icon} ` : ""}${project.title} (${project.id})${project.isInbox ? " [inbox]" : ""} · ${todo} todo`,
+      `${indent}- ${project.icon ? `${project.icon} ` : ""}${project.title} (${project.id})${project.isInbox ? " [inbox]" : ""} · ${todo} todo${colorPart(project)}`,
     );
     for (const section of projectSections) {
       lines.push(
@@ -586,6 +718,46 @@ export async function renderProjects(db: SpaceDatabase) {
     pushProject(inbox, "");
   }
   pushNodes(tree, "");
+
+  const [templates, mindmaps] = await Promise.all([
+    selectAsync(db, {
+      selector: templatesPage,
+      args: { limit: templateListLimit },
+    }),
+    selectAsync(db, { selector: mindmapsWithTitles, args: {} }),
+  ]);
+  if (templates.length > 0) {
+    const shown = templates.slice(0, templateListLimit);
+    const context = await loadTaskContext(db, [], {
+      withLocations: false,
+      commented: shown.map(commentedAs(taskTemplateType)),
+    });
+    const locations = await loadLocations(db, [
+      ...new Set(shown.map((template) => template.projectSectionId)),
+    ]);
+    lines.push("", "Recurring templates:");
+    lines.push(
+      ...shown.map((template) =>
+        templateLine(
+          template,
+          context,
+          locations.get(template.projectSectionId),
+        ),
+      ),
+    );
+    if (templates.length > templateListLimit) {
+      lines.push(`- …more templates (get_project shows a project's templates)`);
+    }
+  }
+  if (mindmaps.length > 0) {
+    lines.push("", "Mindmaps (get_mindmap reads one):");
+    lines.push(
+      ...mindmaps.map(
+        ({ mindmap, title }) =>
+          `- mindmap: ${title || "Untitled"} (${mindmap.id})`,
+      ),
+    );
+  }
   return lines.join("\n");
 }
 
@@ -672,7 +844,7 @@ export async function renderProject(
   const doneCount = new Map(stats.map((stat) => [stat.id, stat.done]));
 
   const lines = [
-    `# ${project.title} (${project.id})${project.isInbox ? " [inbox]" : ""}`,
+    `# ${project.title} (${project.id})${project.isInbox ? " [inbox]" : ""}${colorPart(project)}`,
   ];
   let budget = projectViewItemLimit;
   for (const section of sections) {
@@ -713,14 +885,26 @@ export async function renderAgenda(
     includeOverdue,
     includeStash,
     includeDone,
+    includeEvents = true,
+    timeZone,
   }: {
     from: string;
     to: string;
     includeOverdue: boolean;
     includeStash: boolean;
     includeDone: boolean;
+    includeEvents?: boolean;
+    timeZone?: string;
   },
 ) {
+  const zone = timeZone ?? "UTC";
+  const dayStartMs = (date: string) => zonedMidnightMs(date, zone);
+  const events = includeEvents
+    ? await selectAsync(db, {
+        selector: externalEventOccurrencesInRange,
+        args: { fromMs: dayStartMs(from), toMs: dayStartMs(nextDate(to)) },
+      })
+    : [];
   const dailyLists = await selectAsync(db, {
     selector: dailyListsInDateRange,
     args: {
@@ -770,6 +954,13 @@ export async function renderAgenda(
   );
 
   const lines: string[] = [];
+  if (events.length > 0) {
+    lines.push(
+      timeZone
+        ? `Event times in ${timeZone}.`
+        : "Event times in UTC; pass timeZone for the user's local times.",
+    );
+  }
   if (includeOverdue) {
     lines.push(`## Overdue (scheduled before ${from})`);
     lines.push(...overdueTasks.map((task) => taskLine(task, context)));
@@ -795,7 +986,12 @@ export async function renderAgenda(
           .filter((entry) => entry.dailyListId === list.id)
           .flatMap((entry) => taskById.get(entry.taskId) ?? [])
       : [];
-    lines.push(`## ${date} ${weekday(date)}${tasks.length ? "" : " · free"}`);
+    const dayEvents = events.filter((event) =>
+      eventIsOnDay(event, date, dayStartMs(date), dayStartMs(nextDate(date))),
+    );
+    const free = tasks.length === 0 && dayEvents.every((event) => event.free);
+    lines.push(`## ${date} ${weekday(date)}${free ? " · free" : ""}`);
+    lines.push(...dayEvents.map((event) => eventLine(event, zone)));
     lines.push(...tasks.map((task) => taskLine(task, context)));
   }
 
@@ -821,34 +1017,72 @@ export async function renderSearch(
     selector: searchSpace,
     args: { query, limit },
   });
+  if (hits.length === 0) return "No matches.";
   const tasks = hits.flatMap((hit) => (hit.type === "task" ? [hit.task] : []));
   const notes = hits.flatMap((hit) => (hit.type === "note" ? [hit.note] : []));
+  const templates = hits.flatMap((hit) =>
+    hit.type === "template" ? [hit.template] : [],
+  );
   const context = await loadTaskContext(db, tasks, {
     withLocations: true,
-    commented: notes.map(commentedAs(noteType)),
+    commented: [
+      ...notes.map(commentedAs(noteType)),
+      ...templates.map(commentedAs(taskTemplateType)),
+    ],
   });
-  const noteLocations = await loadLocations(
-    db,
-    notes.map((note) => note.projectSectionId),
-  );
-  if (hits.length === 0) return "No matches.";
+  const itemLocations = await loadLocations(db, [
+    ...new Set([...notes, ...templates].map((item) => item.projectSectionId)),
+  ]);
   const lines = hits
     .map((hit) => {
-      if (hit.type === "task") return taskLine(hit.task, context);
-      if (hit.type === "note") {
-        return noteLine(
-          hit.note,
-          context,
-          noteLocations.get(hit.note.projectSectionId),
-        );
+      switch (hit.type) {
+        case "task":
+          return taskLine(hit.task, context);
+        case "note":
+          return noteLine(
+            hit.note,
+            context,
+            itemLocations.get(hit.note.projectSectionId),
+          );
+        case "template":
+          return templateLine(
+            hit.template,
+            context,
+            itemLocations.get(hit.template.projectSectionId),
+          );
+        case "comment":
+          return searchCommentLine(hit.comment, hit.parent, context.creators);
+        case "mindmapNode":
+          return `- mindmap topic: ${itemTitle(hit.node.title)} (${hit.node.id}) · mindmap ${hit.node.mindmapId}`;
       }
-      return `- mindmap topic: ${itemTitle(hit.node.title)} (${hit.node.id}) · mindmap ${hit.node.mindmapId}`;
     })
     .join("\n");
   // Search keeps only the best matches, so a full page may hide more.
   return hits.length < limit
     ? lines
     : `${lines}\n- …there may be more matches (raise limit, at most 50, or narrow the query)`;
+}
+
+const commentParentLabels: Record<CommentParentType, string> = {
+  task: "task",
+  note: "note",
+  template: "template",
+  mindmapNode: "mindmap topic",
+};
+
+function searchCommentLine(
+  comment: Comment,
+  parent: SearchCommentParent,
+  creators: Creators,
+) {
+  const text = oneLine(richTextMarkdownToPlainText(comment.content, "content"));
+  const excerpt = text.length > 120 ? `${text.slice(0, 120)}…` : text;
+  const on = `${commentParentLabels[parent.type]} ${itemTitle(parent.title)} (${parent.id})`;
+  return [
+    `- comment (${comment.id}) on ${on}: "${excerpt}"`,
+    ...(parent.mindmapId ? [`mindmap ${parent.mindmapId}`] : []),
+    ...commentAuthorParts(comment, creators),
+  ].join(" · ");
 }
 
 function checklistLines(items: ChecklistItem[]) {
@@ -901,11 +1135,19 @@ function contentLines(content: string | undefined) {
 }
 
 export async function renderItems(db: SpaceDatabase, ids: string[]) {
-  const { tasks, templates, notes } = await selectAsync(db, {
+  const { tasks, templates, notes, topics } = await selectAsync(db, {
     selector: itemsByIds,
     args: { ids },
   });
   const context = await loadTaskContext(db, tasks, { withLocations: true });
+  const topicMaps = new Map(
+    (
+      await selectAsync(db, {
+        selector: mindmapsWithTitlesByIds,
+        args: { ids: [...new Set(topics.map((topic) => topic.mindmapId))] },
+      })
+    ).map(({ mindmap, title }) => [mindmap.id, title]),
+  );
   const checklistItems = await selectAsync(db, {
     selector: checklistItemsOfParents,
     args: {
@@ -920,6 +1162,7 @@ export async function renderItems(db: SpaceDatabase, ids: string[]) {
     ...tasks.map(commentedAs(taskType)),
     ...templates.map(commentedAs(taskTemplateType)),
     ...notes.map(commentedAs(noteType)),
+    ...topics.map(commentedAs(mindmapNodeType)),
   ];
   const comments = await selectAsync(db, {
     selector: commentsOfItems,
@@ -952,7 +1195,10 @@ export async function renderItems(db: SpaceDatabase, ids: string[]) {
       [
         `### Recurring template: ${itemTitle(template.title)} (${template.id})`,
         withCreator(
-          `repeats ${template.repeatRule}${template.time ? ` at ${template.time}` : ""} · in ${locations.get(template.projectSectionId) ?? "?"}`,
+          [
+            ...templateParts(template),
+            `in ${locations.get(template.projectSectionId) ?? "?"}`,
+          ].join(" · "),
           template,
           context.creators,
         ),
@@ -976,6 +1222,24 @@ export async function renderItems(db: SpaceDatabase, ids: string[]) {
         ),
         ...contentLines(note.content),
         ...commentsOf(noteType, note.id),
+      ].join("\n"),
+    );
+  }
+  for (const topic of topics) {
+    blocks.set(
+      topic.id,
+      [
+        `### Mindmap topic: ${itemTitle(topic.title)} (${topic.id})`,
+        withCreator(
+          [
+            `on mindmap ${topicMaps.get(topic.mindmapId) ?? "?"} (${topic.mindmapId})`,
+            ...(topic.sensitive ? ["sensitive"] : []),
+          ].join(" · "),
+          topic,
+          context.creators,
+        ),
+        ...contentLines(topic.content),
+        ...commentsOf(mindmapNodeType, topic.id),
       ].join("\n"),
     );
   }
@@ -1078,4 +1342,97 @@ export async function renderTrash(
     );
   }
   return lines.join("\n");
+}
+
+// Depth-first from the center topic over the repaired tree, as the apps and
+// v1 show it. Task and note lines lead with the item's ID so item tools work;
+// `node <id>` is what mindmap tools take.
+export async function renderMindmap(db: SpaceDatabase, mindmapId: string) {
+  const tree = await selectAsync(db, {
+    selector: mindmapTree,
+    args: { mindmapId },
+  });
+  if (!tree) throw new ResourceNotFoundError("Mindmap");
+
+  const all: MindmapTreeNode[] = [];
+  const collect = (nodes: MindmapTreeNode[]) => {
+    for (const node of nodes) {
+      all.push(node);
+      collect(node.children);
+    }
+  };
+  collect(tree.branches);
+  collect(tree.floating);
+  const tasks = all.flatMap((node) => node.task ?? []);
+  const notes = all.flatMap((node) => node.note ?? []);
+  const topics = [
+    tree.root,
+    ...all.flatMap((node) => (node.task || node.note ? [] : [node.node])),
+  ];
+  const context = await loadTaskContext(db, tasks, {
+    withLocations: true,
+    commented: [
+      ...notes.map(commentedAs(noteType)),
+      ...topics.map(commentedAs(mindmapNodeType)),
+    ],
+  });
+  const noteLocations = await loadLocations(db, [
+    ...new Set(notes.map((note) => note.projectSectionId)),
+  ]);
+
+  const topicLine = (node: MindmapNode, label: string) =>
+    [
+      `- ${label}${itemTitle(node.title) || "(empty)"} (${node.id})`,
+      ...(node.sensitive ? ["sensitive"] : []),
+      ...detailParts(node, context),
+      ...creatorParts(node, context.creators),
+    ].join(" · ");
+  const lineOf = ({ node, task, note }: MindmapTreeNode, label: string) => {
+    const line = task
+      ? `${taskLine(task, context)} · node ${node.id}`
+      : note
+        ? `${noteLine(note, context, noteLocations.get(note.projectSectionId))} · node ${node.id}`
+        : topicLine(node, label);
+    return node.collapsed ? `${line} · collapsed` : line;
+  };
+
+  const lines = [
+    `# Mindmap: ${tree.mindmap.title || itemTitle(tree.root.title) || "Untitled"} (${tree.mindmap.id})`,
+    `${topicLine(tree.root, "")} · center`,
+  ];
+  let budget = mindmapNodeLimit;
+  const visit = (nodes: MindmapTreeNode[], indent: string, label: string) => {
+    for (const node of nodes) {
+      if (budget <= 0) return;
+      budget -= 1;
+      lines.push(`${indent}${lineOf(node, label)}`);
+      visit(node.children, `${indent}  `, "topic: ");
+    }
+  };
+  visit(tree.branches, "  ", "topic: ");
+  visit(tree.floating, "", "floating topic: ");
+  lines.push(
+    ...moreLine(
+      all.length - (mindmapNodeLimit - Math.max(budget, 0)),
+      "the map is cut off here; open it in the app",
+    ),
+  );
+  return lines.join("\n");
+}
+
+export async function renderStash(db: SpaceDatabase) {
+  const stash = await selectAsync(db, {
+    selector: stashTodoPage,
+    args: { limit: agendaListLimit },
+  });
+  const context = await loadTaskContext(db, stash.tasks, {
+    withLocations: true,
+  });
+  return [
+    "## Stash",
+    ...stash.tasks.map((task) => taskLine(task, context)),
+    ...(stash.hasMore
+      ? [`- …more stash tasks after the first ${agendaListLimit}`]
+      : []),
+  ].join("\n");
 }

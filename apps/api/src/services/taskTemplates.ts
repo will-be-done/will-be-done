@@ -31,7 +31,7 @@ export interface TaskTemplateUpdates {
   durationMinutes?: number | null;
 }
 
-const replaceTaskTemplate = action({
+export const replaceTaskTemplate = action({
   name: "replaceApiTaskTemplate",
   args: { template: taskTemplatesTable.v() },
   handler: function* ({ template }) {

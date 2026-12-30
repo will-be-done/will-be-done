@@ -4,6 +4,7 @@ import { asyncDispatch } from "@will-be-done/hyperdb";
 import { z } from "zod";
 import {
   DurationMinutesSchema,
+  ProjectColorSchema,
   RepeatRuleSchema,
   TaskTimeSchema,
 } from "../http/schemas";
@@ -19,29 +20,38 @@ import {
 import {
   addChecklistItems,
   addComments,
+  addMindmapNodes,
   changeSchedules,
   convertItems,
   createFolderWithProjects,
+  createMindmapWithNodes,
   createNotes,
   createProjectWithTasks,
   createSections,
   createTasks,
+  createTemplates,
   deleteChecklistItems,
   deleteComments,
   deleteFolders,
   deleteItems,
+  deleteMindmapNodesOrMaps,
   deleteProjects,
   deleteSections,
   moveItems,
+  reorderItems,
   restoreTrash,
   updateChecklistItems,
   updateComments,
   updateFolders,
+  updateMindmapNodes,
   updateNotes,
   updateProjects,
   updateSections,
   updateTasks,
+  updateTemplates,
+  type ReorderedList,
 } from "./bulk";
+import { registerPrompts } from "./prompts";
 import { openSpace, type McpCaller, type SpaceDatabase } from "./space";
 import {
   agendaMaxDays,
@@ -49,9 +59,11 @@ import {
   itemLinesById,
   renderItemLines,
   renderItems,
+  renderMindmap,
   renderProject,
   renderProjects,
   renderSearch,
+  renderStash,
   renderTasks,
   renderTrash,
   trashPageMax,
@@ -67,11 +79,13 @@ const instructions = `Will Be Done is a task manager.
 - Stash: unscheduled tasks the user keeps at hand.
 - Comment: a dated remark on a task, note or template, with one level of replies. get_items shows them.
 - Trash: deleted tasks and notes stay there for 30 days. list_trash shows them; restore_trash brings them back.
+- Recurring template: generates a task on each date of its RFC 5545 repeat rule.
+- Mindmap: topics, tasks and notes in a tree around a central topic; list_projects lists maps, get_mindmap reads one.
 - convert_items turns a task, note or template into another kind under a new ID; use the new ID afterwards.
 Titles and descriptions are Markdown. Lines mark "description" and "N comments" when get_items has more to show.
 Read with list_projects, get_project, get_agenda, search and get_items; every line carries IDs you can pass to write tools.
 Write tools take arrays: put every change of one request into a single call. A batch is all or nothing.
-Dates are the user's local dates; resolve "today" and "next week" yourself before calling.`;
+Dates are the user's local dates; resolve "today" and "next week" yourself before calling. Pass the user's IANA time zone to get_agenda so calendar events land on the right days.`;
 
 const spaceIdField = {
   spaceId: z
@@ -85,7 +99,19 @@ const NatureSchema = z
   .describe("red: must do, green: nice to do");
 const SensitiveSchema = z
   .boolean()
-  .describe("Blurred in the apps until clicked, for private tasks");
+  .describe("Blurred in the apps until clicked, for private items");
+
+const TimeZoneSchema = z
+  .string()
+  .refine((zone) => {
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: zone });
+      return true;
+    } catch {
+      return false;
+    }
+  }, "Expected an IANA time zone such as Europe/Berlin")
+  .describe("The user's IANA time zone, such as Europe/Berlin");
 
 const TitleSchema = z
   .string()
@@ -132,6 +158,23 @@ async function readBack(
     const created = ids.length ? ` (${ids.join(", ")})` : "";
     return `${done}${created}. The change is saved, but reading it back failed; do not repeat the call.`;
   }
+}
+
+async function renderList(db: SpaceDatabase, list: ReorderedList) {
+  if (list.kind === "section") {
+    return renderProject(db, list.projectId, {
+      page: { sectionId: list.sectionId, offset: 0 },
+    });
+  }
+  if (list.kind === "stash") return renderStash(db);
+  return renderAgenda(db, {
+    from: list.date,
+    to: list.date,
+    includeOverdue: false,
+    includeStash: false,
+    includeDone: false,
+    includeEvents: false,
+  });
 }
 
 function toolError(error: unknown): CallToolResult {
@@ -181,7 +224,7 @@ export function createMcpServer(caller: McpCaller) {
     {
       title: "List projects",
       description:
-        "All projects with their sections and todo counts. Start here to find project and section IDs.",
+        "All projects with their sections and todo counts, then recurring templates and mindmaps. Start here to find project, section, template and mindmap IDs.",
       inputSchema: spaceIdField,
       annotations: readOnly,
     },
@@ -223,7 +266,7 @@ export function createMcpServer(caller: McpCaller) {
     "get_agenda",
     {
       title: "Get agenda",
-      description: `Tasks scheduled on each day of a date range (at most ${agendaMaxDays} days), plus overdue todo tasks scheduled before \`from\` and the stash. Use it for any question about days, weeks or planning.`,
+      description: `Calendar events and tasks scheduled on each day of a date range (at most ${agendaMaxDays} days), plus overdue todo tasks scheduled before \`from\` and the stash. Use it for any question about days, weeks or planning.`,
       inputSchema: {
         ...spaceIdField,
         from: DateSchema,
@@ -234,6 +277,11 @@ export function createMcpServer(caller: McpCaller) {
           .boolean()
           .default(false)
           .describe("Also show completed tasks on each day"),
+        includeEvents: z
+          .boolean()
+          .default(true)
+          .describe("Show events from the user's connected calendars"),
+        timeZone: TimeZoneSchema.optional(),
       },
       annotations: readOnly,
     },
@@ -255,7 +303,7 @@ export function createMcpServer(caller: McpCaller) {
     {
       title: "Search",
       description:
-        "Full-text search over task titles and descriptions, notes and mindmap topics. Matches word prefixes.",
+        "Full-text search over the titles and descriptions of tasks, notes, recurring templates and mindmap topics, and over comments. Matches word prefixes. A comment line names the item it is on.",
       inputSchema: {
         ...spaceIdField,
         query: z.string().trim().min(1),
@@ -272,7 +320,7 @@ export function createMcpServer(caller: McpCaller) {
     {
       title: "Get items",
       description:
-        "Full details of tasks, notes or recurring templates by ID: description, checklist items and comments.",
+        "Full details of tasks, notes, recurring templates or mindmap topics by ID: description, checklist items and comments.",
       inputSchema: {
         ...spaceIdField,
         ids: z.array(z.string()).min(1).max(50),
@@ -409,6 +457,7 @@ export function createMcpServer(caller: McpCaller) {
             z.object({
               title: TitleSchema,
               content: ContentSchema.optional(),
+              sensitive: SensitiveSchema.optional(),
               sectionId: z.string().optional(),
             }),
           )
@@ -437,7 +486,7 @@ export function createMcpServer(caller: McpCaller) {
     {
       title: "Update notes",
       description:
-        "Change the title or description of up to 100 notes in one call. content: null clears the description.",
+        "Change the title, description or sensitive flag of up to 100 notes in one call. content: null clears the description.",
       inputSchema: {
         ...spaceIdField,
         updates: z
@@ -446,6 +495,7 @@ export function createMcpServer(caller: McpCaller) {
               id: z.string(),
               title: TitleSchema.optional(),
               content: ContentSchema.nullable().optional(),
+              sensitive: SensitiveSchema.optional(),
             }),
           )
           .min(1)
@@ -493,6 +543,142 @@ export function createMcpServer(caller: McpCaller) {
             renderItemLines(
               db,
               moves.map((move) => move.id),
+            ),
+          );
+        },
+        writeCall,
+      ),
+  );
+
+  server.registerTool(
+    "reorder_items",
+    {
+      title: "Reorder items",
+      description:
+        "Put up to 100 items at a position in one call: in their section (tasks, notes, templates), in their task's day, or in the stash. afterId: null puts it first. Completed tasks keep their completion order.",
+      inputSchema: {
+        ...spaceIdField,
+        moves: z
+          .array(
+            z.object({
+              id: z.string(),
+              afterId: z
+                .string()
+                .nullable()
+                .describe("The item to place it after, in the same list"),
+              in: z
+                .enum(["section", "day", "stash"])
+                .default("section")
+                .describe("day: the date the task is scheduled on"),
+            }),
+          )
+          .min(1)
+          .max(maxBatch),
+      },
+      annotations: { ...write, idempotentHint: true },
+    },
+    ({ spaceId, moves }) =>
+      run(
+        spaceId,
+        async (db) => {
+          const lists = await asyncDispatch(db, reorderItems({ moves }));
+          return readBack(`Reordered ${moves.length} items`, async () =>
+            (await Promise.all(lists.map((list) => renderList(db, list)))).join(
+              "\n\n",
+            ),
+          );
+        },
+        writeCall,
+      ),
+  );
+
+  const TemplateFields = {
+    time: TaskTimeSchema.describe("Time of each generated task"),
+    nature: NatureSchema,
+    durationMinutes: DurationMinutesSchema,
+  };
+
+  server.registerTool(
+    "create_templates",
+    {
+      title: "Create recurring templates",
+      description:
+        "Create up to 100 recurring templates in one call, at the end of their sections (the inbox without sectionId). Each generates a task on every date of its repeat rule; due tasks appear from the next call.",
+      inputSchema: {
+        ...spaceIdField,
+        templates: z
+          .array(
+            z.object({
+              title: TitleSchema,
+              content: ContentSchema.optional(),
+              sectionId: z.string().optional(),
+              repeatRule: RepeatRuleSchema.describe(
+                "RFC 5545 recurrence rule, such as FREQ=WEEKLY;BYDAY=MO",
+              ),
+              time: TemplateFields.time.optional(),
+              nature: TemplateFields.nature.optional(),
+              durationMinutes: TemplateFields.durationMinutes.optional(),
+              sensitive: SensitiveSchema.optional(),
+              checklist: z.array(z.string().min(1)).max(50).optional(),
+            }),
+          )
+          .min(1)
+          .max(maxBatch),
+      },
+      annotations: write,
+    },
+    ({ spaceId, templates }) =>
+      run(
+        spaceId,
+        async (db) => {
+          const ids = await asyncDispatch(db, createTemplates({ templates }));
+          return readBack(
+            `Created ${ids.length} templates`,
+            () => renderItemLines(db, ids),
+            ids,
+          );
+        },
+        writeCall,
+      ),
+  );
+
+  server.registerTool(
+    "update_templates",
+    {
+      title: "Update recurring templates",
+      description:
+        "Change up to 100 recurring templates in one call: title, description, repeat rule, time, nature, duration, sensitive. null clears a field. Tasks already generated keep their values.",
+      inputSchema: {
+        ...spaceIdField,
+        updates: z
+          .array(
+            z.object({
+              id: z.string(),
+              title: TitleSchema.optional(),
+              content: ContentSchema.nullable().optional(),
+              repeatRule: RepeatRuleSchema.optional(),
+              time: TemplateFields.time.nullable().optional(),
+              nature: TemplateFields.nature.nullable().optional(),
+              durationMinutes: TemplateFields.durationMinutes
+                .nullable()
+                .optional(),
+              sensitive: SensitiveSchema.optional(),
+            }),
+          )
+          .min(1)
+          .max(maxBatch),
+      },
+      annotations: { ...write, idempotentHint: true },
+    },
+    ({ spaceId, updates }) =>
+      run(
+        spaceId,
+        async (db) => {
+          await asyncDispatch(db, updateTemplates({ updates }));
+          return readBack(`Updated ${updates.length} templates`, () =>
+            renderItemLines(
+              db,
+              updates.map((update) => update.id),
             ),
           );
         },
@@ -555,7 +741,7 @@ export function createMcpServer(caller: McpCaller) {
     {
       title: "Delete items",
       description:
-        "Move up to 100 tasks or notes to the trash, where the user can restore them. Recurring templates have no trash and are refused.",
+        "Move up to 100 tasks or notes to the trash, where the user can restore them. Recurring templates have no trash: they are deleted for good, and the tasks they generated stay.",
       inputSchema: {
         ...spaceIdField,
         ids: z.array(z.string()).min(1).max(maxBatch),
@@ -566,8 +752,20 @@ export function createMcpServer(caller: McpCaller) {
       run(
         spaceId,
         async (db) => {
-          await asyncDispatch(db, deleteItems({ ids }));
-          return `Moved ${ids.length} items to the trash. restore_trash with the same IDs undoes this.`;
+          const { trashed, deletedTemplates } = await asyncDispatch(
+            db,
+            deleteItems({ ids }),
+          );
+          return [
+            ...(trashed > 0
+              ? [
+                  `Moved ${trashed} items to the trash. restore_trash with the same IDs undoes this.`,
+                ]
+              : []),
+            ...(deletedTemplates > 0
+              ? [`Deleted ${deletedTemplates} templates for good.`]
+              : []),
+          ].join(" ");
         },
         writeCall,
       ),
@@ -743,7 +941,7 @@ export function createMcpServer(caller: McpCaller) {
     {
       title: "Add comments",
       description:
-        "Comment on up to 100 tasks, notes or recurring templates in one call. replyToId answers a comment on the same item; replies are one level deep.",
+        "Comment on up to 100 tasks, notes, recurring templates or mindmap topics in one call. replyToId answers a comment on the same item; replies are one level deep.",
       inputSchema: {
         ...spaceIdField,
         comments: z
@@ -822,6 +1020,7 @@ export function createMcpServer(caller: McpCaller) {
   const NewProjectFields = {
     title: z.string().trim().min(1),
     icon: z.string().optional().describe("An emoji"),
+    color: ProjectColorSchema.optional(),
     sections: z
       .array(
         z.object({
@@ -914,7 +1113,7 @@ export function createMcpServer(caller: McpCaller) {
     {
       title: "Update projects",
       description:
-        "Rename, change the icon of, or move up to 100 projects in one call.",
+        "Rename, change the icon or color of, or move up to 100 projects in one call.",
       inputSchema: {
         ...spaceIdField,
         updates: z
@@ -923,6 +1122,9 @@ export function createMcpServer(caller: McpCaller) {
               id: z.string(),
               title: z.string().trim().min(1).optional(),
               icon: z.string().optional().describe("An emoji"),
+              color: ProjectColorSchema.nullable()
+                .optional()
+                .describe("A preset name or #rrggbb; null clears it"),
               parentId: nullableParentId,
             }),
           )
@@ -1123,5 +1325,187 @@ export function createMcpServer(caller: McpCaller) {
       ),
   );
 
+  const NewNodeFields = {
+    title: TitleSchema.optional().describe("A topic's text"),
+    taskId: z.string().optional().describe("Place this task on the map"),
+    noteId: z.string().optional().describe("Place this note on the map"),
+    content: ContentSchema.optional().describe("A topic's description"),
+  };
+  type NodeDraft = z.infer<z.ZodObject<typeof NewNodeFields>> & {
+    children?: NodeDraft[];
+  };
+  const NodeSchema: z.ZodType<NodeDraft> = z.lazy(() =>
+    z.object({
+      ...NewNodeFields,
+      children: z.array(NodeSchema).max(maxBatch).optional(),
+    }),
+  );
+  const mindmapsReadBack = (db: SpaceDatabase, done: string, ids: string[]) =>
+    readBack(done, async () =>
+      (await Promise.all(ids.map((id) => renderMindmap(db, id)))).join("\n\n"),
+    );
+
+  server.registerTool(
+    "get_mindmap",
+    {
+      title: "Get mindmap",
+      description:
+        "A mindmap as an indented outline around its central topic. Task and note lines start with the item's ID for item tools; `node <id>` is the ID mindmap tools take. Topics' IDs are node IDs.",
+      inputSchema: { ...spaceIdField, mindmapId: z.string() },
+      annotations: readOnly,
+    },
+    ({ spaceId, mindmapId }) =>
+      run(spaceId, (db) => renderMindmap(db, mindmapId)),
+  );
+
+  server.registerTool(
+    "create_mindmap",
+    {
+      title: "Create mindmap",
+      description:
+        "Create a mindmap with its branches in one call. Each node is a topic (title), or places an existing task or note (taskId, noteId), with nested children.",
+      inputSchema: {
+        ...spaceIdField,
+        title: z.string().trim().min(1).describe("The map's name, plain text"),
+        nodes: z.array(NodeSchema).max(maxBatch).default([]),
+      },
+      annotations: write,
+    },
+    ({ spaceId, title, nodes }) =>
+      run(
+        spaceId,
+        async (db) => {
+          const id = await asyncDispatch(
+            db,
+            createMindmapWithNodes({ title, nodes }),
+          );
+          return mindmapsReadBack(db, "Created mindmap", [id]);
+        },
+        writeCall,
+      ),
+  );
+
+  server.registerTool(
+    "add_mindmap_nodes",
+    {
+      title: "Add mindmap nodes",
+      description:
+        "Add up to 100 topics, tasks or notes to mindmaps in one call, with nested children. parentId adds last under a node (a map ID adds a main branch); afterId adds after a sibling instead.",
+      inputSchema: {
+        ...spaceIdField,
+        nodes: z
+          .array(
+            z.object({
+              ...NewNodeFields,
+              parentId: z.string().optional(),
+              afterId: z.string().optional(),
+              children: z.array(NodeSchema).max(maxBatch).optional(),
+            }),
+          )
+          .min(1)
+          .max(maxBatch),
+      },
+      annotations: write,
+    },
+    ({ spaceId, nodes }) =>
+      run(
+        spaceId,
+        async (db) => {
+          const mindmapIds = await asyncDispatch(
+            db,
+            addMindmapNodes({ nodes }),
+          );
+          return mindmapsReadBack(
+            db,
+            `Added ${nodes.length} nodes`,
+            mindmapIds,
+          );
+        },
+        writeCall,
+      ),
+  );
+
+  server.registerTool(
+    "update_mindmap_nodes",
+    {
+      title: "Update mindmap nodes",
+      description:
+        "Change up to 100 mindmap nodes in one call: a topic's text, description or sensitive flag, a map's name (mindmapName on the map's ID), collapse or expand any node, or move a node with its subtree (parentId: last under that node; afterId: after that sibling). Task and note text is the item's; use update_tasks or update_notes.",
+      inputSchema: {
+        ...spaceIdField,
+        updates: z
+          .array(
+            z.object({
+              id: z.string().describe("Node ID"),
+              title: TitleSchema.optional(),
+              content: ContentSchema.nullable().optional(),
+              collapsed: z.boolean().optional(),
+              sensitive: SensitiveSchema.optional(),
+              mindmapName: z
+                .string()
+                .max(500)
+                .optional()
+                .describe(
+                  "Plain-text name of the map; only with the map's ID. Empty shows the central topic's text instead.",
+                ),
+              parentId: z.string().optional(),
+              afterId: z.string().optional(),
+            }),
+          )
+          .min(1)
+          .max(maxBatch),
+      },
+      annotations: { ...write, idempotentHint: true },
+    },
+    ({ spaceId, updates }) =>
+      run(
+        spaceId,
+        async (db) => {
+          const mindmapIds = await asyncDispatch(
+            db,
+            updateMindmapNodes({ updates }),
+          );
+          return mindmapsReadBack(
+            db,
+            `Updated ${updates.length} nodes`,
+            mindmapIds,
+          );
+        },
+        writeCall,
+      ),
+  );
+
+  server.registerTool(
+    "delete_mindmap_nodes",
+    {
+      title: "Delete mindmap nodes",
+      description:
+        "Remove up to 100 mindmap nodes with everything under them, for good. Tasks and notes stay in their projects. A mindmap's ID deletes the whole map.",
+      inputSchema: {
+        ...spaceIdField,
+        ids: z.array(z.string()).min(1).max(maxBatch),
+      },
+      annotations: { ...write, destructiveHint: true },
+    },
+    ({ spaceId, ids }) =>
+      run(
+        spaceId,
+        async (db) => {
+          const { nodes, mindmaps } = await asyncDispatch(
+            db,
+            deleteMindmapNodesOrMaps({ ids }),
+          );
+          return [
+            ...(nodes > 0
+              ? [`Removed ${nodes} nodes and their subtrees.`]
+              : []),
+            ...(mindmaps > 0 ? [`Deleted ${mindmaps} mindmaps.`] : []),
+          ].join(" ");
+        },
+        writeCall,
+      ),
+  );
+
+  registerPrompts(server);
   return server;
 }

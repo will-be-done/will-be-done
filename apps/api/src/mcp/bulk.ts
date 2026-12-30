@@ -7,23 +7,34 @@ import {
   convertTaskToNote,
   createNoteInSection,
   createTaskFromTemplate,
+  createTaskTemplate,
   createTaskTemplateFromTask,
   commentById,
   createComment,
   createItem,
+  createMindmap,
+  createMindmapNode,
   createProject,
   createProjectFolder,
   createProjectSection,
   createTaskInSection,
+  dailyEntriesTable,
   dailyEntryByTaskId,
   dailyListById,
+  deleteMindmap,
+  deleteMindmapNodes,
   deleteProjectFolders,
+  deleteTemplates,
   deleteProjects as deleteProjectRows,
   deleteProjectSections,
   deleteComments as deleteCommentRows,
   deleteItems as deleteChecklistRows,
   EmptyCommentError,
   inboxProjectSectionId,
+  isMindmapRoot,
+  mindmapNodeOrRootById,
+  mindmapNodeType,
+  moveMindmapNodes,
   moveProjectTreeNode,
   noteById,
   noteType,
@@ -38,6 +49,7 @@ import {
   scheduleTask,
   setChecklistItemState,
   setDailyEntryTime,
+  stashEntriesTable,
   stashEntryByTaskId,
   syncItemRichText,
   taskById,
@@ -51,14 +63,20 @@ import {
   trashTasks,
   updateProject,
   updateComment,
+  updateDailyEntry,
+  updateStashEntry,
   updateItem,
+  updateMindmap,
+  updateMindmapNode,
   updateNote,
   updateProjectFolder,
   updateProjectSection,
   updateTask,
   updateTemplate,
   type Comment,
+  type MindmapPlacement,
   type Note,
+  type ProjectColor,
   type ProjectSection,
   type Task,
   type TaskTemplate,
@@ -66,6 +84,7 @@ import {
 import { generateJitteredKeyBetween } from "fractional-indexing-jittered";
 import { action } from "../builders";
 import { BadRequestError } from "../services/errors";
+import { replaceTaskTemplate } from "../services/taskTemplates";
 import { replaceTask } from "../services/tasks";
 
 // Each tool dispatches one action for its whole batch, so a failing entry
@@ -122,6 +141,7 @@ export interface ItemMove {
 export interface NewProject {
   title: string;
   icon?: string;
+  color?: ProjectColor;
   // A folder or project to nest under; the top level when absent.
   parentId?: string;
   sections?: { title: string; tasks?: Omit<NewTask, "sectionId">[] }[];
@@ -137,6 +157,8 @@ export interface ProjectUpdate {
   id: string;
   title?: string;
   icon?: string;
+  // null clears it.
+  color?: ProjectColor | null;
   // null moves to the top level.
   parentId?: string | null;
 }
@@ -412,24 +434,36 @@ export const restoreTrash = action({
   },
 });
 
+// Tasks and notes go to the trash; templates have none and are deleted for
+// good, leaving the tasks they generated.
 export const deleteItems = action({
   name: "mcpDeleteItems",
   args: { ids: v.array(v.string()) },
-  handler: function* ({ ids }): ActionGenerator<void> {
+  handler: function* ({ ids }): ActionGenerator<{
+    trashed: number;
+    deletedTemplates: number;
+  }> {
     const taskIds: string[] = [];
     const noteIds: string[] = [];
+    const templateIds: string[] = [];
     for (const [index, id] of ids.entries()) {
-      const item = yield* requireItem(index, id);
-      if (item.kind === "template") {
-        throw new BatchEntryError(
-          index,
-          `${id} is a recurring template, which has no trash; delete it in the app`,
-        );
-      }
-      (item.kind === "task" ? taskIds : noteIds).push(id);
+      const { kind } = yield* requireItem(index, id);
+      (kind === "task"
+        ? taskIds
+        : kind === "note"
+          ? noteIds
+          : templateIds
+      ).push(id);
     }
     yield* trashTasks({ ids: taskIds });
     yield* trashNotes({ ids: noteIds });
+    if (templateIds.length > 0) {
+      yield* deleteTemplates({ taskTemplateIds: templateIds });
+    }
+    return {
+      trashed: taskIds.length + noteIds.length,
+      deletedTemplates: templateIds.length,
+    };
   },
 });
 
@@ -470,6 +504,7 @@ function* createOneProject(
     project: {
       title: draft.title,
       icon: draft.icon ?? "",
+      ...(draft.color === undefined ? {} : { color: draft.color }),
       parentId: draft.parentId ?? null,
     },
     position,
@@ -541,6 +576,7 @@ export const updateProjects = action({
       if (
         update.title === undefined &&
         update.icon === undefined &&
+        update.color === undefined &&
         update.parentId === undefined
       ) {
         throw new BatchEntryError(index, "nothing to change");
@@ -548,12 +584,17 @@ export const updateProjects = action({
       if (project.isInbox && update.parentId !== undefined) {
         throw new BatchEntryError(index, "the inbox cannot be moved");
       }
-      if (update.title !== undefined || update.icon !== undefined) {
+      if (
+        update.title !== undefined ||
+        update.icon !== undefined ||
+        update.color !== undefined
+      ) {
         yield* updateProject({
           id: project.id,
           project: {
             ...(update.title === undefined ? {} : { title: update.title }),
             ...(update.icon === undefined ? {} : { icon: update.icon }),
+            ...(update.color === undefined ? {} : { color: update.color }),
           },
         });
       }
@@ -601,7 +642,7 @@ function* trashSectionItems(index: number, sectionId: string, label: string) {
   if (template) {
     throw new BatchEntryError(
       index,
-      `${label} has recurring templates; move them with move_items or delete them in the app first`,
+      `${label} has recurring templates; move them with move_items or delete them with delete_items first`,
     );
   }
   const tasks = yield* selectFrom(
@@ -789,11 +830,16 @@ export const deleteFolders = action({
   },
 });
 
-// MCP reaches tasks, templates and notes; mindmap topics are not exposed.
+// Tasks, templates, notes and mindmap topics take comments; a task or note
+// node's comments are its item's.
 function* commentParentOf(index: number, itemId: string) {
   for (const parentType of [taskType, taskTemplateType, noteType] as const) {
     const parent = { parentType, parentId: itemId };
     if (yield* attachmentParentExists(parent)) return parent;
+  }
+  const node = yield* mindmapNodeOrRootById({ id: itemId });
+  if (node && node.taskId === null && node.noteId === undefined) {
+    return { parentType: mindmapNodeType, parentId: itemId } as const;
   }
   throw new BatchEntryError(index, `item ${itemId} not found`);
 }
@@ -881,6 +927,7 @@ export const deleteComments = action({
 export interface NewNote {
   title: string;
   content?: string;
+  sensitive?: boolean;
   sectionId?: string;
 }
 
@@ -888,6 +935,7 @@ export interface NoteUpdate {
   id: string;
   title?: string;
   content?: string | null;
+  sensitive?: boolean;
 }
 
 export const createNotes = action({
@@ -904,6 +952,7 @@ export const createNotes = action({
         noteAttrs: {
           title: draft.title,
           ...(draft.content === undefined ? {} : { content: draft.content }),
+          ...(draft.sensitive ? { sensitive: true } : {}),
         },
       });
       ids.push(note.id);
@@ -920,13 +969,20 @@ export const updateNotes = action({
       if (!(yield* noteById({ id: update.id }))) {
         throw new BatchEntryError(index, `note ${update.id} not found`);
       }
-      if (update.title === undefined && update.content === undefined) {
+      if (
+        update.title === undefined &&
+        update.content === undefined &&
+        update.sensitive === undefined
+      ) {
         throw new BatchEntryError(index, "nothing to change");
       }
       yield* updateNote({
         id: update.id,
         note: {
           ...(update.title === undefined ? {} : { title: update.title }),
+          ...(update.sensitive === undefined
+            ? {}
+            : { sensitive: update.sensitive }),
           ...(update.content === undefined
             ? {}
             : { content: update.content ?? "" }),
@@ -1073,5 +1129,576 @@ export const convertItems = action({
       converted.push({ from: conversion.id, to: id });
     }
     return converted;
+  },
+});
+
+export interface NewTemplate {
+  title: string;
+  content?: string;
+  sectionId?: string;
+  repeatRule: string;
+  time?: string;
+  nature?: Nature;
+  durationMinutes?: number;
+  sensitive?: boolean;
+  checklist?: string[];
+}
+
+export interface TemplateUpdate {
+  id: string;
+  title?: string;
+  content?: string | null;
+  repeatRule?: string;
+  time?: string | null;
+  nature?: Nature | null;
+  durationMinutes?: number | null;
+  sensitive?: boolean;
+}
+
+// Due tasks appear on the next call: openSpace generates them.
+export const createTemplates = action({
+  name: "mcpCreateTemplates",
+  args: { templates: v.array(v.pass<NewTemplate>()) },
+  handler: function* ({ templates }): ActionGenerator<string[]> {
+    const ids: string[] = [];
+    const now = Date.now();
+    for (const [index, draft] of templates.entries()) {
+      const sectionId = draft.sectionId ?? (yield* inboxProjectSectionId({}));
+      yield* requireSection(index, sectionId);
+      const template = yield* createTaskTemplate({
+        now,
+        template: {
+          title: draft.title,
+          projectSectionId: sectionId,
+          orderToken: generateJitteredKeyBetween(
+            yield* lastOrderTokenOfSection(sectionId, ""),
+            null,
+          ),
+          repeatRule: draft.repeatRule,
+          repeatRuleDtStart: now,
+          ...(draft.content === undefined ? {} : { content: draft.content }),
+          ...(draft.time === undefined ? {} : { time: draft.time }),
+          ...(draft.nature === undefined ? {} : { nature: draft.nature }),
+          ...(draft.durationMinutes === undefined
+            ? {}
+            : { durationMinutes: draft.durationMinutes }),
+          ...(draft.sensitive ? { sensitive: true } : {}),
+        },
+      });
+      for (const content of draft.checklist ?? []) {
+        yield* createItem({
+          item: {
+            parentType: taskTemplateType,
+            parentId: template.id,
+            content,
+          },
+        });
+      }
+      ids.push(template.id);
+    }
+    return ids;
+  },
+});
+
+export const updateTemplates = action({
+  name: "mcpUpdateTemplates",
+  args: { updates: v.array(v.pass<TemplateUpdate>()) },
+  handler: function* ({ updates }): ActionGenerator<void> {
+    for (const [index, update] of updates.entries()) {
+      const current = yield* taskTemplateById({ id: update.id });
+      if (!current) {
+        throw new BatchEntryError(index, `template ${update.id} not found`);
+      }
+      const { id: _, ...fields } = update;
+      if (Object.values(fields).every((value) => value === undefined)) {
+        throw new BatchEntryError(index, "nothing to change");
+      }
+      const proposed: TaskTemplate = {
+        ...current,
+        ...(update.title === undefined ? {} : { title: update.title }),
+        ...(typeof update.content === "string"
+          ? { content: update.content }
+          : {}),
+        ...(typeof update.nature === "string" ? { nature: update.nature } : {}),
+        ...(update.sensitive === undefined
+          ? {}
+          : { sensitive: update.sensitive }),
+        ...(update.repeatRule === undefined
+          ? {}
+          : { repeatRule: update.repeatRule }),
+        ...(update.time === undefined ? {} : { time: update.time }),
+        ...(update.durationMinutes === undefined
+          ? {}
+          : { durationMinutes: update.durationMinutes }),
+      };
+      if (update.content === null) delete proposed.content;
+      if (update.nature === null) delete proposed.nature;
+      yield* replaceTaskTemplate({
+        template: syncItemRichText(current, proposed),
+      });
+    }
+  },
+});
+
+export interface ItemReorder {
+  id: string;
+  // null puts the item first.
+  afterId: string | null;
+  in?: "section" | "day" | "stash";
+}
+
+export type ReorderedList =
+  | { kind: "section"; projectId: string; sectionId: string }
+  | { kind: "day"; date: string }
+  | { kind: "stash" };
+
+const firstOtherToken = <T extends { id: string; orderToken: string }>(
+  rows: T[],
+  movingId: string,
+) => rows.find((row) => row.id !== movingId)?.orderToken;
+
+// The token of the section's first item after `after` (null: from the top),
+// one bounded read per item table.
+function* sectionTokenAfter(
+  sectionId: string,
+  after: string | null,
+  movingId: string,
+) {
+  const tokens = [
+    firstOtherToken(
+      yield* selectFrom(tasksTable, "byProjectSectionIdOrderStates")
+        .where((q) => {
+          const base = q.eq("projectSectionId", sectionId).eq("state", "todo");
+          return after === null ? base : base.gt("orderToken", after);
+        })
+        .limit(2),
+      movingId,
+    ),
+    firstOtherToken(
+      yield* selectFrom(taskTemplatesTable, "byProjectSectionIdOrderStates")
+        .where((q) => {
+          const base = q.eq("projectSectionId", sectionId);
+          return after === null ? base : base.gt("orderToken", after);
+        })
+        .limit(2),
+      movingId,
+    ),
+    firstOtherToken(
+      yield* selectFrom(notesTable, "byProjectSectionIdOrder")
+        .where((q) => {
+          const base = q.eq("projectSectionId", sectionId);
+          return after === null ? base : base.gt("orderToken", after);
+        })
+        .limit(2),
+      movingId,
+    ),
+  ].filter((token) => token !== undefined);
+  return tokens.length === 0
+    ? null
+    : tokens.reduce((min, token) => (token < min ? token : min));
+}
+
+function* reorderInSection(
+  index: number,
+  item: FoundItem,
+  afterId: string | null,
+): ActionGenerator<ReorderedList> {
+  const row =
+    item.kind === "task"
+      ? item.task
+      : item.kind === "note"
+        ? item.note
+        : item.template;
+  if (item.kind === "task" && item.task.state === "done") {
+    throw new BatchEntryError(
+      index,
+      "completed tasks are ordered by completion and cannot be reordered",
+    );
+  }
+  let after: string | null = null;
+  if (afterId !== null) {
+    if (afterId === row.id) {
+      throw new BatchEntryError(index, "an item cannot go after itself");
+    }
+    const sibling = yield* requireItem(index, afterId);
+    const siblingRow =
+      sibling.kind === "task"
+        ? sibling.task
+        : sibling.kind === "note"
+          ? sibling.note
+          : sibling.template;
+    if (
+      siblingRow.projectSectionId !== row.projectSectionId ||
+      (sibling.kind === "task" && sibling.task.state === "done")
+    ) {
+      throw new BatchEntryError(
+        index,
+        `${afterId} is not a todo item of the same section`,
+      );
+    }
+    after = siblingRow.orderToken;
+  }
+  const orderToken = generateJitteredKeyBetween(
+    after,
+    yield* sectionTokenAfter(row.projectSectionId, after, row.id),
+  );
+  if (item.kind === "task") {
+    yield* updateTask({ id: row.id, task: { orderToken } });
+  } else if (item.kind === "note") {
+    yield* updateNote({ id: row.id, note: { orderToken } });
+  } else {
+    yield* updateTemplate({ id: row.id, template: { orderToken } });
+  }
+  const section = yield* projectSectionById({ id: row.projectSectionId });
+  return {
+    kind: "section",
+    projectId: section!.projectId,
+    sectionId: row.projectSectionId,
+  };
+}
+
+function* reorderInDay(
+  index: number,
+  taskId: string,
+  afterId: string | null,
+): ActionGenerator<ReorderedList> {
+  const entry = yield* dailyEntryByTaskId({ taskId });
+  if (!entry) throw new BatchEntryError(index, "task is not scheduled");
+  let after: string | null = null;
+  if (afterId !== null) {
+    const sibling = yield* dailyEntryByTaskId({ taskId: afterId });
+    if (
+      !sibling ||
+      sibling.dailyListId !== entry.dailyListId ||
+      afterId === taskId
+    ) {
+      throw new BatchEntryError(
+        index,
+        `${afterId} is not another task of the same day`,
+      );
+    }
+    after = sibling.orderToken;
+  }
+  const next = firstOtherToken(
+    yield* selectFrom(dailyEntriesTable, "byDailyListIdTokenOrdered")
+      .where((q) => {
+        const base = q.eq("dailyListId", entry.dailyListId);
+        return after === null ? base : base.gt("orderToken", after);
+      })
+      .limit(2),
+    entry.id,
+  );
+  yield* updateDailyEntry({
+    id: entry.id,
+    entry: { orderToken: generateJitteredKeyBetween(after, next ?? null) },
+  });
+  const list = yield* dailyListById({ id: entry.dailyListId });
+  return { kind: "day", date: list!.date };
+}
+
+function* reorderInStash(
+  index: number,
+  taskId: string,
+  afterId: string | null,
+): ActionGenerator<ReorderedList> {
+  const entry = yield* stashEntryByTaskId({ taskId });
+  if (!entry) throw new BatchEntryError(index, "task is not in the stash");
+  let after: string | null = null;
+  if (afterId !== null) {
+    const sibling = yield* stashEntryByTaskId({ taskId: afterId });
+    if (!sibling || afterId === taskId) {
+      throw new BatchEntryError(index, `${afterId} is not another stash task`);
+    }
+    after = sibling.orderToken;
+  }
+  const ordered = selectFrom(stashEntriesTable, "byTokenOrdered");
+  const next = firstOtherToken(
+    yield* (
+      after === null ? ordered : ordered.where((q) => q.gt("orderToken", after))
+    ).limit(2),
+    entry.id,
+  );
+  yield* updateStashEntry({
+    id: entry.id,
+    entry: { orderToken: generateJitteredKeyBetween(after, next ?? null) },
+  });
+  return { kind: "stash" };
+}
+
+// Returns each list touched once, in order, for the read-back.
+export const reorderItems = action({
+  name: "mcpReorderItems",
+  args: { moves: v.array(v.pass<ItemReorder>()) },
+  handler: function* ({ moves }): ActionGenerator<ReorderedList[]> {
+    const lists = new Map<string, ReorderedList>();
+    for (const [index, move] of moves.entries()) {
+      const where = move.in ?? "section";
+      let list: ReorderedList;
+      if (where === "section") {
+        list = yield* reorderInSection(
+          index,
+          yield* requireItem(index, move.id),
+          move.afterId,
+        );
+      } else {
+        yield* requireTask(index, move.id);
+        list =
+          where === "day"
+            ? yield* reorderInDay(index, move.id, move.afterId)
+            : yield* reorderInStash(index, move.id, move.afterId);
+      }
+      lists.set(JSON.stringify(list), list);
+    }
+    return [...lists.values()];
+  },
+});
+
+export interface NewMindmapNode {
+  // Exactly one of title, taskId, noteId.
+  title?: string;
+  taskId?: string;
+  noteId?: string;
+  content?: string;
+  children?: NewMindmapNode[];
+}
+
+export interface MindmapNodeAdd extends NewMindmapNode {
+  // A node or map ID to add under (last), or a sibling to add after.
+  parentId?: string;
+  afterId?: string;
+}
+
+export interface MindmapNodeUpdate {
+  id: string;
+  title?: string;
+  content?: string | null;
+  collapsed?: boolean;
+  sensitive?: boolean;
+  mindmapName?: string;
+  parentId?: string;
+  afterId?: string;
+}
+
+function placementOf(
+  entry: Entry,
+  { parentId, afterId }: { parentId?: string; afterId?: string },
+): MindmapPlacement {
+  if ((parentId === undefined) === (afterId === undefined)) {
+    throw new BatchEntryError(entry, "pass either parentId or afterId");
+  }
+  return afterId === undefined
+    ? { parentId: parentId!, position: "last" }
+    : { siblingId: afterId, edge: "after" };
+}
+
+function* requireMindmapNode(entry: Entry, id: string) {
+  const node = yield* mindmapNodeOrRootById({ id });
+  if (!node) throw new BatchEntryError(entry, `mindmap node ${id} not found`);
+  return node;
+}
+
+function* withMindmapError<T>(
+  entry: Entry,
+  write: ActionGenerator<T>,
+): ActionGenerator<T> {
+  try {
+    return yield* write;
+  } catch (error) {
+    if (error instanceof BatchEntryError) throw error;
+    throw new BatchEntryError(
+      entry,
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+}
+
+function* addMindmapNode(
+  entry: Entry,
+  mindmapId: string,
+  placement: MindmapPlacement,
+  draft: NewMindmapNode,
+): ActionGenerator<string> {
+  const kinds = [draft.title, draft.taskId, draft.noteId].filter(
+    (value) => value !== undefined,
+  );
+  if (kinds.length !== 1) {
+    throw new BatchEntryError(
+      entry,
+      "pass exactly one of title, taskId, noteId",
+    );
+  }
+  if (draft.content !== undefined && draft.title === undefined) {
+    throw new BatchEntryError(
+      entry,
+      "only topics have their own description; update the task or note instead",
+    );
+  }
+  const node = yield* withMindmapError(
+    entry,
+    createMindmapNode({
+      mindmapId,
+      placement,
+      ...(draft.title === undefined ? {} : { title: draft.title }),
+      ...(draft.taskId === undefined ? {} : { taskId: draft.taskId }),
+      ...(draft.noteId === undefined ? {} : { noteId: draft.noteId }),
+    }),
+  );
+  if (draft.content !== undefined) {
+    yield* updateMindmapNode({ id: node.id, node: { content: draft.content } });
+  }
+  const prefix =
+    typeof entry === "number" ? `Entry #${entry + 1}, ` : `${entry}, `;
+  for (const [index, child] of (draft.children ?? []).entries()) {
+    yield* addMindmapNode(
+      `${prefix}node #${index + 1}`,
+      mindmapId,
+      { parentId: node.id, position: "last" },
+      child,
+    );
+  }
+  return node.id;
+}
+
+export const createMindmapWithNodes = action({
+  name: "mcpCreateMindmap",
+  args: { title: v.string(), nodes: v.array(v.pass<NewMindmapNode>()) },
+  handler: function* ({ title, nodes }): ActionGenerator<string> {
+    const mindmap = yield* createMindmap({ title });
+    for (const [index, draft] of nodes.entries()) {
+      yield* addMindmapNode(
+        `node #${index + 1}`,
+        mindmap.id,
+        { parentId: mindmap.id, position: "last" },
+        draft,
+      );
+    }
+    return mindmap.id;
+  },
+});
+
+// Returns the maps touched, for the read-back.
+export const addMindmapNodes = action({
+  name: "mcpAddMindmapNodes",
+  args: { nodes: v.array(v.pass<MindmapNodeAdd>()) },
+  handler: function* ({ nodes }): ActionGenerator<string[]> {
+    const mindmapIds: string[] = [];
+    for (const [index, draft] of nodes.entries()) {
+      const placement = placementOf(index, draft);
+      const anchor = yield* requireMindmapNode(
+        index,
+        draft.afterId ?? draft.parentId!,
+      );
+      yield* addMindmapNode(index, anchor.mindmapId, placement, draft);
+      mindmapIds.push(anchor.mindmapId);
+    }
+    return [...new Set(mindmapIds)];
+  },
+});
+
+export const updateMindmapNodes = action({
+  name: "mcpUpdateMindmapNodes",
+  args: { updates: v.array(v.pass<MindmapNodeUpdate>()) },
+  handler: function* ({ updates }): ActionGenerator<string[]> {
+    const mindmapIds: string[] = [];
+    for (const [index, update] of updates.entries()) {
+      const node = yield* requireMindmapNode(index, update.id);
+      const isItem = node.taskId !== null || node.noteId !== undefined;
+      const isCenter = isMindmapRoot(node);
+      const moves =
+        update.parentId !== undefined || update.afterId !== undefined;
+      if (
+        update.title === undefined &&
+        update.content === undefined &&
+        update.collapsed === undefined &&
+        update.sensitive === undefined &&
+        update.mindmapName === undefined &&
+        !moves
+      ) {
+        throw new BatchEntryError(index, "nothing to change");
+      }
+      if (
+        isItem &&
+        (update.title !== undefined ||
+          update.content !== undefined ||
+          update.sensitive !== undefined)
+      ) {
+        throw new BatchEntryError(
+          index,
+          "this node shows a task or note; update the item instead",
+        );
+      }
+      if (isCenter && update.sensitive !== undefined) {
+        throw new BatchEntryError(
+          index,
+          "the central topic names the map and cannot be sensitive",
+        );
+      }
+      if (isCenter && moves) {
+        throw new BatchEntryError(index, "the central topic cannot move");
+      }
+      if (!isCenter && update.mindmapName !== undefined) {
+        throw new BatchEntryError(
+          index,
+          "mindmapName renames a map; pass the map's ID",
+        );
+      }
+      if (update.mindmapName !== undefined) {
+        yield* updateMindmap({
+          id: node.mindmapId,
+          mindmap: { title: update.mindmapName.trim() },
+        });
+      }
+      const fields = {
+        ...(update.title === undefined ? {} : { title: update.title }),
+        ...(update.content === undefined
+          ? {}
+          : { content: update.content ?? "" }),
+        ...(update.collapsed === undefined
+          ? {}
+          : { collapsed: update.collapsed }),
+        ...(update.sensitive === undefined
+          ? {}
+          : { sensitive: update.sensitive }),
+      };
+      if (Object.keys(fields).length > 0) {
+        yield* updateMindmapNode({ id: node.id, node: fields });
+      }
+      if (moves) {
+        const placement = placementOf(index, update);
+        const target = yield* requireMindmapNode(
+          index,
+          update.afterId ?? update.parentId!,
+        );
+        if (target.mindmapId !== node.mindmapId) {
+          throw new BatchEntryError(index, "nodes move within their map");
+        }
+        yield* withMindmapError(
+          index,
+          moveMindmapNodes({ ids: [node.id], placement }),
+        );
+      }
+      mindmapIds.push(node.mindmapId);
+    }
+    return [...new Set(mindmapIds)];
+  },
+});
+
+// A map's ID is its central topic's, so passing it deletes the whole map.
+export const deleteMindmapNodesOrMaps = action({
+  name: "mcpDeleteMindmapNodes",
+  args: { ids: v.array(v.string()) },
+  handler: function* ({ ids }): ActionGenerator<{
+    nodes: number;
+    mindmaps: number;
+  }> {
+    const nodeIds: string[] = [];
+    const mapIds: string[] = [];
+    for (const [index, id] of ids.entries()) {
+      const node = yield* requireMindmapNode(index, id);
+      (isMindmapRoot(node) ? mapIds : nodeIds).push(id);
+    }
+    yield* deleteMindmapNodes({ ids: nodeIds });
+    for (const id of mapIds) yield* deleteMindmap({ id });
+    return { nodes: nodeIds.length, mindmaps: mapIds.length };
   },
 });

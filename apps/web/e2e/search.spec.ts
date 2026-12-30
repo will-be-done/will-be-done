@@ -6,6 +6,7 @@ import {
   createTodayTask,
   openSpace,
   openTaskActions,
+  openTaskDetails,
   signupUser,
   taskItem,
   uniqueE2EName,
@@ -23,7 +24,7 @@ async function openSearchWithSlash(page: Page) {
 
 async function search(page: Page, query: string) {
   await searchDialog(page)
-    .getByPlaceholder("Search tasks, notes, and topics...")
+    .getByPlaceholder("Search tasks, notes, topics, and comments...")
     .fill(query);
 }
 
@@ -199,6 +200,42 @@ test("opens a note on its page", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/notes\/[^/?]+$/);
   await expect(page.getByTestId("task-title")).toHaveText("Packing list");
+});
+
+test("opens a template and a comment's task", async ({ page }) => {
+  const spaceName = uniqueE2EName("Search Comment Space");
+  await signupUser(page);
+  await createSpace(page, spaceName);
+  await openSpace(page, spaceName);
+  await createProject(page, uniqueE2EName("Search Comment Project"));
+  await createProjectTask(page, "Water the ferns");
+  await openTaskActions(page, "Water the ferns");
+  await page.getByRole("menuitem", { name: /convert to template/i }).click();
+  await page.getByRole("button", { name: "Ok" }).click();
+  await createProjectTask(page, "Book flights");
+  await openTaskDetails(page, "Book flights");
+  const comments = page.getByTestId("item-comments");
+  await comments.getByLabel("New comment").click();
+  await page.keyboard.type("Prefer a window seat");
+  await comments.getByRole("button", { name: "Comment" }).click();
+  await expect(comments.getByTestId("item-comment")).toHaveCount(1);
+  await goToToday(page);
+
+  await openSearchWithSlash(page);
+  await search(page, "window");
+  const comment = results(page).filter({ hasText: "Prefer a window seat" });
+  await expect(comment).toContainText("on Book flights");
+  await expect(comment.locator("strong")).toHaveText("window");
+  await comment.click();
+  await expect(page).toHaveURL(/\/tasks\/[^/?]+$/);
+  await expect(page.getByTestId("task-title")).toHaveText("Book flights");
+
+  await openSearchWithSlash(page);
+  await search(page, "ferns");
+  // The template, and the task it generated today.
+  await expect(results(page)).toHaveCount(2);
+  await results(page).and(page.locator('[data-search-hit="template"]')).click();
+  await expect(page).toHaveURL(/\/templates\/[^/?]+$/);
 });
 
 test("jumps to a topic on its mindmap", async ({ page }) => {

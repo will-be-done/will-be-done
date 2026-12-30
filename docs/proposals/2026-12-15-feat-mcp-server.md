@@ -10,16 +10,19 @@ my week" would take dozens. Shared spaces record `createdBy` and reserve
 ## Scope
 
 - `POST /api/mcp`, stateless, authenticated with a registered agent's token
-  (design in `docs/mcp.md`). 30 tools: reads `list_projects`, `get_project`,
-  `get_agenda`, `search`, `get_items`, `list_trash`; item writes
-  `create_tasks`, `update_tasks`, `schedule_tasks`, `create_notes`,
-  `update_notes`, `move_items`, `convert_items`, `delete_items`,
-  `restore_trash`; checklist writes `add_checklist_items`,
-  `update_checklist_items`, `delete_checklist_items`; comment writes
-  `add_comments`, `update_comments`, `delete_comments`; tree writes
-  `create_project`, `create_folder`, `update_projects`, `update_folders`,
-  `create_sections`, `update_sections`, `delete_projects`, `delete_sections`,
-  `delete_folders`.
+  (design in `docs/mcp.md`). 38 tools: reads `list_projects`, `get_project`,
+  `get_agenda`, `search`, `get_items`, `list_trash`, `get_mindmap`; item
+  writes `create_tasks`, `update_tasks`, `schedule_tasks`, `create_notes`,
+  `update_notes`, `create_templates`, `update_templates`, `move_items`,
+  `reorder_items`, `convert_items`, `delete_items`, `restore_trash`;
+  checklist writes `add_checklist_items`, `update_checklist_items`,
+  `delete_checklist_items`; comment writes `add_comments`, `update_comments`,
+  `delete_comments`; tree writes `create_project`, `create_folder`,
+  `update_projects`, `update_folders`, `create_sections`, `update_sections`,
+  `delete_projects`, `delete_sections`, `delete_folders`; mindmap writes
+  `create_mindmap`, `add_mindmap_nodes`, `update_mindmap_nodes`,
+  `delete_mindmap_nodes`. Six prompts (`plan_day`, `plan_week`,
+  `weekly_review`, `triage_inbox`, `break_down_task`, `brainstorm_mindmap`).
 - Agents: an `agents` table; `createdByAgent` is set on every row MCP creates
   and shown in the details creator line ("You · via Claude") and in v1.
 - Settings: an "AI assistants" group on the tokens page.
@@ -27,8 +30,9 @@ my week" would take dozens. Shared spaces record `createdBy` and reserve
 
 Out of scope: OAuth connectors (added later as another way to register an
 agent), attributing edits and deletes, read-only agents and rate limits,
-renaming agents, colors and backgrounds, creating or editing templates and
-mindmaps through MCP, MCP prompts and resources. See Next.
+renaming agents, colors and backgrounds, MCP resources, duplicating items
+(the app has no duplicate, and `create_tasks` copies what matters). See
+Next.
 
 ## Decisions
 
@@ -77,9 +81,26 @@ mindmaps through MCP, MCP prompts and resources. See Next.
   conversation.
 - `move_items` moves done tasks and changes only their section. Reason: done
   tasks sort by completion; the app's move does the same.
+- Templates and mindmaps are listed in `list_projects`, not their own list
+  tools. Reason: both are small collections, and each tool costs context.
+- `delete_items` deletes templates for good. Reason: they have no trash, and
+  a separate tool would only repeat the ID list.
+- `reorder_items` places after an item, or first, in a section, a day or the
+  stash. Reason: one placement shape for every ordered list.
+- Mindmap writes take node IDs; a map ID is its central topic's, so
+  `delete_mindmap_nodes` deletes a map. Reason: one delete tool for both.
+- `get_agenda` shows calendar events and takes `timeZone`. Reason: events are
+  instants and the server doesn't know the user's zone.
 - `convert_items` needs `repeatRule` for a template and answers
   `old-id → new line`. Reason: conversion replaces the ID, and a template
   without a rule would repeat daily by surprise.
+- Task and note lines show `created <UTC date>`. Reason: reviews of stale
+  items need an age, and a date costs a few tokens.
+- `search` finds templates and comments
+  (`2026-12-30-feat-search-comments-templates.md`). Reason: what was said in
+  a thread is otherwise unreachable.
+- A map is renamed by `mindmapName` on its ID in `update_mindmap_nodes`, and
+  projects take `color`. Reason: fields on existing tools, not new tools.
 
 ## Surfaces
 
@@ -98,25 +119,11 @@ Gaps worth closing, roughly in order of how often an assistant would hit them:
 - OAuth connectors (Claude custom connectors, ChatGPT): dynamic client
   registration and consent, creating an agent and its tokens. Needs a public
   server URL.
-- Dates on task lines: `created` from `createdAt` (done lines already show
-  `done`). An "edited" date would come from the newest field clock in the
-  change record, a bounded extra read per view; add it if staleness reviews
-  need it.
-- Comments in `search`; the search index skips them today.
-- Templates: create and edit them directly (rule, time, nature, duration),
-  find them through `search`, and show their nature, time and duration.
-  Today one is made only by converting a task.
-- Duplicating items (`copyItems`).
-- Ordering: put a task at a position in a section, the daily list or the stash,
-  not only at the end.
-- Mindmaps: read a map as an outline, add topics, place tasks and notes,
-  comment on topics. Until then a mindmap topic found by `search` leads
-  nowhere.
-- Project color in `create_project` and `update_projects`.
-- Calendar events in `get_agenda`, so planning sees meetings.
+- An "edited" date on lines, from the newest field clock in the change
+  record: a bounded extra read per view; add it if staleness reviews need it.
+- Mindmaps: float topics at a point.
 - Files: list an item's attachments; attach text or images an assistant
   produces.
 - Agents: rename, limit to some spaces or to reading, rate limits, and an
   activity list of what an agent changed (edits and deletes are not attributed
   today).
-- MCP prompts such as "plan my week" or "weekly review".

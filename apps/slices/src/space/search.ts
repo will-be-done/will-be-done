@@ -18,6 +18,7 @@ import { uuidv7 } from "uuidv7";
 import { action, selector } from "../builders";
 import { richTextMarkdownToPlainText } from "../common/richText";
 import {
+  commentsTable,
   mindmapNodesTable,
   mindmapsTable,
   notesTable,
@@ -27,7 +28,10 @@ import {
   searchStatsTable,
   searchTokensTable,
   spaceMigrationsTable,
+  taskTemplatesTable,
   tasksTable,
+  type Comment,
+  type CommentParentType,
   type MindmapNode,
   type Note,
   type SearchDoc,
@@ -35,10 +39,11 @@ import {
   type SearchStats,
   type SearchToken,
   type Task,
+  type TaskTemplate,
 } from "./tables";
 
 // Bump to rebuild every replica's index after changing how text is tokenized.
-const searchIndexMigrationId = "search-index-v3";
+const searchIndexMigrationId = "search-index-v4";
 const searchStatsId = "all";
 const maxTokenLength = 64;
 const candidateLimit = 500;
@@ -324,8 +329,12 @@ const indexedTextOf = (
   table: TableDefinition,
   row: object,
 ): IndexedText | undefined => {
-  if (table === tasksTable || table === notesTable) {
-    const item = row as Task | Note;
+  if (
+    table === tasksTable ||
+    table === notesTable ||
+    table === taskTemplatesTable
+  ) {
+    const item = row as Task | Note | TaskTemplate;
     return {
       docType: item.type,
       id: item.id,
@@ -342,6 +351,16 @@ const indexedTextOf = (
       id: node.id,
       title: node.title,
       content: node.content ?? "",
+    };
+  }
+  if (table === commentsTable) {
+    // Content only: a match in an item's title outranks one in a comment.
+    const comment = row as Comment;
+    return {
+      docType: comment.type,
+      id: comment.id,
+      title: "",
+      content: comment.content,
     };
   }
   return undefined;
@@ -391,11 +410,38 @@ const emptyStats: SearchStats = {
   contentLength: 0,
 };
 
-const indexedTables: readonly TableDefinition[] = [
-  tasksTable,
-  notesTable,
-  mindmapNodesTable,
-];
+const tableOfDocType = {
+  task: tasksTable,
+  note: notesTable,
+  mindmapNode: mindmapNodesTable,
+  template: taskTemplatesTable,
+  comment: commentsTable,
+} as const satisfies Record<SearchDocType, TableDefinition>;
+const searchDocTypes = Object.keys(tableOfDocType) as SearchDocType[];
+const indexedTables: readonly TableDefinition[] = Object.values(tableOfDocType);
+
+// Every indexed table has a "byId" uniqhash and a "byIds" B-tree.
+type IndexedRow = { id: string };
+function* docRowsByIds(
+  docType: SearchDocType,
+  ids: string[],
+): SelectorGenerator<IndexedRow[]> {
+  if (ids.length === 0) return [];
+  const table = tableOfDocType[docType] as typeof tasksTable;
+  return yield* selectFrom(table, "byId").where((q) =>
+    ids.map((id) => q.eq("id", id)),
+  );
+}
+function* docRowsAfter(
+  docType: SearchDocType,
+  afterId: string,
+  limit: number,
+): SelectorGenerator<IndexedRow[]> {
+  const table = tableOfDocType[docType] as typeof tasksTable;
+  return yield* selectFrom(table, "byIds")
+    .where((q) => q.gt("id", afterId))
+    .limit(limit);
+}
 
 const textChangesOf = (table: TableDefinition, ops: readonly Op[]) =>
   ops.flatMap((op) => {
@@ -553,38 +599,14 @@ export const reindexSearchDocs = action({
   name: "reindexSearchDocs",
   args: { docs: v.array(searchDocRef) },
   handler: function* reindexSearchDocs({ docs }): ActionGenerator<void> {
-    const idsOf = (docType: SearchDocType) =>
-      docs.flatMap((doc) => (doc.docType === docType ? [doc.id] : []));
-    const taskIds = idsOf("task");
-    const noteIds = idsOf("note");
-    const nodeIds = idsOf("mindmapNode");
     const texts = new Map<string, IndexedText | undefined>();
-    const read = (table: TableDefinition, rows: { id: string }[]) => {
-      for (const row of rows) texts.set(row.id, indexedTextOf(table, row));
-    };
-    if (taskIds.length > 0) {
-      read(
-        tasksTable,
-        yield* selectFrom(tasksTable, "byId").where((q) =>
-          taskIds.map((id) => q.eq("id", id)),
-        ),
+    for (const docType of searchDocTypes) {
+      const ids = docs.flatMap((doc) =>
+        doc.docType === docType ? [doc.id] : [],
       );
-    }
-    if (noteIds.length > 0) {
-      read(
-        notesTable,
-        yield* selectFrom(notesTable, "byId").where((q) =>
-          noteIds.map((id) => q.eq("id", id)),
-        ),
-      );
-    }
-    if (nodeIds.length > 0) {
-      read(
-        mindmapNodesTable,
-        yield* selectFrom(mindmapNodesTable, "byId").where((q) =>
-          nodeIds.map((id) => q.eq("id", id)),
-        ),
-      );
+      for (const row of yield* docRowsByIds(docType, ids)) {
+        texts.set(row.id, indexedTextOf(tableOfDocType[docType], row));
+      }
     }
     yield* writeSearchIndex(
       [...new Set(docs.map(({ id }) => id))].map((id) => ({
@@ -674,11 +696,7 @@ export const clearSearchIndexBatch = action({
 export const indexSearchBatch = action({
   name: "indexSearchBatch",
   args: {
-    docType: v.union(
-      v.literal("task"),
-      v.literal("note"),
-      v.literal("mindmapNode"),
-    ),
+    docType: searchDocType,
     afterId: v.string(),
     limit: v.number(),
   },
@@ -687,27 +705,8 @@ export const indexSearchBatch = action({
     afterId,
     limit,
   }): ActionGenerator<string | null> {
-    const [table, rows] =
-      docType === "task"
-        ? ([
-            tasksTable,
-            yield* selectFrom(tasksTable, "byIds")
-              .where((q) => q.gt("id", afterId))
-              .limit(limit),
-          ] as const)
-        : docType === "note"
-          ? ([
-              notesTable,
-              yield* selectFrom(notesTable, "byIds")
-                .where((q) => q.gt("id", afterId))
-                .limit(limit),
-            ] as const)
-          : ([
-              mindmapNodesTable,
-              yield* selectFrom(mindmapNodesTable, "byIds")
-                .where((q) => q.gt("id", afterId))
-                .limit(limit),
-            ] as const);
+    const table = tableOfDocType[docType];
+    const rows = yield* docRowsAfter(docType, afterId, limit);
     yield* applySearchIndexOps(
       table,
       rows.map((row) => ({ type: "insert", table, newValue: row }) as Op),
@@ -731,7 +730,7 @@ export async function rebuildSearchIndex(
       clearSearchIndexBatch({ limit: batchSize }),
     );
   }
-  for (const docType of ["task", "note", "mindmapNode"] as const) {
+  for (const docType of searchDocTypes) {
     let afterId: string | null = "";
     while (afterId !== null) {
       afterId = await asyncDispatch(
@@ -771,10 +770,21 @@ export async function migrateSearchIndex(db: HyperDB) {
   await asyncDispatch(db, markSearchIndexMigrated({}));
 }
 
+// What a comment hit opens: its item, or a topic on its map.
+export type SearchCommentParent = {
+  type: CommentParentType;
+  id: string;
+  title: string;
+  sensitive: boolean;
+  mindmapId?: string;
+};
+
 export type SearchHit =
   | { type: "task"; task: Task }
   | { type: "note"; note: Note }
-  | { type: "mindmapNode"; node: MindmapNode };
+  | { type: "template"; template: TaskTemplate }
+  | { type: "mindmapNode"; node: MindmapNode }
+  | { type: "comment"; comment: Comment; parent: SearchCommentParent };
 
 const chunks = <T>(items: T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
@@ -797,8 +807,8 @@ const prefixWeight = (term: string, token: string) =>
   [...term].length / [...token].length;
 
 /**
- * Tasks, notes and mindmap topics containing every word of the query as a
- * word prefix, ranked by BM25F. Matches of the longest word are capped, so a
+ * Tasks, notes, templates, mindmap topics and comments containing every
+ * word of the query as a word prefix, ranked by BM25F. Matches of the longest word are capped, so a
  * very common prefix returns an incomplete set and approximate frequencies.
  */
 export const searchSpace = selector({
@@ -883,28 +893,48 @@ export const searchSpace = selector({
 
     const idsOf = (docType: SearchDocType) =>
       docs.flatMap((doc) => (doc.docType === docType ? [doc.id] : []));
-    const taskIds = idsOf("task");
-    const noteIds = idsOf("note");
-    const nodeIds = idsOf("mindmapNode");
-    const tasks =
-      taskIds.length > 0
-        ? yield* selectFrom(tasksTable, "byId").where((q) =>
-            taskIds.map((id) => q.eq("id", id)),
-          )
-        : [];
-    const notes =
-      noteIds.length > 0
-        ? yield* selectFrom(notesTable, "byId").where((q) =>
-            noteIds.map((id) => q.eq("id", id)),
-          )
-        : [];
-    const nodes =
-      nodeIds.length > 0
-        ? yield* selectFrom(mindmapNodesTable, "byId").where((q) =>
-            nodeIds.map((id) => q.eq("id", id)),
-          )
-        : [];
-    const mindmapIds = [...new Set(nodes.map((node) => node.mindmapId))];
+    const tasks = (yield* docRowsByIds("task", idsOf("task"))) as Task[];
+    const notes = (yield* docRowsByIds("note", idsOf("note"))) as Note[];
+    const templates = (yield* docRowsByIds(
+      "template",
+      idsOf("template"),
+    )) as TaskTemplate[];
+    const nodes = (yield* docRowsByIds(
+      "mindmapNode",
+      idsOf("mindmapNode"),
+    )) as MindmapNode[];
+    const comments = (yield* docRowsByIds(
+      "comment",
+      idsOf("comment"),
+    )) as Comment[];
+
+    // Comment parents, read per type; a comment whose parent is gone is left
+    // out, like a topic whose map is gone.
+    const parentIdsOf = (type: CommentParentType) => [
+      ...new Set(
+        comments.flatMap((c) => (c.parentType === type ? [c.parentId] : [])),
+      ),
+    ];
+    const parentTasks = (yield* docRowsByIds(
+      "task",
+      parentIdsOf("task"),
+    )) as Task[];
+    const parentNotes = (yield* docRowsByIds(
+      "note",
+      parentIdsOf("note"),
+    )) as Note[];
+    const parentTemplates = (yield* docRowsByIds(
+      "template",
+      parentIdsOf("template"),
+    )) as TaskTemplate[];
+    const parentNodes = (yield* docRowsByIds(
+      "mindmapNode",
+      parentIdsOf("mindmapNode"),
+    )) as MindmapNode[];
+
+    const mindmapIds = [
+      ...new Set([...nodes, ...parentNodes].map((node) => node.mindmapId)),
+    ];
     const mindmapIdSet = new Set(
       (mindmapIds.length > 0
         ? yield* selectFrom(mindmapsTable, "byId").where((q) =>
@@ -913,6 +943,36 @@ export const searchSpace = selector({
         : []
       ).map((mindmap) => mindmap.id),
     );
+    const parents = new Map<string, SearchCommentParent & { done: boolean }>();
+    for (const task of parentTasks) {
+      parents.set(task.id, {
+        type: "task",
+        id: task.id,
+        title: task.title,
+        sensitive: task.sensitive === true,
+        done: task.state === "done",
+      });
+    }
+    for (const item of [...parentNotes, ...parentTemplates]) {
+      parents.set(item.id, {
+        type: item.type,
+        id: item.id,
+        title: item.title,
+        sensitive: item.sensitive === true,
+        done: false,
+      });
+    }
+    for (const node of parentNodes) {
+      if (!mindmapIdSet.has(node.mindmapId)) continue;
+      parents.set(node.id, {
+        type: "mindmapNode",
+        id: node.id,
+        title: node.title,
+        sensitive: node.sensitive === true,
+        mindmapId: node.mindmapId,
+        done: false,
+      });
+    }
 
     const containsPhrases = (text: Pick<IndexedText, "title" | "content">) => {
       if (phrases.length === 0) return true;
@@ -936,6 +996,27 @@ export const searchSpace = selector({
         done: false,
         createdAt: note.createdAt,
       })),
+      ...templates.map((template) => ({
+        id: template.id,
+        hit: { type: "template", template } as const,
+        text: { title: template.title, content: template.content ?? "" },
+        done: false,
+        createdAt: template.createdAt,
+      })),
+      ...comments.flatMap((comment) => {
+        const parent = parents.get(comment.parentId);
+        if (!parent || parent.type !== comment.parentType) return [];
+        const { done, ...ref } = parent;
+        return [
+          {
+            id: comment.id,
+            hit: { type: "comment", comment, parent: ref } as const,
+            text: { title: "", content: comment.content },
+            done,
+            createdAt: comment.createdAt,
+          },
+        ];
+      }),
       ...nodes
         .filter((node) => mindmapIdSet.has(node.mindmapId))
         .map((node) => ({

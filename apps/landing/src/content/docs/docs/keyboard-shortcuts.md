@@ -24,7 +24,7 @@ project and date start from the page you are on.
 ## Search
 
 Press `/` outside a text field to [search](/docs/features/#search) tasks, notes,
-and mindmap topics. Use `ArrowUp` and `ArrowDown` to pick a result and `Enter`
+templates, mindmap topics, and comments. Use `ArrowUp` and `ArrowDown` to pick a result and `Enter`
 to open it.
 
 ## Panels

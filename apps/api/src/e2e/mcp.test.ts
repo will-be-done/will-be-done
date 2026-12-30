@@ -2,7 +2,10 @@ import { expect, test } from "bun:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { asyncDispatch } from "@will-be-done/hyperdb";
-import { generateTasksForTemplate } from "@will-be-done/slices/space";
+import {
+  applyExternalCalendar,
+  generateTasksForTemplate,
+} from "@will-be-done/slices/space";
 import { spaceDBConfig } from "../db/configs";
 import { getHyperDB, getMainHyperDB } from "../db/db";
 import {
@@ -26,6 +29,9 @@ import {
   requestOptions,
   userIdOf,
 } from "./harness";
+
+// Lines show the UTC date an item was created.
+const created = () => `created ${new Date().toISOString().slice(0, 10)}`;
 
 const mcpUrl = () => new URL("/api/mcp", process.env.WBD_API_BASE_URL);
 
@@ -118,6 +124,9 @@ test("plans a day through bulk tools and reads it back", async () => {
     "create_notes",
     "update_notes",
     "move_items",
+    "reorder_items",
+    "create_templates",
+    "update_templates",
     "convert_items",
     "delete_items",
     "list_trash",
@@ -137,6 +146,11 @@ test("plans a day through bulk tools and reads it back", async () => {
     "delete_projects",
     "delete_sections",
     "delete_folders",
+    "get_mindmap",
+    "create_mindmap",
+    "add_mindmap_nodes",
+    "update_mindmap_nodes",
+    "delete_mindmap_nodes",
   ]);
 
   const projects = await call(client, "list_projects", {});
@@ -262,7 +276,7 @@ test("plans a day through bulk tools and reads it back", async () => {
   });
   expect(withDone.text).toMatch(
     new RegExp(
-      `· 1 comment\\ndone, latest first · 1:\\n- \\[x\\] Write the spec \\(${specId}\\) · checklist 0/2 · done \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d UTC`,
+      `· 1 comment · created [\\d-]+\\ndone, latest first · 1:\\n- \\[x\\] Write the spec \\(${specId}\\) · checklist 0/2 · done \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d UTC · created [\\d-]+`,
     ),
   );
   // A cut-off section continues from an offset.
@@ -339,6 +353,7 @@ test("creates a project with its sections and tasks", async () => {
 
   const result = await call(client, "create_project", {
     title: "Launch",
+    color: "teal",
     sections: [
       { title: "Now", tasks: [{ title: "Ship", date: "2026-12-05" }] },
       { title: "Later" },
@@ -346,8 +361,30 @@ test("creates a project with its sections and tasks", async () => {
   });
   expect(result.isError).toBe(false);
   expect(result.text).toMatch(
-    /^Created project:\n# Launch \(.+\)\n## Now \(.+\) · 1 items\n- \[ \] Ship \(.+\) · 2026-12-05\n## Later \(.+\) · 0 items$/,
+    /^Created project:\n# Launch \(.+\) · color teal\n## Now \(.+\) · 1 items\n- \[ \] Ship \(.+\) · 2026-12-05 · created [\d-]+\n## Later \(.+\) · 0 items$/,
   );
+  const projectId = /# Launch \(([0-9a-f-]{36})\)/.exec(result.text)![1]!;
+  expect((await call(client, "list_projects", {})).text).toMatch(
+    new RegExp(`- Launch \\(${projectId}\\) · 1 todo · color teal\n`),
+  );
+  const recolored = await call(client, "update_projects", {
+    updates: [{ id: projectId, color: "#12ab9f" }],
+  });
+  expect(recolored.text).toContain(`(${projectId}) · 1 todo · color #12ab9f`);
+  expect(
+    (
+      await call(client, "update_projects", {
+        updates: [{ id: projectId, color: null }],
+      })
+    ).text,
+  ).toContain(`(${projectId}) · 1 todo\n`);
+  expect(
+    (
+      await call(client, "update_projects", {
+        updates: [{ id: projectId, color: "blurple" }],
+      })
+    ).isError,
+  ).toBe(true);
   await client.close();
 });
 
@@ -386,7 +423,7 @@ test("viewers read but can't write, and see who made what", async () => {
 
   const found = await call(viewer.client, "search", { query: "venue" });
   expect(found.text).toMatch(
-    /Book venue \(.+\) · in .+ · by api-client-e2e-.+@example\.com · via Claude Desktop$/,
+    /Book venue \(.+\) · created [\d-]+ · in .+ · by api-client-e2e-.+@example\.com · via Claude Desktop$/,
   );
 
   const refused = await call(viewer.client, "create_tasks", {
@@ -546,6 +583,361 @@ test("organizes projects into folders and deletes into the trash", async () => {
   await client.close();
 });
 
+test("manages recurring templates and lists them", async () => {
+  const authorization = await createAuthorization();
+  const { projectSection } = await createSectionFixture(authorization);
+  const { client } = await connectAgent(authorization);
+
+  const created = await call(client, "create_templates", {
+    templates: [
+      {
+        title: "Water plants",
+        sectionId: projectSection.id,
+        repeatRule: "FREQ=WEEKLY;BYDAY=SA",
+        time: "09:00",
+        nature: "green",
+        durationMinutes: 15,
+        sensitive: true,
+        checklist: ["Balcony"],
+      },
+    ],
+  });
+  const templateId = idOf(created.text, "template: Water plants");
+  expect(created.text).toContain(
+    `- template: Water plants (${templateId}) · repeats FREQ=WEEKLY;BYDAY=SA at 09:00 · green · 15m · sensitive · in `,
+  );
+  expect(
+    (await call(client, "get_items", { ids: [templateId] })).text,
+  ).toContain("checklist:\n- [ ] Balcony");
+  expect(
+    (
+      await call(client, "create_templates", {
+        templates: [{ title: "Bad", repeatRule: "nonsense" }],
+      })
+    ).isError,
+  ).toBe(true);
+
+  const updated = await call(client, "update_templates", {
+    updates: [
+      {
+        id: templateId,
+        repeatRule: "FREQ=DAILY",
+        time: null,
+        nature: null,
+        durationMinutes: null,
+        sensitive: false,
+      },
+    ],
+  });
+  expect(updated.text).toContain(
+    `- template: Water plants (${templateId}) · repeats FREQ=DAILY · in `,
+  );
+  expect((await call(client, "list_projects", {})).text).toContain(
+    `Recurring templates:\n- template: Water plants (${templateId}) · repeats FREQ=DAILY · in `,
+  );
+  expect((await call(client, "search", { query: "water" })).text).toContain(
+    `- template: Water plants (${templateId}) · repeats FREQ=DAILY · in `,
+  );
+
+  const taskId = idOf(
+    (await call(client, "create_tasks", { tasks: [{ title: "Loose" }] })).text,
+    "Loose",
+  );
+  expect(
+    (await call(client, "delete_items", { ids: [taskId, templateId] })).text,
+  ).toBe(
+    "Moved 1 items to the trash. restore_trash with the same IDs undoes this. Deleted 1 templates for good.",
+  );
+  expect((await call(client, "get_items", { ids: [templateId] })).text).toBe(
+    `### Not found: ${templateId}`,
+  );
+  expect((await call(client, "list_projects", {})).text).not.toContain(
+    "Recurring templates",
+  );
+  await client.close();
+});
+
+test("reorders items in sections, days and the stash", async () => {
+  const authorization = await createAuthorization();
+  const { project, projectSection } = await createSectionFixture(authorization);
+  const { client } = await connectAgent(authorization);
+
+  const created = await call(client, "create_tasks", {
+    tasks: ["A", "B", "C"].map((title) => ({
+      title,
+      sectionId: projectSection.id,
+      date: "2026-12-07",
+      stash: true,
+    })),
+  });
+  const [a, b, c] = ["A", "B", "C"].map((title) => idOf(created.text, title));
+  const noteId = idOf(
+    (
+      await call(client, "create_notes", {
+        notes: [{ title: "Memo", sectionId: projectSection.id }],
+      })
+    ).text,
+    "note: Memo",
+  );
+  const order = (text: string, ids: string[]) =>
+    ids
+      .map((id) => [id, text.indexOf(`(${id})`)] as const)
+      .sort((x, y) => x[1] - y[1])
+      .map(([id]) => id);
+
+  const section = await call(client, "reorder_items", {
+    moves: [
+      { id: c, afterId: null },
+      { id: noteId, afterId: c },
+    ],
+  });
+  expect(section.text).toContain(`# ${project.title}`);
+  expect(order(section.text, [a, b, c, noteId])).toEqual([c, noteId, a, b]);
+
+  const day = await call(client, "reorder_items", {
+    moves: [{ id: a, afterId: b, in: "day" }],
+  });
+  expect(day.text).toContain("## 2026-12-07 Mon");
+  expect(order(day.text, [a, b, c])).toEqual([b, a, c]);
+
+  const stash = await call(client, "reorder_items", {
+    moves: [{ id: b, afterId: c, in: "stash" }],
+  });
+  expect(stash.text).toContain("## Stash");
+  expect(order(stash.text, [a, b, c])).toEqual([a, c, b]);
+
+  expect(
+    (
+      await call(client, "reorder_items", {
+        moves: [{ id: a, afterId: noteId, in: "day" }],
+      })
+    ).text,
+  ).toContain(`Entry #1: ${noteId} is not another task of the same day`);
+  await call(client, "update_tasks", { updates: [{ id: a, state: "done" }] });
+  expect(
+    (
+      await call(client, "reorder_items", {
+        moves: [{ id: a, afterId: null }],
+      })
+    ).text,
+  ).toContain("Entry #1: completed tasks are ordered by completion");
+  await client.close();
+});
+
+test("reads and edits mindmaps", async () => {
+  const authorization = await createAuthorization();
+  const { projectSection } = await createSectionFixture(authorization);
+  const { client } = await connectAgent(authorization);
+  const taskId = idOf(
+    (
+      await call(client, "create_tasks", {
+        tasks: [{ title: "Book venue", sectionId: projectSection.id }],
+      })
+    ).text,
+    "Book venue",
+  );
+
+  expect(
+    (
+      await call(client, "create_mindmap", {
+        title: "Bad",
+        nodes: [{ title: "Ok", children: [{ title: "X", taskId }] }],
+      })
+    ).text,
+  ).toContain("node #1, node #1: pass exactly one of title, taskId, noteId");
+
+  const created = await call(client, "create_mindmap", {
+    title: "Offsite",
+    nodes: [
+      { title: "Logistics", children: [{ taskId }] },
+      { title: "Agenda", content: "Two *days*" },
+    ],
+  });
+  expect(created.isError).toBe(false);
+  const mapId = idOf(created.text, "Mindmap: Offsite");
+  const logisticsId = idOf(created.text, "topic: Logistics");
+  const agendaId = idOf(created.text, "topic: Agenda");
+  const nodeId = new RegExp(
+    `Book venue \\(${taskId}\\) .*· node ([0-9a-f-]{36})`,
+  ).exec(created.text)![1]!;
+  expect(created.text).toMatch(
+    new RegExp(
+      `^Created mindmap:\\n# Mindmap: Offsite \\(${mapId}\\)\\n- Offsite \\(${mapId}\\) · center\\n  - topic: Logistics \\(${logisticsId}\\)\\n    - \\[ \\] Book venue \\(${taskId}\\) · created [\\d-]+ · in .+ · node ${nodeId}\\n  - topic: Agenda \\(${agendaId}\\) · description`,
+    ),
+  );
+  expect((await call(client, "list_projects", {})).text).toContain(
+    `Mindmaps (get_mindmap reads one):\n- mindmap: Offsite (${mapId})`,
+  );
+
+  const added = await call(client, "add_mindmap_nodes", {
+    nodes: [
+      { afterId: logisticsId, title: "Budget" },
+      { parentId: mapId, title: "Later" },
+    ],
+  });
+  const budgetId = idOf(added.text, "topic: Budget");
+  expect(added.text).toMatch(
+    /topic: Logistics[^]*topic: Budget[^]*topic: Agenda[^]*topic: Later/,
+  );
+
+  const updated = await call(client, "update_mindmap_nodes", {
+    updates: [
+      { id: agendaId, title: "Program", content: null },
+      { id: logisticsId, collapsed: true },
+      { id: budgetId, parentId: agendaId },
+    ],
+  });
+  expect(updated.text).toContain(
+    `  - topic: Logistics (${logisticsId}) · collapsed`,
+  );
+  expect(updated.text).toContain(
+    `  - topic: Program (${agendaId})\n    - topic: Budget (${budgetId})`,
+  );
+  expect(
+    (
+      await call(client, "update_mindmap_nodes", {
+        updates: [{ id: nodeId, title: "Rename" }],
+      })
+    ).text,
+  ).toContain(
+    "Entry #1: this node shows a task or note; update the item instead",
+  );
+  expect(
+    (
+      await call(client, "update_mindmap_nodes", {
+        updates: [{ id: mapId, parentId: agendaId }],
+      })
+    ).text,
+  ).toContain("Entry #1: the central topic cannot move");
+
+  // Topics take comments, and get_items opens them.
+  await call(client, "add_comments", {
+    comments: [{ itemId: budgetId, text: "Ask finance" }],
+  });
+  const topic = (await call(client, "get_items", { ids: [budgetId] })).text;
+  expect(topic).toContain(`### Mindmap topic: Budget (${budgetId})`);
+  expect(topic).toContain(`on mindmap Offsite (${mapId})`);
+  expect(topic).toContain("Ask finance");
+  expect((await call(client, "search", { query: "finance" })).text).toMatch(
+    new RegExp(
+      `^- comment \\([0-9a-f-]{36}\\) on mindmap topic Budget \\(${budgetId}\\): "Ask finance" · mindmap ${mapId} · via you$`,
+    ),
+  );
+
+  const renamed = await call(client, "update_mindmap_nodes", {
+    updates: [{ id: mapId, mindmapName: "Team offsite" }],
+  });
+  expect(renamed.text).toContain(`# Mindmap: Team offsite (${mapId})`);
+  expect((await call(client, "list_projects", {})).text).toContain(
+    `- mindmap: Team offsite (${mapId})`,
+  );
+  expect(
+    (
+      await call(client, "update_mindmap_nodes", {
+        updates: [{ id: budgetId, mindmapName: "Nope" }],
+      })
+    ).text,
+  ).toContain("Entry #1: mindmapName renames a map; pass the map's ID");
+
+  expect(
+    (await call(client, "delete_mindmap_nodes", { ids: [logisticsId] })).text,
+  ).toBe("Removed 1 nodes and their subtrees.");
+  expect((await call(client, "get_items", { ids: [taskId] })).text).toContain(
+    "### Task",
+  );
+  expect(
+    (await call(client, "delete_mindmap_nodes", { ids: [mapId] })).text,
+  ).toBe("Deleted 1 mindmaps.");
+  expect(
+    (await call(client, "get_mindmap", { mindmapId: mapId })).isError,
+  ).toBe(true);
+  await client.close();
+});
+
+test("agenda shows calendar events in the user's time zone", async () => {
+  const authorization = await createAuthorization();
+  const { space } = await createSectionFixture(authorization);
+  const { client } = await connectAgent(authorization);
+  const ics = (body: string) =>
+    `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\n${body}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`;
+  const at = (iso: string) => Date.parse(iso);
+  await asyncDispatch(
+    (await getHyperDB(spaceDBConfig(space.id))).db,
+    applyExternalCalendar({
+      sourceId: "source",
+      calendarKey: "/cal/work/",
+      name: "Work",
+      color: null,
+      ownerEmails: [],
+      removed: [],
+      events: [
+        {
+          resource: "late.ics",
+          uid: "late",
+          etag: null,
+          ics: ics(
+            "UID:late\r\nDTSTART:20261203T230000Z\r\nDTEND:20261203T233000Z\r\nSUMMARY:Late call",
+          ),
+          seriesStart: at("2026-12-03T23:00:00Z"),
+          seriesEnd: at("2026-12-03T23:30:00Z"),
+        },
+      ],
+    }),
+  );
+
+  const berlin = await call(client, "get_agenda", {
+    from: "2026-12-03",
+    to: "2026-12-04",
+    includeOverdue: false,
+    includeStash: false,
+    timeZone: "Europe/Berlin",
+  });
+  expect(berlin.text).toBe(
+    "Event times in Europe/Berlin.\n## 2026-12-03 Thu · free\n## 2026-12-04 Fri\n- event 00:00–00:30: Late call · Work",
+  );
+  const utc = await call(client, "get_agenda", {
+    from: "2026-12-03",
+    to: "2026-12-04",
+    includeOverdue: false,
+    includeStash: false,
+  });
+  expect(utc.text).toBe(
+    "Event times in UTC; pass timeZone for the user's local times.\n## 2026-12-03 Thu\n- event 23:00–23:30: Late call · Work\n## 2026-12-04 Fri · free",
+  );
+  expect(
+    (
+      await call(client, "get_agenda", {
+        from: "2026-12-03",
+        to: "2026-12-03",
+        timeZone: "Mars/Olympus",
+      })
+    ).isError,
+  ).toBe(true);
+  await client.close();
+});
+
+test("offers prompts for common requests", async () => {
+  const authorization = await createAuthorization();
+  const { client } = await connectAgent(authorization);
+  expect((await client.listPrompts()).prompts.map((p) => p.name)).toEqual([
+    "plan_day",
+    "plan_week",
+    "weekly_review",
+    "triage_inbox",
+    "break_down_task",
+    "brainstorm_mindmap",
+  ]);
+  const prompt = await client.getPrompt({
+    name: "break_down_task",
+    arguments: { taskId: "task-1" },
+  });
+  expect(prompt.messages[0]!.content).toMatchObject({
+    type: "text",
+    text: expect.stringContaining("Break down task task-1"),
+  });
+  await client.close();
+});
+
 const sectionOrder = (projectView: string) =>
   [...projectView.matchAll(/^## .+ \(([0-9a-f-]{36})\)/gm)].map((m) => m[1]);
 
@@ -618,13 +1010,13 @@ test("edits notes, sections and checklists in batches", async () => {
   const vendorsId = idOf(notes.text, "note: Vendors");
   const ideaId = idOf(notes.text, "note: Loose idea");
   expect(notes.text).toContain(
-    `- note: Vendors (${vendorsId}) · description · in ${project.title} / Top`,
+    `- note: Vendors (${vendorsId}) · description · ${created()} · in ${project.title} / Top`,
   );
   const renamed = await call(client, "update_notes", {
     updates: [{ id: vendorsId, title: "Vendor list", content: null }],
   });
   expect(renamed.text).toContain(
-    `- note: Vendor list (${vendorsId}) · in ${project.title} / Top`,
+    `- note: Vendor list (${vendorsId}) · ${created()} · in ${project.title} / Top`,
   );
 
   const tasks = await call(client, "create_tasks", {
@@ -647,7 +1039,7 @@ test("edits notes, sections and checklists in batches", async () => {
   });
   expect(moved.text).toMatch(
     new RegExp(
-      `- \\[x\\] Old \\(${oldId}\\) · done .+ UTC · in .+ / Later\n- note: Loose idea \\(${ideaId}\\) · in .+ / Later`,
+      `- \\[x\\] Old \\(${oldId}\\) · done .+ UTC · created [\\d-]+ · in .+ / Later\n- note: Loose idea \\(${ideaId}\\) · created [\\d-]+ · in .+ / Later`,
     ),
   );
 
@@ -717,7 +1109,7 @@ test("converts between tasks, notes and templates", async () => {
   });
   const noteId = idOf(toNote.text, "note: Idea");
   expect(toNote.text).toBe(
-    `Converted 1 items; the old IDs are gone:\n- ${taskId} → note: Idea (${noteId}) · 1 comment · in ${project.title} / ${projectSection.title}`,
+    `Converted 1 items; the old IDs are gone:\n- ${taskId} → note: Idea (${noteId}) · 1 comment · ${created()} · in ${project.title} / ${projectSection.title}`,
   );
   expectResponseStatus(await getTask(space.id, taskId, options), 404);
   expect(
@@ -766,13 +1158,12 @@ test("converts between tasks, notes and templates", async () => {
   expect(details).toContain("checklist:\n- [ ] Step");
   expect(details).toContain("Keep this");
 
-  // Templates have no trash, so their sections and themselves are refused.
-  expect(
-    (await call(client, "delete_items", { ids: [templateId] })).text,
-  ).toContain("Entry #1: " + templateId + " is a recurring template");
+  // Templates have no trash, so their sections are refused.
   expect(
     (await call(client, "delete_sections", { ids: [projectSection.id] })).text,
-  ).toContain("has recurring templates; move them with move_items");
+  ).toContain(
+    "has recurring templates; move them with move_items or delete them with delete_items first",
+  );
 
   const toNoteAgain = await call(client, "convert_items", {
     conversions: [{ id: templateId, to: "note" }],
