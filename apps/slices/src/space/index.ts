@@ -40,3 +40,4 @@ export * from "./creatorBackfill";
 export * from "./backup";
 export * from "./importer/ticktick";
 export * from "./selection";
+export * from "./sharedItems";

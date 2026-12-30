@@ -71,6 +71,8 @@ Tools return an indented outline, not JSON, at roughly a third of the tokens:
   Comments are the exception: there the calling assistant's own show
   `via you`, because in a thread it matters whether the user or the assistant
   answered.
+- `sensitive` on a task line only means the apps blur it on screen. MCP still
+  returns its full text: the assistant acts for the user, who can read it.
 - Comments appear only in `get_items`, under their item, with replies
   indented. Views show only their count, read for the items on screen.
 - Write tools answer with the current lines of the items they touched, so the

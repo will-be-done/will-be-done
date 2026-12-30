@@ -5,7 +5,12 @@ import {
 } from "@will-be-done/hyperdb/drivers/idb";
 import { getDevtoolsEnabled } from "@/lib/devtools";
 
-export type PersistentDriverKind = "wa-sqlite" | "indexeddb";
+type StoredDriverKind = "wa-sqlite" | "indexeddb";
+// The iOS app's SQLite is not a choice: the app always stores there.
+export type PersistentDriverKind = StoredDriverKind | "native-sqlite";
+
+const nativeSqlite = () =>
+  typeof window === "undefined" ? undefined : window.mobileShell?.sqlite;
 
 const PERSISTENT_DRIVER_CHANGED = "will-be-done:persistent-driver-changed";
 
@@ -23,12 +28,11 @@ const waSqliteIndexedDbName = (dbName: string) => `db-${dbName}`;
 
 const isPersistentDriverKind = (
   value: string | null,
-): value is PersistentDriverKind =>
-  value === "wa-sqlite" || value === "indexeddb";
+): value is StoredDriverKind => value === "wa-sqlite" || value === "indexeddb";
 
 function getLegacyPersistentDriverKind(
   dbName?: string,
-): PersistentDriverKind | null {
+): StoredDriverKind | null {
   if (typeof window === "undefined") return null;
 
   if (dbName) {
@@ -36,7 +40,7 @@ function getLegacyPersistentDriverKind(
     return isPersistentDriverKind(value) ? value : null;
   }
 
-  let foundLegacyKind: PersistentDriverKind | null = null;
+  let foundLegacyKind: StoredDriverKind | null = null;
 
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
@@ -56,7 +60,7 @@ function getLegacyPersistentDriverKind(
 
 function getStoredPersistentDriverKind(
   dbName?: string,
-): PersistentDriverKind | null {
+): StoredDriverKind | null {
   if (typeof window === "undefined") return "wa-sqlite";
 
   try {
@@ -76,6 +80,7 @@ function notifyPersistentDriverKindChanged(): void {
 }
 
 export function getPersistentDriverKind(dbName?: string): PersistentDriverKind {
+  if (nativeSqlite()) return "native-sqlite";
   const storedKind = getStoredPersistentDriverKind(dbName);
   if (storedKind) return storedKind;
 
@@ -104,6 +109,7 @@ async function hasExistingWaSqliteDatabase(dbName: string): Promise<boolean> {
 export async function resolvePersistentDriverKind(
   dbName: string,
 ): Promise<PersistentDriverKind> {
+  if (nativeSqlite()) return "native-sqlite";
   const storedKind = getStoredPersistentDriverKind(dbName);
   if (storedKind) return storedKind;
 
@@ -119,7 +125,7 @@ export async function resolvePersistentDriverKind(
   return nextKind;
 }
 
-export function setPersistentDriverKind(kind: PersistentDriverKind): void {
+export function setPersistentDriverKind(kind: StoredDriverKind): void {
   try {
     localStorage.setItem(PERSISTENT_DRIVER_KEY, kind);
   } catch {
@@ -161,6 +167,12 @@ export function usePersistentDriverKind(dbName?: string): PersistentDriverKind {
 }
 
 export async function openPersistentDriver(dbName: string) {
+  const sqlite = nativeSqlite();
+  if (sqlite) {
+    const { initNativeSqliteDriver } = await import("./nativeSqliteDriver");
+    return initNativeSqliteDriver(sqlite, dbName);
+  }
+
   if ((await resolvePersistentDriverKind(dbName)) === "indexeddb") {
     return openIndexedDBDriver(dbName, {
       debug: isLogsEnabled() ? logIdbDriverDebugEvent : undefined,

@@ -78,28 +78,145 @@ from the cloud app and import it on your server.
 
 ## Google sign-in
 
-The sign-in page offers Google once you give the server a Google OAuth client:
+Google sign-in is off until you give the server a Google OAuth client. Until
+then the sign-in page shows only email and password. The examples below use
+`https://todo.example.com` as your server's address; replace it with yours.
 
-1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials),
-   configure the OAuth consent screen, then choose **Create credentials →
-   OAuth client ID**.
-2. Choose **Web application**, and add your server's address followed by
-   `/api/auth/google/callback` as an authorized redirect URI, for example
-   `https://todo.example.com/api/auth/google/callback`.
-3. Pass the client ID, the client secret, and your server's address to the
-   container, and recreate it:
+### Create the OAuth client
 
-   ```sh
-   -e WBD_GOOGLE_CLIENT_ID=<client id> \
-   -e WBD_GOOGLE_CLIENT_SECRET=<client secret> \
-   -e WBD_GOOGLE_PUBLIC_APP_URL=https://todo.example.com
+1. Open the [Google Cloud console](https://console.cloud.google.com/) and
+   create a project, or pick an existing one.
+2. Go to **Google Auth Platform → Branding** (called **OAuth consent screen**
+   in older consoles) and fill in the app name and support email.
+3. Under **Audience**, choose **External**, then **Publish app**. Will Be Done
+   asks only for the account's email, so Google does not require a
+   verification review.
+4. Under **Clients**, choose **Create client** (or **Create credentials →
+   OAuth client ID** on the **Credentials** page), and choose **Web
+   application** as the type.
+5. Under **Authorized redirect URIs**, add your server's address followed by
+   `/api/auth/google/callback`:
+
+   ```text
+   https://todo.example.com/api/auth/google/callback
    ```
 
-   With Docker Compose, add them under `environment:`.
+   You don't need any **Authorized JavaScript origins**.
 
-Set all three together. The address must use HTTPS, except on `localhost`, and
-have no path such as `/app`. The desktop app signs in with Google
-through the same server.
+6. Create the client and copy its client ID and client secret.
+
+### Configure the server
+
+Add the client ID, the client secret, and your server's address to the
+command or Compose file you already use, then recreate the container. Keep
+every variable you set before, such as the calendar key or attachment storage
+settings: a container started without them loses those features. With the
+Docker command, remove the old container with `docker rm -f will-be-done` and
+run your command again with the new variables, for example:
+
+```sh
+docker run -d \
+	--name will-be-done \
+	-p 3000:3000 \
+	-v will_be_done_storage:/var/lib/will-be-done \
+	-e WBD_GOOGLE_CLIENT_ID=<client id> \
+	-e WBD_GOOGLE_CLIENT_SECRET=<client secret> \
+	-e WBD_GOOGLE_PUBLIC_APP_URL=https://todo.example.com \
+	--restart unless-stopped \
+	ghcr.io/will-be-done/will-be-done:latest
+```
+
+With Docker Compose, add them under `environment:` and run
+`docker compose up -d`:
+
+```yaml title="docker-compose.yml"
+services:
+  will-be-done:
+    # ...
+    environment:
+      WBD_GOOGLE_CLIENT_ID: <client id>
+      WBD_GOOGLE_CLIENT_SECRET: <client secret>
+      WBD_GOOGLE_PUBLIC_APP_URL: https://todo.example.com
+```
+
+Your data stays in the storage volume, so recreating the container keeps it.
+
+`WBD_GOOGLE_PUBLIC_APP_URL` is the address you open the app at, exactly as it
+appears in the redirect URI. It must use HTTPS, except on `localhost`, and
+have no path such as `/app` or trailing parts. Set all three variables
+together: if only some are set, or the address is invalid, the server does not
+start and its log (`docker logs will-be-done`) says why.
+
+Once the server is back, the sign-in page shows **Continue with Google**. The
+desktop app signs in with Google through the same server.
+
+Anyone who can reach your server can create an account on it, with Google or
+with a password. Don't rely on Google's **Testing** status or **Test users**
+list to stop that: for an app that asks only for an email, Google can let
+other accounts through. To keep a server private, limit who can reach it, for
+example with a VPN or your reverse proxy.
+
+### Existing accounts
+
+Google sign-in creates a new account for an email the server doesn't know
+yet. If an account with that email already exists, sign in with its password,
+then connect Google under **Settings → Account**. After that, either method
+signs in to the same account.
+
+### Troubleshooting
+
+- **`redirect_uri_mismatch` from Google**: the redirect URI in the Google
+  console must match `WBD_GOOGLE_PUBLIC_APP_URL` plus
+  `/api/auth/google/callback` exactly, including `https://` and any port.
+- **`access_denied` or "app has not completed verification"**: the app is
+  still in Testing. Publish it under **Audience**.
+- **No Google button**: the variables did not reach the container. Check them
+  with `docker inspect will-be-done` and recreate the container; restarting it
+  keeps the old variables.
+
+## Single sign-on (OIDC)
+
+The sign-in page can also offer your own identity provider, such as Authentik,
+Pocket ID, Authelia, or Keycloak. Pick a short name for each provider, such as
+`authentik`, using lowercase letters, digits, and underscores.
+
+1. In your identity provider, create a confidential OIDC client with the
+   `openid email profile` scopes and this redirect URI:
+   `https://todo.example.com/api/auth/oidc/authentik/callback`.
+2. Pass the client to the container, with the name in upper case in each
+   variable, and recreate it:
+
+   ```sh
+   -e WBD_OIDC_PROVIDERS=authentik \
+   -e WBD_OIDC_PUBLIC_APP_URL=https://todo.example.com \
+   -e WBD_OIDC_AUTHENTIK_ISSUER=https://auth.example.com/application/o/will-be-done/ \
+   -e WBD_OIDC_AUTHENTIK_CLIENT_ID=<client id> \
+   -e WBD_OIDC_AUTHENTIK_CLIENT_SECRET=<client secret> \
+   -e WBD_OIDC_AUTHENTIK_NAME=Authentik
+   ```
+
+List several providers separated by commas, each with its own variables. The
+issuer must match your provider's exactly, including a trailing slash.
+
+New users can create an account through the provider; set
+`WBD_OIDC_AUTHENTIK_SIGNUP=false` to only let existing users connect it in
+Account settings. While password sign-in is on, a provider's email never takes
+over an existing account unless you set `WBD_OIDC_AUTHENTIK_LINK_BY_EMAIL=true`
+and the provider marks the email as verified. If your server sends email, the
+account's own address must be confirmed too. If it doesn't, turn linking on only
+when you trust everyone who could have registered on the server. Authentik marks
+every email as unverified unless you give the client a custom `email` scope
+mapping.
+
+To sign in only through your providers, set `WBD_PASSWORD_LOGIN=false`. The
+server then refuses password sign-in, sign-up, and password reset, and existing
+users with a matching email are linked when they first sign in through the
+provider, even without `LINK_BY_EMAIL`, if both emails meet the conditions
+above. If your server sends email, ask everyone to confirm their address before
+you make this change, or they may be locked out. Users can still set a password
+in Account settings, which only confirms connecting or disconnecting providers.
+The desktop and iPhone apps need their latest version to sign in with your own
+provider.
 
 ## Calendar connections
 

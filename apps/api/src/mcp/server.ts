@@ -83,6 +83,9 @@ const DateSchema = z.iso.date().describe("Date in YYYY-MM-DD format");
 const NatureSchema = z
   .enum(["red", "green", "unknown"])
   .describe("red: must do, green: nice to do");
+const SensitiveSchema = z
+  .boolean()
+  .describe("Blurred in the apps until clicked, for private tasks");
 
 const TitleSchema = z
   .string()
@@ -95,6 +98,7 @@ const NewTaskFields = {
   title: TitleSchema,
   content: ContentSchema.optional(),
   nature: NatureSchema.optional(),
+  sensitive: SensitiveSchema.optional(),
   durationMinutes: DurationMinutesSchema.optional(),
   date: DateSchema.optional().describe("Schedule on this date"),
   time: TaskTimeSchema.optional().describe("Time on the scheduled date"),
@@ -318,7 +322,7 @@ export function createMcpServer(caller: McpCaller) {
     {
       title: "Update tasks",
       description:
-        "Change up to 100 tasks in one call: title, description, done/todo, nature, duration. null clears a field.",
+        "Change up to 100 tasks in one call: title, description, done/todo, nature, sensitive, duration. null clears a field.",
       inputSchema: {
         ...spaceIdField,
         updates: z
@@ -329,6 +333,7 @@ export function createMcpServer(caller: McpCaller) {
               content: ContentSchema.nullable().optional(),
               state: z.enum(["todo", "done"]).optional(),
               nature: NatureSchema.nullable().optional(),
+              sensitive: SensitiveSchema.optional(),
               durationMinutes: DurationMinutesSchema.nullable().optional(),
             }),
           )

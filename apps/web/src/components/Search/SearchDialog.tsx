@@ -40,6 +40,7 @@ import { selector } from "@/store/builders";
 import { onSearchIndexed } from "@/store/searchIndexer";
 import { isEditingText } from "@/utils/isEditingText";
 import { closeSearch, openSearch, useSearchOpen } from "./searchStore";
+import { Sensitive } from "@/components/Sensitive/Sensitive";
 
 const resultLimit = 50;
 
@@ -370,12 +371,26 @@ function HitRow({
     <>
       {icon}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <Title
-          title={title}
-          query={query}
-          fallback={hit.type === "mindmapNode" ? "Untitled topic" : "Untitled"}
-          done={done}
-        />
+        <Sensitive
+          id={hitId(hit)}
+          sensitive={
+            hit.type === "task"
+              ? hit.task.sensitive
+              : hit.type === "note"
+                ? hit.note.sensitive
+                : hit.node.sensitive
+          }
+          className="truncate"
+        >
+          <Title
+            title={title}
+            query={query}
+            fallback={
+              hit.type === "mindmapNode" ? "Untitled topic" : "Untitled"
+            }
+            done={done}
+          />
+        </Sensitive>
         <span className="flex min-w-0 items-center gap-1.5 text-xs text-content-tinted">
           {hit.type === "mindmapNode" ? (
             <>

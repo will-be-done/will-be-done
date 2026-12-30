@@ -1,6 +1,10 @@
 // Test-only API entry point. Production start.ts never imports this module.
-import { createGoogleService } from "../apps/api/src/google/service";
-import type { GoogleProfile } from "../apps/api/src/google/tables";
+import { googleDefinition } from "../apps/api/src/sso/service";
+import {
+  createSignInProviders,
+  noSignInProviders,
+} from "../apps/api/src/sso/registry";
+import type { SignInProfile } from "../apps/api/src/sso/tables";
 import { createAppRouter } from "../apps/api/src/appRouter";
 import { closeDatabases, getMainHyperDB } from "../apps/api/src/db/db";
 import { createServer } from "../apps/api/src/server";
@@ -28,43 +32,45 @@ const worker = createEmailWorker(
   },
   { paceMs: 0, log: () => {} },
 );
-const google =
-  process.env.WBD_E2E_GOOGLE_ENABLED === "true"
-    ? createGoogleService(
-        mainDB,
-        {
-          clientId: "test-client",
-          clientSecret: "test-secret",
-          appUrl: config.appUrl,
-        },
-        {
-          emailConfig: config,
-          provider: {
-            authorizationUrl: (flow) =>
+const googleEnabled = process.env.WBD_E2E_GOOGLE_ENABLED === "true";
+const signIn = googleEnabled
+  ? createSignInProviders(
+      mainDB,
+      [
+        googleDefinition(
+          {
+            clientId: "test-client",
+            clientSecret: "test-secret",
+            appUrl: config.appUrl,
+          },
+          {
+            authorizationUrl: async (flow) =>
               `${config.appUrl}/api/__test/google/authorize?state=${flow.id}`,
-            async verify(code) {
+            async verify({ code }) {
               return JSON.parse(
                 Buffer.from(code, "base64url").toString(),
-              ) as GoogleProfile;
+              ) as SignInProfile;
             },
           },
-        },
-      )
-    : undefined;
+        ),
+      ],
+      { emailConfig: config },
+    )
+  : noSignInProviders;
 const server = createServer({
-  google,
+  signIn,
   mainDB,
   appRouter: createAppRouter({
     mainDB,
     captchaConfig: null,
     accountEmail,
-    google,
+    signIn,
   }),
   logger: false,
   serveFrontend: false,
   rateLimit: { enabled: false, backend: "memory" },
 });
-if (google) {
+if (googleEnabled) {
   server.get<{ Querystring: { state: string } }>(
     "/api/__test/google/authorize",
     (request, reply) => {

@@ -19,6 +19,7 @@ const api: DesktopAPI = {
     ipcRenderer.invoke('run-google-auth', url),
   cancelGoogleAuth: (flowId: string): Promise<void> =>
     ipcRenderer.invoke('cancel-google-auth', flowId),
+  oidcSignIn: true,
   getServerUrl: (): Promise<string> => ipcRenderer.invoke('get-server-url'),
   checkServerUrl: (url?: string): Promise<ServerCheckResult> =>
     ipcRenderer.invoke('check-server-url', url),

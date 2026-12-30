@@ -1,4 +1,8 @@
 import { setDevtoolsEnabled, useDevtoolsEnabled } from "@/lib/devtools";
+import {
+  setTaskDoneSoundEnabled,
+  useTaskDoneSoundEnabled,
+} from "@/lib/taskDoneFeedback";
 import { Route } from "@/routes/spaces.$spaceId";
 import {
   setPersistentDriverKind,
@@ -11,6 +15,7 @@ import { SettingsGroup, SettingsRow, SettingsSwitch } from "./SettingsUI";
 export function GeneralSection() {
   const { spaceId } = Route.useParams();
   const devtoolsEnabled = useDevtoolsEnabled();
+  const taskDoneSound = useTaskDoneSoundEnabled();
   const dbName = getDbName({ dbType: spaceDbType, dbId: spaceId });
   const persistentDriverKind = usePersistentDriverKind(dbName);
   const indexedDBEnabled = persistentDriverKind === "indexeddb";
@@ -22,18 +27,32 @@ export function GeneralSection() {
 
   return (
     <>
-      <SettingsGroup title="Storage">
+      <SettingsGroup title="Sounds">
         <SettingsRow
-          title="IndexedDB storage"
-          description="Use the IndexedDB HyperDB driver for every local database instead of wa-sqlite."
+          title="Completion sound"
+          description="Play a short tick when you mark a task done on this device."
         >
           <SettingsSwitch
-            label="Use IndexedDB storage"
-            checked={indexedDBEnabled}
-            onChange={toggleIndexedDB}
+            label="Play completion sound"
+            checked={taskDoneSound}
+            onChange={() => setTaskDoneSoundEnabled(!taskDoneSound)}
           />
         </SettingsRow>
       </SettingsGroup>
+      {persistentDriverKind !== "native-sqlite" && (
+        <SettingsGroup title="Storage">
+          <SettingsRow
+            title="IndexedDB storage"
+            description="Use the IndexedDB HyperDB driver for every local database instead of wa-sqlite."
+          >
+            <SettingsSwitch
+              label="Use IndexedDB storage"
+              checked={indexedDBEnabled}
+              onChange={toggleIndexedDB}
+            />
+          </SettingsRow>
+        </SettingsGroup>
+      )}
       <SettingsGroup title="Developer">
         <SettingsRow
           title="HyperDB Devtool"

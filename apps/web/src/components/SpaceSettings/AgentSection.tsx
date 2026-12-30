@@ -5,13 +5,13 @@ import { Bot, Check, Copy, LoaderCircle, Plus, Trash2 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useTRPC } from "@/lib/trpc";
 import { SettingsGroup, SettingsRow, settingsButtonClass } from "./SettingsUI";
+import { serverOrigin } from "@/lib/shell";
 
 const inputClass =
   "w-full min-w-0 rounded-lg bg-white/[0.05] px-3 py-2 text-[13px] text-content placeholder:text-content-tinted/40 ring-1 ring-white/10 outline-none focus:ring-white/20 transition-all md:w-56";
 
-// The web app is served by the API, so the page's origin is the server.
 function mcpUrl() {
-  return `${window.location.origin}/api/mcp`;
+  return `${serverOrigin()}/api/mcp`;
 }
 
 function claudeCodeCommand(token: string) {
@@ -19,7 +19,7 @@ function claudeCodeCommand(token: string) {
 }
 
 function claudeDesktopConfig(token: string) {
-  const { protocol, hostname } = window.location;
+  const { protocol, hostname } = new URL(mcpUrl());
   // mcp-remote refuses plain http except on this machine.
   const allowHttp =
     protocol === "http:" &&

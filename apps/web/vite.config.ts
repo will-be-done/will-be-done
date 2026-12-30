@@ -5,6 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { shellManifestPlugin } from "./shellManifest";
 import { configDefaults, defineConfig } from "vitest/config";
 
 const workspaceConfigPath = path.resolve(
@@ -106,6 +107,7 @@ export default defineConfig({
       },
     }),
     tailwindcss(),
+    shellManifestPlugin(),
     VitePWA({
       registerType: "prompt",
       injectRegister: false,

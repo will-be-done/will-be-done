@@ -32,6 +32,7 @@ import {
   userDBConfig,
 } from "@/store/configs";
 import { useFocusStore } from "@/store/focusSlice.ts";
+import { SpaceShellBridge } from "@/components/MobileShell/SpaceShellBridge";
 import { useEffect } from "react";
 import { captureWebAnalytics } from "@/lib/analytics";
 import {
@@ -153,6 +154,9 @@ function RouteComponent() {
                 <GlobalListener />
                 <ResetFocusOnNavigate />
                 <Backgrounds dbId={isDemoMode() ? demoDbId : spaceId} />
+                {!guest && !isDemoMode() && (
+                  <SpaceShellBridge spaceId={spaceId} />
+                )}
 
                 <Outlet />
               </div>

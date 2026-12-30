@@ -276,7 +276,7 @@ test("the callback closes the browser tab before a delayed app poll finishes", a
   const polling = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/api/trpc/google.poll?*", async (route) => {
+  await page.route("**/api/trpc/signIn.poll?*", async (route) => {
     await polling;
     await route.continue();
   });
@@ -357,7 +357,7 @@ test("polling tolerates two failures and resets the failure count after a succes
   page,
 }) => {
   let polls = 0;
-  await page.route("**/api/trpc/google.poll?*", async (route) => {
+  await page.route("**/api/trpc/signIn.poll?*", async (route) => {
     polls++;
     if ([1, 2, 4, 5].includes(polls)) return route.abort("failed");
     if (polls === 3)
@@ -378,7 +378,7 @@ test("polling tolerates two failures and resets the failure count after a succes
 
 test("three consecutive polling failures end the flow", async ({ page }) => {
   let polls = 0;
-  await page.route("**/api/trpc/google.poll?*", (route) => {
+  await page.route("**/api/trpc/signIn.poll?*", (route) => {
     polls++;
     return route.abort("failed");
   });

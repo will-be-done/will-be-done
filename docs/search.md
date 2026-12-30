@@ -7,7 +7,7 @@ the index, tokenizer, ranking, or result-opening behavior changes.
 
 ## Why a hand-built index
 
-The same slices run in the browser (`HybridDB` over wa-sqlite or IndexedDB) and on the server (local SQLite, Turso Cloud, `tursod`). SQLite
+The same slices run in the browser (`HybridDB` over wa-sqlite, IndexedDB, or the iOS app's SQLite) and on the server (local SQLite, Turso Cloud, `tursod`). SQLite
 FTS5 is not available behind every driver, cannot run on IndexedDB, and would
 sit outside HyperDB's transactions and selector reactivity. So the index is
 ordinary HyperDB tables: a prefix query is a B-tree range scan, results are
@@ -68,7 +68,7 @@ already indexed, leaves totals exact.
 The index grows with every word of every item, so the browser never holds it.
 The web runtime lists `searchIndexTables` in HybridDB's `uncachedTables`
 (`apps/web/src/store/configs.ts`): their rows never enter the in-memory cache,
-and every read goes to IndexedDB or wa-sqlite. The search reads are all
+and every read goes to storage. The search reads are all
 bounded (see Query), so a keystroke costs a handful of storage queries. The
 server's space DBs have no cache and need nothing.
 

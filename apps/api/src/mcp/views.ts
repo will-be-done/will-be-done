@@ -478,6 +478,7 @@ function taskLine(
   }
   if (context.stashed.has(task.id)) parts.push("stash");
   if (task.nature && task.nature !== "unknown") parts.push(task.nature);
+  if (task.sensitive) parts.push("sensitive");
   if (task.durationMinutes) parts.push(`${task.durationMinutes}m`);
   const checklist = context.checklist.get(task.id);
   if (checklist) parts.push(`checklist ${checklist.done}/${checklist.total}`);

@@ -11,7 +11,8 @@
     "./user": "./src/user/index.ts",
     "./common": "./src/common/index.ts",
     "./traits": "./src/traits/index.ts",
-    "./desktop": "./src/desktop.ts"
+    "./desktop": "./src/desktop.ts",
+    "./mobile": "./src/mobile.ts"
   },
   "scripts": {
     "ts": "tsgo -b",
@@ -20,7 +21,7 @@
     "lint:fix": "eslint . --fix"
   },
   "dependencies": {
-    "@will-be-done/hyperdb": "^0.15.0",
+    "@will-be-done/hyperdb": "^0.16.0",
     "date-fns": "^4.1.0",
     "es-toolkit": "^1.42.0",
     "fractional-indexing-jittered": "^1.0.0",

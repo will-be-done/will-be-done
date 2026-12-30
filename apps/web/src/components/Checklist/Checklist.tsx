@@ -1,3 +1,13 @@
+import { burstFrom } from "@/lib/confetti";
+import { useCanEditSpace } from "@/components/spaceRoleContext";
+import {
+  cancelPendingCompletion,
+  claimCompletionBurst,
+  completeAfterAnimation,
+  useCompletionPending,
+  useTaskDoneFeedback,
+  wasJustCompleted,
+} from "@/lib/taskDoneFeedback";
 import {
   type ComponentProps,
   type MouseEvent,
@@ -56,21 +66,72 @@ import { viewTextOffset } from "@/components/RichText/caret";
 import { useSavedRichText } from "@/components/RichText/useSavedRichText";
 
 export function CheckboxComp({
-  checked,
+  checked: committed,
   onChange,
+  taskId,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
+  // Lets a row remounted by its completion still pop, and makes a click play
+  // the completion before the task moves.
+  taskId?: string;
 }) {
+  const taskDoneFeedback = useTaskDoneFeedback();
+  const canEdit = useCanEditSpace();
+  const pending = useCompletionPending(taskId);
+  const checked = committed || pending;
+  const committedRef = useRef(committed);
+  useEffect(() => {
+    committedRef.current = committed;
+  }, [committed]);
+
+  // Pop only when it becomes checked, not for rows that were already done.
+  const [wasChecked, setWasChecked] = useState(checked);
+  const [animate, setAnimate] = useState(
+    () => checked && taskId !== undefined && wasJustCompleted(taskId),
+  );
+  if (checked !== wasChecked) {
+    setWasChecked(checked);
+    if (checked) setAnimate(true);
+  }
+
+  const rootRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!checked || !taskId || !rootRef.current) return;
+    if (claimCompletionBurst(taskId)) burstFrom(rootRef.current);
+  }, [checked, taskId]);
+
+  const handleChange = (next: boolean) => {
+    if (!taskId) return onChange(next);
+    if (cancelPendingCompletion(taskId)) return;
+    if (!next) return onChange(next);
+
+    taskDoneFeedback([taskId]);
+    if (!canEdit) return onChange(next);
+    // onChange toggles, so skip it if the task was completed another way.
+    completeAfterAnimation(taskId, () => {
+      if (!committedRef.current) onChange(true);
+    });
+  };
+
   return (
     <Checkbox.Root
+      ref={rootRef}
       defaultChecked
-      className="flex size-4 items-center justify-center rounded-sm bg-input-bg ring-1 ring-ring mt-0.5 transition-all hover:ring-ring-hover data-[checked]:bg-input-checked data-[checked]:ring-input-checked flex-shrink-0 cursor-pointer"
+      className={clsx(
+        "flex size-4 items-center justify-center rounded-sm bg-input-bg ring-1 ring-ring mt-0.5 transition-all hover:ring-ring-hover data-[checked]:bg-input-checked data-[checked]:ring-input-checked flex-shrink-0 cursor-pointer",
+        animate && "data-[checked]:motion-safe:animate-check-pop",
+      )}
       tabIndex={-1}
       checked={checked}
-      onCheckedChange={onChange}
+      onCheckedChange={handleChange}
     >
-      <Checkbox.Indicator className="flex text-white data-[unchecked]:hidden">
+      <Checkbox.Indicator
+        className={clsx(
+          "flex text-white data-[unchecked]:hidden",
+          animate && "motion-safe:animate-check-draw",
+        )}
+      >
         <CheckIcon className="size-2.5" />
       </Checkbox.Indicator>
     </Checkbox.Root>

@@ -26,10 +26,19 @@ import {
   initializeWebAnalytics,
 } from "./lib/analytics.ts";
 import { authUtils } from "./lib/auth.ts";
+import { coverShellViewport } from "./lib/shell.ts";
 
 // scan({
 //   enabled: true,
 // });
+
+coverShellViewport();
+if (window.mobileShell?.sqlite) {
+  Object.assign(window, {
+    __storageBench: () =>
+      import("./store/storageBench").then((m) => m.runStorageBench()),
+  });
+}
 
 // Create the router before Sentry so navigation tracing can use its route tree.
 const router = getRouter();

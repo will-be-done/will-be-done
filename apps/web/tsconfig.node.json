@@ -23,7 +23,10 @@
   "include": [
     "vite.config.ts",
     "vite.config.test.ts",
+    "shellManifest.ts",
+    "shellManifest.test.ts",
     "playwright.config.ts",
+    "playwright.oidc.config.ts",
     "e2e"
   ]
 }

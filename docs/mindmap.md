@@ -37,6 +37,7 @@ Every node, the central topic included, is a `mindmap_nodes` row:
 | `title(Doc)`        | Topic text. Empty on task and note nodes.                  |
 | `content(Doc)`      | A topic's description. Optional; absent on items.          |
 | `coverAttachmentId` | A topic's card image. Optional; ignored on items.          |
+| `sensitive`         | A topic is blurred until clicked. Optional; not on items.  |
 | `collapsed`         | Children are hidden in the layout.                         |
 
 The central topic is the root whose ID is the map's (`isMindmapRoot`), so a
@@ -251,13 +252,14 @@ lifts its children and restoring brings it back`.
   an image.
 - Moving or deleting the central topic is a 409.
 - A node reports `kind` (`topic`, `task`, `note`), `taskId`, `noteId` (`null`
-  when absent), and `title`, `content`, and `coverAttachmentId`, which are the
-  item's for task and note nodes.
+  when absent), and `title`, `content`, `coverAttachmentId`, and `sensitive`,
+  which are the item's for task and note nodes.
 - Attachment routes take `mindmapNode` as a parent type for topics only; a task
   or note node's files are its item's.
 - `createMindmapNode` takes exactly one of `title`, `taskId`, `noteId`.
-- Setting a task or note node's title, description, or cover through
-  `updateMindmapNode` is a 409; update the item instead.
+- Setting a task or note node's title, description, cover, or `sensitive`
+  through `updateMindmapNode` is a 409; update the item instead. Marking the
+  central topic sensitive is a 409 too: its text names the map in lists.
 - The API does not expose topic conversion; it is a client action.
 
 `apps/api/src/e2e/mindmaps.test.ts` covers every operation, including a note
@@ -376,9 +378,9 @@ item they are created from. On the root, new nodes are topics.
 
 The "…" menu (`MindmapNodeMenu`) sits in the hover toolbar, which stays shown
 while the menu is open (`useMindmapMenu`). It calls the same actions as the
-keys, plus two only it offers: converting a task to a note or back (the node
-keeps its place through `relinkMindmapNodes`) and deleting the item to the
-trash. Task and note nodes show "project · section · date"
+keys, plus three only it offers: converting a task to a note or back (the
+node keeps its place through `relinkMindmapNodes`), deleting the item to the
+trash, and marking it sensitive (`Shift+H` extends the selection here). Task and note nodes show "project · section · date"
 (`MindmapItemPlace`); the project opens the move dialog, the section a
 picker of that project's sections, and the date the date picker, as `s` does.
 
