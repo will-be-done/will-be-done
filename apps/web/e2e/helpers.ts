@@ -112,12 +112,15 @@ export async function loadEditorCode(page: Page) {
 }
 
 export async function createTodayTask(page: Page, title: string) {
-  // Phones also show the stash below the day, with its own "Add task".
-  await page.getByRole("button", { name: "Add task" }).first().click();
+  // The stash has its own "Add task", so stay inside the day column.
+  await page
+    .locator('[data-column-model-type="dailyList"]')
+    .getByRole("button", { name: "Add task" })
+    .click();
   await page.getByLabel("Edit task title").fill(title);
   await page.keyboard.press("Enter");
 
-  const item = taskItem(page, title);
+  const item = dailyTaskItem(page, title);
   await expect(item).toBeVisible();
 
   return item;
