@@ -13,6 +13,7 @@ import {
   showJoinedSpace,
 } from "@/lib/spaceSharing";
 import { useTRPC } from "@/lib/trpc";
+import { SensitiveEmail } from "@/components/Sensitive/Sensitive";
 
 export const Route = createFileRoute("/invite")({
   component: InvitePage,
@@ -119,8 +120,10 @@ function InvitePage() {
             {signedIn && wrongAccount ? (
               <div className="space-y-2">
                 <p role="alert">
-                  The invite was sent to {invite.email}, but you're signed in as{" "}
-                  {account.data?.email}. Sign in with {invite.email} to join.
+                  The invite was sent to <SensitiveEmail email={invite.email} />
+                  , but you're signed in as{" "}
+                  <SensitiveEmail email={account.data?.email ?? ""} />. Sign in
+                  with <SensitiveEmail email={invite.email} /> to join.
                 </p>
                 <button
                   className={primaryButton}
@@ -149,7 +152,8 @@ function InvitePage() {
             ) : (
               <div className="space-y-2">
                 <p className="text-slate-400">
-                  Sign in or create an account with {invite.email} to join.
+                  Sign in or create an account with{" "}
+                  <SensitiveEmail email={invite.email} /> to join.
                 </p>
                 <Link className={primaryButton} to="/signup">
                   Create an account

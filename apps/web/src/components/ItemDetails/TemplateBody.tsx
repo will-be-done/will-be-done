@@ -118,6 +118,7 @@ export function TemplateBody({
 
   return (
     <ItemDetailsLayout
+      item={template}
       title={
         <EditableTitle
           key={template.id}

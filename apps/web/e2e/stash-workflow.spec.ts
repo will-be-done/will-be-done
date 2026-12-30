@@ -286,10 +286,13 @@ test("removes a task from the stash through its actions menu", async ({
   await signupUser(page);
   await createSpace(page, spaceName);
   await openSpace(page, spaceName);
-  await createTodayTask(page, title);
-  await openTaskActions(page, title);
-  await page.getByRole("menuitem", { name: /stash task/i }).click();
-  await expect(page.getByTestId("stash-count")).toHaveText("1");
+  const neighbor = uniqueE2EName("E2E neighbor task");
+  for (const name of [neighbor, title]) {
+    await createTodayTask(page, name);
+    await openTaskActions(page, name);
+    await page.getByRole("menuitem", { name: /stash task/i }).click();
+  }
+  await expect(page.getByTestId("stash-count")).toHaveText("2");
 
   await page.getByTestId("stash-toggle").click();
   const stashed = stashTaskItem(page, title);
@@ -298,7 +301,8 @@ test("removes a task from the stash through its actions menu", async ({
   await page.getByRole("menuitem", { name: /remove from stash/i }).click();
 
   await expect(stashed).toHaveCount(0);
-  await expect(page.getByTestId("stash-count")).toHaveCount(0);
+  await expect(page.getByTestId("stash-count")).toHaveText("1");
+  await expect(stashTaskItem(page, neighbor)).toBeFocused();
   // Only the stash entry goes; the task stays in its project.
   await page.getByRole("link", { name: /^Inbox/ }).click();
   await expect(projectTaskItem(page, title)).toBeVisible();

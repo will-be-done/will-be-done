@@ -1,3 +1,4 @@
+import { useTaskDoneFeedback } from "@/lib/taskDoneFeedback";
 import { useMemo } from "react";
 import { useAsyncDispatch, useSelectAsync } from "@will-be-done/hyperdb/react";
 import {
@@ -17,6 +18,7 @@ import {
   pasteListItemCopies,
   scheduleListItems,
   setListItemsNature,
+  setListItemsSensitive,
   setListItemsTaskState,
   stashEntriesByTaskIds,
   stashEntryType,
@@ -92,6 +94,7 @@ const focusPastSelection = (keys: FocusKey[]) => {
 
 export const useSelectionActions = () => {
   const dispatch = useAsyncDispatch();
+  const taskDoneFeedback = useTaskDoneFeedback();
   const select = useSelectAsync();
   const deleteWithUndo = useUndoToast();
 
@@ -226,8 +229,29 @@ export const useSelectionActions = () => {
         )
           ? "done"
           : "todo";
+        if (state === "done") {
+          taskDoneFeedback(
+            items.flatMap((item) =>
+              isTask(item) && item.state === "todo" ? [item.id] : [],
+            ),
+          );
+        }
         await dispatch(
           setListItemsTaskState({ listItems: keys.map(toRef), state }),
+        );
+      },
+
+      toggleSensitive: async () => {
+        const listItems = selectedKeysInOrder().map(toRef);
+        const items = await select({
+          selector: itemsOfListItems,
+          args: { listItems },
+        });
+        await dispatch(
+          setListItemsSensitive({
+            listItems,
+            sensitive: items.some((item) => !item.sensitive),
+          }),
         );
       },
 
@@ -347,7 +371,7 @@ export const useSelectionActions = () => {
         refocus();
       },
     };
-  }, [dispatch, select, deleteWithUndo]);
+  }, [dispatch, select, deleteWithUndo, taskDoneFeedback]);
 };
 
 // Drag data of an item dragged as part of a multi-selection.

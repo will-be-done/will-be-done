@@ -1,3 +1,9 @@
+import {
+  cancelPendingCompletion,
+  completeAfterAnimation,
+  useTaskDoneFeedback,
+} from "@/lib/taskDoneFeedback";
+import { useCanEditSpace } from "@/components/spaceRoleContext";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import invariant from "tiny-invariant";
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
@@ -73,21 +79,24 @@ import {
   projectOfProjectSectionOrDefault,
   removeFromDailyList,
   removeFromStash,
+  setListItemsSensitive,
   STASH_ID,
   stashEntryType,
   stashEntryByTaskId,
   stashType,
   type Task,
-  taskById,
   taskOfModel,
   taskTemplateById,
   taskType,
+  taskById,
   toggleTaskState,
   updateNote,
   updateTask,
   updateTemplate,
 } from "@will-be-done/slices/space";
 import { useNoteConversion } from "./useNoteConversion";
+import { Sensitive } from "@/components/Sensitive/Sensitive";
+import { revealSensitive } from "@/components/Sensitive/revealStore";
 import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
 import { useUndoToast } from "@/store/undo";
 import { useAsyncSelector, useSelectAsync } from "@will-be-done/hyperdb/react";
@@ -215,6 +224,8 @@ export const PreloadedTaskComp = ({
   isOnTimeline?: boolean;
 }) => {
   const dispatch = useAsyncDispatch();
+  const taskDoneFeedback = useTaskDoneFeedback();
+  const canEdit = useCanEditSpace();
   const deleteWithUndo = useUndoToast();
 
   const taskId = item.id;
@@ -341,25 +352,10 @@ export const PreloadedTaskComp = ({
     titleEditorRef.current?.flush();
   }, []);
 
-  const handleTick = useCallback(() => {
-    if (!isTask(item)) return;
-
-    void (async () => {
-      const [upKey, downKey] = getDOMSiblings(focusableItemKey);
-
-      const taskState = item.state;
-      await dispatch(toggleTaskState({ taskId: taskId }));
-      captureWebAnalytics({
-        name: taskState === "todo" ? "task_completed" : "task_reopened",
-        properties: {
-          age_hours: Math.max(
-            0,
-            Math.round(((Date.now() - item.createdAt) / 3_600_000) * 10) / 10,
-          ),
-        },
-      });
-
+  const moveFocusPastTick = useCallback(
+    async (taskState: "todo" | "done") => {
       if (!isFocused) return;
+      const [upKey, downKey] = getDOMSiblings(focusableItemKey);
 
       const upModel = upKey
         ? await select({
@@ -394,8 +390,52 @@ export const PreloadedTaskComp = ({
       } else if (upTask && upTask.state === taskState) {
         useFocusStore.getState().focusByKey(upKey!);
       }
-    })();
-  }, [dispatch, focusableItemKey, isFocused, item, select, taskId]);
+    },
+    [focusableItemKey, isFocused, select],
+  );
+
+  const commitToggle = useCallback(
+    async (taskState: "todo" | "done") => {
+      // A delayed completion skips a task toggled another way meanwhile.
+      const task = await select({ selector: taskById, args: { id: taskId } });
+      if (task?.state !== taskState) return;
+      await dispatch(toggleTaskState({ taskId }));
+      captureWebAnalytics({
+        name: taskState === "todo" ? "task_completed" : "task_reopened",
+        properties: {
+          age_hours: Math.max(
+            0,
+            Math.round(((Date.now() - task.createdAt) / 3_600_000) * 10) / 10,
+          ),
+        },
+      });
+    },
+    [dispatch, select, taskId],
+  );
+
+  const toggleTask = useCallback(() => {
+    if (!isTask(item)) return;
+    void commitToggle(item.state);
+    void moveFocusPastTick(item.state);
+  }, [commitToggle, item, moveFocusPastTick]);
+
+  const handleTick = useCallback(() => {
+    if (!isTask(item)) return;
+    if (cancelPendingCompletion(taskId)) return;
+    if (item.state !== "todo" || !canEdit) return toggleTask();
+
+    taskDoneFeedback([taskId]);
+    void moveFocusPastTick("todo");
+    completeAfterAnimation(taskId, () => void commitToggle("todo"));
+  }, [
+    canEdit,
+    commitToggle,
+    item,
+    moveFocusPastTick,
+    taskDoneFeedback,
+    taskId,
+    toggleTask,
+  ]);
 
   const handleDelete = useCallback(() => {
     const [upKey, downKey] = getDOMSiblings(focusableItemKey);
@@ -873,6 +913,15 @@ export const PreloadedTaskComp = ({
     void noteConversion.toTask(taskId);
   }, [item, flushEditedTitle, noteConversion, taskId]);
 
+  const handleToggleSensitive = useCallback(() => {
+    void dispatch(
+      setListItemsSensitive({
+        listItems: [{ id: listItem.id, modelType: listItem.type }],
+        sensitive: !item.sensitive,
+      }),
+    );
+  }, [dispatch, item.sensitive, listItem.id, listItem.type]);
+
   const handleConvertToTemplateCancel = useCallback(() => {
     setIsRepeatModalOpen(false);
     ref.current?.focus({ preventScroll: true });
@@ -964,6 +1013,12 @@ export const PreloadedTaskComp = ({
         !e.metaKey &&
         !e.altKey &&
         e.code === "KeyT";
+      const isToggleSensitive =
+        e.shiftKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        e.code === "KeyH";
 
       if (hasMultiSelection()) {
         const nature =
@@ -1008,6 +1063,8 @@ export const PreloadedTaskComp = ({
           return runShortcutAction(() => void selection.unschedule());
         } else if (isStashTask) {
           return runShortcutAction(() => void selection.stash());
+        } else if (isToggleSensitive) {
+          return runShortcutAction(() => void selection.toggleSensitive());
         } else if (isMoveLeft || isMoveRight) {
           return runShortcutAction(
             () => void selection.moveColumn(isMoveLeft ? "left" : "right"),
@@ -1121,6 +1178,8 @@ export const PreloadedTaskComp = ({
         return runShortcutAction(handleConvertToTemplate, {
           skipActionsCloseAutoFocus: true,
         });
+      } else if (isToggleSensitive) {
+        return runShortcutAction(handleToggleSensitive);
       } else if (e.code === "KeyC" && noModifiers) {
         return runShortcutAction(handleAddChecklistItem, {
           skipActionsCloseAutoFocus: true,
@@ -1191,6 +1250,7 @@ export const PreloadedTaskComp = ({
       handleScheduleToday,
       handleStashTask,
       handleTick,
+      handleToggleSensitive,
       isActionsOpen,
       isDatePickerOpen,
       isFocused,
@@ -1333,6 +1393,7 @@ export const PreloadedTaskComp = ({
       onChangeDate: handleOpenSelectionDatePickerAfterActionsClose,
       onScheduleToday: () => void selection.schedule(date),
       onResetSchedule: () => void selection.unschedule(),
+      onToggleSensitive: () => void selection.toggleSensitive(),
       onMoveUp: () => void selection.moveStacked("up"),
       onMoveDown: () => void selection.moveStacked("down"),
       onMoveLeft: () => void selection.moveColumn("left"),
@@ -1424,10 +1485,11 @@ export const PreloadedTaskComp = ({
   }, []);
 
   const handleTitleFocus = useCallback(() => {
+    if (item.sensitive) revealSensitive(item.id);
     removePreparedTextInput();
     setTitleCaretOffset(undefined);
     useFocusStore.getState().editByKey(focusableItemKey);
-  }, [focusableItemKey]);
+  }, [focusableItemKey, item.id, item.sensitive]);
 
   const handleTitleBlur = useCallback(() => {
     useFocusStore.getState().resetEdit();
@@ -1606,10 +1668,12 @@ export const PreloadedTaskComp = ({
             )}
             style={tintStyle}
           >
-            <ItemCover
-              attachmentId={item.coverAttachmentId}
-              muted={isTask(item) && item.state === "done"}
-            />
+            <Sensitive id={item.id} sensitive={item.sensitive}>
+              <ItemCover
+                attachmentId={item.coverAttachmentId}
+                muted={isTask(item) && item.state === "done"}
+              />
+            </Sensitive>
             <div className="absolute right-1.5 top-1.5 z-10 h-5">
               {(isTaskTemplate(item) ||
                 isNote(item) ||
@@ -1664,6 +1728,8 @@ export const PreloadedTaskComp = ({
                   onConvertToTemplate={handleConvertToTemplate}
                   onConvertToNote={handleConvertToNote}
                   onConvertToTask={handleConvertToTask}
+                  isSensitive={!!item.sensitive}
+                  onToggleSensitive={handleToggleSensitive}
                   onAddChecklistItem={handleAddChecklistItem}
                   onMoveUp={handleMoveUp}
                   onMoveDown={handleMoveDown}
@@ -1741,7 +1807,8 @@ export const PreloadedTaskComp = ({
                 <div className="flex justify-end">
                   <CheckboxComp
                     checked={item.state === "done"}
-                    onChange={handleTick}
+                    taskId={item.id}
+                    onChange={toggleTask}
                   />
                 </div>
               )}
@@ -1769,24 +1836,28 @@ export const PreloadedTaskComp = ({
                   />
                 </div>
               ) : (
-                <div
+                <Sensitive
+                  id={item.id}
+                  sensitive={item.sensitive}
                   className={cn("min-h-5 cursor-default", {
                     "line-through": isTask(item) && item.state === "done",
                   })}
                 >
                   <RichTextView text={displayedTitle} />
-                </div>
+                </Sensitive>
               )}
             </div>
             {(isTask(item) || isTaskTemplate(item)) && (
-              <ChecklistItems
-                hasChecklistItems={hasCheclistItems}
-                parent={item}
-                visible={isFocused || isEditing}
-                focusableItemKey={focusableItemKey}
-                editTrigger="doubleClick"
-                onItemsRemoved={handleChecklistItemsRemoved}
-              />
+              <Sensitive id={item.id} sensitive={item.sensitive}>
+                <ChecklistItems
+                  hasChecklistItems={hasCheclistItems}
+                  parent={item}
+                  visible={isFocused || isEditing}
+                  focusableItemKey={focusableItemKey}
+                  editTrigger="doubleClick"
+                  onItemsRemoved={handleChecklistItemsRemoved}
+                />
+              </Sensitive>
             )}
           </div>
           <div

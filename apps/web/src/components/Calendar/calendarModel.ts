@@ -34,6 +34,8 @@ export type CalendarEvent = {
   focusKey: FocusKey;
   date: string;
   title: string;
+  // The Task or TaskTemplate whose reveal unblurs the title, when sensitive.
+  sensitiveId?: string;
   nature: TaskNature;
   // Projected events stay untinted, like their dashed preview.
   projectColor: string | null;

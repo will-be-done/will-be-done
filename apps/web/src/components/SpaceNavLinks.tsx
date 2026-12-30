@@ -10,6 +10,7 @@ import {
 } from "@/components/Mindmap/recentMindmaps.ts";
 import { mindmapTitle } from "@/components/Mindmap/useCreateMindmap.ts";
 import { openSearch } from "@/components/Search/searchStore.ts";
+import { DesktopHistoryButtons } from "@/components/Layout/DesktopHistoryButtons.tsx";
 
 const linkClass = (isActive: boolean) =>
   cn(
@@ -91,58 +92,56 @@ export const SpaceNavLinks = ({
   });
 
   return (
-    <div
-      className={cn(
-        "flex items-center gap-1 h-8 px-1.5 bg-panel-tinted ring-1 ring-ring rounded-lg desktop-macos:ml-20 desktop-macos:py-2 mt-2 [app-region:no-drag]",
-        className,
-      )}
-    >
-      <Link
-        to="/spaces/$spaceId/dates"
-        params={{ spaceId }}
-        className={linkClass(isProjectsActive)}
-      >
-        projects
-      </Link>
-      <Link
-        to="/spaces/$spaceId/timeline"
-        params={{ spaceId }}
-        className={linkClass(isTimelineActive)}
-      >
-        timeline
-      </Link>
-      <Link
-        to="/spaces/$spaceId/calendar"
-        params={{ spaceId }}
-        className={linkClass(isCalendarActive)}
-      >
-        calendar
-      </Link>
-      <HoverCard.Root openDelay={200} closeDelay={150}>
-        <HoverCard.Trigger asChild>
-          <Link
-            to="/spaces/$spaceId/mindmaps"
-            params={{ spaceId }}
-            className={linkClass(isMindmapsActive)}
-          >
-            maps
-          </Link>
-        </HoverCard.Trigger>
-        <HoverCard.Portal>
-          <RecentMindmapsCard spaceId={spaceId} />
-        </HoverCard.Portal>
-      </HoverCard.Root>
-      {withSearch && (
-        <button
-          type="button"
-          aria-label="Search"
-          title="Search (/)"
-          onClick={openSearch}
-          className={cn(linkClass(false), "cursor-pointer")}
+    <div className={cn("flex gap-1 desktop-macos:ml-20", className)}>
+      {window.desktopApi && <DesktopHistoryButtons />}
+      <div className="flex items-center gap-1 h-8 px-1.5 bg-panel-tinted ring-1 ring-ring rounded-lg desktop-macos:py-2 mt-2 [app-region:no-drag]">
+        <Link
+          to="/spaces/$spaceId/dates"
+          params={{ spaceId }}
+          className={linkClass(isProjectsActive)}
         >
-          <Search className="h-3.5 w-3.5" />
-        </button>
-      )}
+          projects
+        </Link>
+        <Link
+          to="/spaces/$spaceId/timeline"
+          params={{ spaceId }}
+          className={linkClass(isTimelineActive)}
+        >
+          timeline
+        </Link>
+        <Link
+          to="/spaces/$spaceId/calendar"
+          params={{ spaceId }}
+          className={linkClass(isCalendarActive)}
+        >
+          calendar
+        </Link>
+        <HoverCard.Root openDelay={200} closeDelay={150}>
+          <HoverCard.Trigger asChild>
+            <Link
+              to="/spaces/$spaceId/mindmaps"
+              params={{ spaceId }}
+              className={linkClass(isMindmapsActive)}
+            >
+              maps
+            </Link>
+          </HoverCard.Trigger>
+          <HoverCard.Portal>
+            <RecentMindmapsCard spaceId={spaceId} />
+          </HoverCard.Portal>
+        </HoverCard.Root>
+        {withSearch && (
+          <button
+            type="button"
+            aria-label="Search"
+            title="Search (/)"
+            onClick={openSearch}
+            className={cn(linkClass(false), "cursor-pointer")}
+          >
+            <Search className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
     </div>
   );
 };

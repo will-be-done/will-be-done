@@ -76,6 +76,7 @@ export function NoteBody({
 
   return (
     <ItemDetailsLayout
+      item={note}
       title={
         <EditableTitle
           key={note.id}

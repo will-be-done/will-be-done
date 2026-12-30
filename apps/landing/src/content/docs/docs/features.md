@@ -38,6 +38,13 @@ Click a folder or the arrow next to a project to collapse it; a collapsed row
 shows the task counts of everything inside. Deleting a folder or project keeps
 what was nested in it and moves it up a level.
 
+Mark a task, recurring template, note, or mindmap topic as sensitive from its
+action menu, its details, or with `Shift+H` in lists to keep it private while
+you share your screen.
+Its title, description, checklist, and files stay blurred everywhere until you
+click them, and blur again when you reload the app. Email addresses, such as
+your account email and the emails of space members, are blurred the same way.
+
 Spaces separate your projects and schedules. For example, work and personal
 tasks can live in different spaces.
 

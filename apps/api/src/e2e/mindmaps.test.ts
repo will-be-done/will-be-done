@@ -143,6 +143,17 @@ test("covers every mindmap operation", async () => {
     200,
   );
   expect(described.data.node.content).toBe("Launch **plan**");
+  expect(described.data.node.sensitive).toBe(false);
+  const hidden = expectResponseStatus(
+    await updateMindmapNode(
+      space.id,
+      marketing.id,
+      { sensitive: true },
+      options,
+    ),
+    200,
+  );
+  expect(hidden.data.node.sensitive).toBe(true);
 
   // The central topic is a node with the mindmap's ID; it can be renamed but
   // stays in the center.
@@ -184,6 +195,20 @@ test("covers every mindmap operation", async () => {
       { content: "Details" },
       options,
     ),
+    409,
+  );
+  // A task node shows its task's flag; the central topic names the map.
+  expectResponseStatus(
+    await updateMindmapNode(
+      space.id,
+      taskNode.id,
+      { sensitive: true },
+      options,
+    ),
+    409,
+  );
+  expectResponseStatus(
+    await updateMindmapNode(space.id, mindmap.id, { sensitive: true }, options),
     409,
   );
 

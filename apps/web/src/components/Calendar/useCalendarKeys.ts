@@ -1,3 +1,4 @@
+import { useTaskDoneFeedback } from "@/lib/taskDoneFeedback";
 import { useEffect } from "react";
 import { addDays, parse } from "date-fns";
 import { useAsyncDispatch } from "@will-be-done/hyperdb/react";
@@ -9,6 +10,7 @@ import {
   scheduleTask,
   setDailyEntryTime,
   setListItemsNature,
+  setListItemsSensitive,
   stashListItems,
   type TaskNature,
   toggleTaskState,
@@ -94,6 +96,7 @@ export function useCalendarKeys({
   onCreate: DayActions["onCreate"];
 }) {
   const dispatch = useAsyncDispatch();
+  const taskDoneFeedback = useTaskDoneFeedback();
   const deleteWithUndo = useUndoToast();
 
   // On the window, so the keys still work after a dialog drops DOM focus.
@@ -200,6 +203,16 @@ export function useCalendarKeys({
           });
         } else if (e.code === "KeyO") {
           run(() => onCreate(event.date, adjacentTime(event, "before")));
+        } else if (e.code === "KeyH") {
+          run(
+            () =>
+              void dispatch(
+                setListItemsSensitive({
+                  listItems,
+                  sensitive: !event.sensitiveId,
+                }),
+              ),
+          );
         }
         return;
       }
@@ -244,9 +257,10 @@ export function useCalendarKeys({
       if (event.isProjected) return;
 
       if (e.code === "Space") {
-        return run(
-          () => void dispatch(toggleTaskState({ taskId: event.taskId })),
-        );
+        return run(() => {
+          if (!event.isDone) taskDoneFeedback([event.taskId]);
+          void dispatch(toggleTaskState({ taskId: event.taskId }));
+        });
       }
       if (removeKeys.has(e.code)) {
         return run(() => {
@@ -273,6 +287,7 @@ export function useCalendarKeys({
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, [
+    taskDoneFeedback,
     view,
     days,
     eventsByDate,
