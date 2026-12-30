@@ -42,7 +42,8 @@ Mark a task, recurring template, note, or mindmap topic as sensitive from its
 action menu, its details, or with `Shift+H` in lists to keep it private while
 you share your screen.
 Its title, description, checklist, and files stay blurred everywhere until you
-click them, and blur again when you reload the app. Email addresses, such as
+click them, and blur again when you switch to another window or app, open a
+page that doesn't show them, or reload the app. Email addresses, such as
 your account email and the emails of space members, are blurred the same way.
 
 Spaces separate your projects and schedules. For example, work and personal
