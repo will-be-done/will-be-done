@@ -69,6 +69,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         webView.scrollView.backgroundColor = view.backgroundColor
         webView.allowsBackForwardNavigationGestures = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
+        // The page fills the screen and scrolls inside its own areas; the document must not rubber-band.
         webView.scrollView.bounces = false
         // The web view already ends at the keyboard, yet WebKit still scrolls past the page's
         // end to reveal a focused field, which lifts the whole page; keep the offset in range.
