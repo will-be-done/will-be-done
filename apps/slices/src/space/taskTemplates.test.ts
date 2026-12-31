@@ -20,6 +20,7 @@ import {
   taskTemplateById,
 } from "./taskTemplates";
 import { createTaskFromTemplate } from "./tasks";
+import { checklistItemChildren, createItem } from "./checklistItems";
 import { currentUserTrait, dbIdTrait } from "@/traits";
 import {
   checklistItemsTable,
@@ -37,6 +38,7 @@ import {
   attachmentsTable,
   itemAttachmentsTable,
   commentsTable,
+  taskTemplateType,
 } from "./tables";
 
 const action = createAction();
@@ -244,6 +246,55 @@ describe("taskTemplates timezone consistency", () => {
     expect(tasksA.map((t) => t.templateDate)).toEqual(
       tasksB.map((t) => t.templateDate),
     );
+  });
+
+  it("generates the same checklist item IDs on two devices", () => {
+    const checklistIds = () => {
+      const db = createDB(0);
+      insertTemplate(db, {
+        type: "template",
+        id: "with-checklist",
+        title: "Tidy up",
+        projectSectionId: "section",
+        orderToken: "a0",
+        createdAt: Date.UTC(2026, 0, 1),
+        lastGeneratedAt: Date.UTC(2026, 0, 1),
+        repeatRule: "FREQ=DAILY",
+        repeatRuleDtStart: Date.UTC(2026, 0, 1),
+      });
+      syncDispatch(
+        db,
+        createItem({
+          item: {
+            id: "template-step",
+            parentType: taskTemplateType,
+            parentId: "with-checklist",
+            content: "Wash the dishes",
+          },
+        }),
+      );
+      const toDate = new Date(Date.UTC(2026, 0, 2, 12));
+      const [task] = getNewTasks(db, "with-checklist", toDate);
+      syncDispatch(
+        db,
+        generateTasksFromTemplates({ toDate: toDate.getTime() }),
+      );
+      return runSelector<string[]>(
+        db,
+        function* () {
+          const items = yield* checklistItemChildren({
+            parentId: task!.id,
+            parentType: "task",
+          });
+          return items.map((item) => item.id);
+        },
+        [],
+      );
+    };
+
+    const first = checklistIds();
+    expect(first.length).toBeGreaterThan(0);
+    expect(checklistIds()).toEqual(first);
   });
 
   it("generates deterministic IDs despite 10-second clock drift with MINUTELY rule", () => {

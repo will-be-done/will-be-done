@@ -8,6 +8,7 @@ import {
   type SelectorGenerator,
 } from "@will-be-done/hyperdb";
 import { action, selector } from "../builders";
+import { genUUIDV5Many } from "../traits";
 import { createdByField } from "../traits";
 import { generateJitteredKeyBetween } from "fractional-indexing-jittered";
 import { uuidv7 } from "uuidv7";
@@ -356,9 +357,15 @@ export const copyItems = action({
       parentType: fromParentType,
     });
     const now = Date.now();
-    const copiedItems = sourceItems.map((item) => ({
+    // Ids derived from the target, so devices generating the same repeat
+    // produce one set of items instead of one set each.
+    const ids = yield* genUUIDV5Many(
+      checklistItemType,
+      sourceItems.map((item) => `${toParentId}:${item.id}`),
+    );
+    const copiedItems = sourceItems.map((item, index) => ({
       ...item,
-      id: uuidv7(),
+      id: ids[index]!,
       parentId: toParentId,
       parentType: toParentType,
       state: "todo" as const,
@@ -366,8 +373,16 @@ export const copyItems = action({
       checkedAt: null,
     }));
 
-    if (copiedItems.length) {
-      yield* insert(checklistItemsTable, copiedItems);
+    const existing = ids.length
+      ? yield* selectFrom(checklistItemsTable, "byId").where((q) =>
+          ids.map((id) => q.eq("id", id)),
+        )
+      : [];
+    const existingIds = new Set(existing.map((item) => item.id));
+    const newItems = copiedItems.filter((item) => !existingIds.has(item.id));
+
+    if (newItems.length) {
+      yield* insert(checklistItemsTable, newItems);
     }
 
     return copiedItems;
