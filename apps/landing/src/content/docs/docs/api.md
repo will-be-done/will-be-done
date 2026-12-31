@@ -108,9 +108,12 @@ that range are kept, along with edits made to them at the same time.
 ## Connect an AI assistant (MCP)
 
 The server also speaks the Model Context Protocol at `/api/mcp`, so assistants
-such as Claude can read your projects, schedule, and Stash, create, complete,
-schedule, move, or delete tasks, read and write comments, and organize
-projects and folders for you.
+such as Claude can read your projects, schedule, calendar events, and Stash,
+create, complete, schedule, reorder, move, or delete tasks and notes, set up
+recurring tasks, edit checklists, read and build mindmaps, read and write
+comments, and organize projects, sections, and folders for you. Assistants
+that support prompts also offer ready-made requests such as "Plan my day" or
+"Weekly review".
 Ask for several changes at once, such as "plan my week", and the assistant
 applies them in one step. If one change is invalid, none of them are applied.
 
@@ -124,8 +127,9 @@ To connect one:
 What the assistant creates shows its name, such as "You · via Claude Desktop",
 in the item's details, also for other members of a shared space. An
 assistant works with your access: in a space where you can only view, it can
-only read. Deleting a project through an assistant moves its tasks and notes
-to the trash. Disconnect an assistant with its delete button; it loses access
+only read. Deleting a project or section through an assistant moves its tasks
+and notes to the trash, and the assistant can restore what it deleted.
+Disconnect an assistant with its delete button; it loses access
 at once, and what it created keeps its name. Ordinary API tokens don't work
 with MCP.
 

@@ -17,9 +17,11 @@ tool surface is designed around removing chains, not around mirroring the v1
 HTTP API.
 
 1. **Reads return views, not rows.** Each read tool answers a whole question:
-   `list_projects` is the folder/project/section tree with counts, `get_project`
-   is a project with every section and its todo items, `get_agenda` is
-   overdue + each day of a range + the stash. A view includes the IDs a write
+   `list_projects` is the folder/project/section tree with counts, then the
+   recurring templates and mindmaps, `get_project` is a project with every
+   section and its todo items, `get_agenda` is overdue + each day of a range
+   (calendar events and tasks) + the stash, `get_mindmap` is a map as an
+   outline. A view includes the IDs a write
    tool needs and the names (project / section) the model would otherwise look
    up.
 2. **Writes take arrays.** Every write tool accepts 1–100 entries, so ten
@@ -52,27 +54,46 @@ Tools return an indented outline, not JSON, at roughly a third of the tokens:
 
 ```
 ## Week (0199…) · 2 items
-- [ ] Write spec (0199…) · 2026-12-03 09:30 · red · checklist 1/3
-- note: Vendors (0199…)
+- [ ] Write spec (0199…) · 2026-12-03 09:30 · red · checklist 1/3 · 2 comments · created 2026-11-28
+- note: Vendors (0199…) · description · created 2026-11-30
 ```
 
 - Every line carries the item's ID in parentheses; that is the contract write
   tools rely on.
-- Leave out what the model rarely needs: order tokens, timestamps, `unknown`
-  nature, done tasks (unless asked).
+- Leave out what the model rarely needs: order tokens, times of day,
+  `unknown` nature, done tasks (unless asked). Task and note lines do carry
+  their `created` UTC date, which reviews of stale items need.
+- Titles are stored as Markdown but shown as plain text; an escaped URL costs
+  tokens and reads wrong. Descriptions and comments stay Markdown, and tool
+  schemas say that what the model writes is Markdown.
+- Lines say when `get_items` has more: `description` and `N comments`, beside
+  the checklist count. `get_items` itself leaves them out.
 - Creators show only when they differ from the caller: `by <email>` for another
   member, `via <agent>` for another assistant. What the calling assistant made
   itself carries no marker, so a one-person space pays nothing for them.
   Comments are the exception: there the calling assistant's own show
   `via you`, because in a thread it matters whether the user or the assistant
   answered.
-- `sensitive` on a task line only means the apps blur it on screen. MCP still
+- `sensitive` on a line only means the apps blur it on screen. MCP still
   returns its full text: the assistant acts for the user, who can read it.
 - Comments appear only in `get_items`, under their item, with replies
-  indented. Views don't count them; reading every comment of a project view
-  would cost more than it saves.
-- Write tools answer with the current lines of the tasks they touched, so the
-  model sees the result without another read.
+  indented. Views show only their count, read for the items on screen.
+  `search` also finds comments: a line with the start of the text and the
+  item it is on, whose ID the item tools take.
+- Mindmap outlines show task and note nodes as their item's line, item ID
+  first, then `node <id>`: item tools take the first, mindmap tools the
+  second. A topic's ID is its node ID, and a map's ID is its central topic's,
+  so `delete_mindmap_nodes` with a map ID deletes the map.
+- Calendar events are fixed instants, but agenda dates are the user's local
+  dates, and the server doesn't know the user's zone. `get_agenda` takes
+  `timeZone` and says which zone its event times are in; without it they are
+  UTC. All-day events keep their date. Events carry no IDs: nothing writes
+  them.
+- Write tools answer with the current lines of the items they touched, so the
+  model sees the result without another read. `convert_items` writes a new
+  row, so it answers `old-id → new line`; the old ID is gone.
+- `reorder_items` answers with the whole list it changed (the section, the
+  day, or the stash), since the position is the point.
 - Caps are explicit. A view that hits its cap says `…N more` and how to get
   them; never truncate silently.
 
@@ -96,13 +117,26 @@ refuse viewers), record the member profile, and run due recurring-task
 generation for members who can write, so "what's today" includes recurring
 tasks. It does not use `getSpaceDatabase`, which skips the write check.
 
-## Deleting projects
+## Deleting projects and sections
 
-`delete_projects` trashes a project's tasks and notes before deleting it, so
-the user can restore them (into the inbox, since the section is gone). The app
+`delete_projects` and `delete_sections` trash the tasks and notes inside
+before deleting, so they can be restored (into the inbox, since the section
+is gone).
+`restore_trash` takes the IDs the items had, so an assistant can undo its own
+deletes, and `list_trash` pages the trash newest first. The app
 and v1 delete them for good behind an in-session Undo, which an assistant does
-not have. Templates cannot be trashed, so a project that still has one is
-refused. Deleting a folder or project lifts its children into its place.
+not have. Templates cannot be trashed: `delete_items` deletes them for good
+(the tasks they generated stay) and says so, and a project or section that
+still has one is refused, so a whole-project delete never drops one
+silently. Deleting a folder or project lifts its children into its place.
+
+## Prompts
+
+[`prompts.ts`](../apps/api/src/mcp/prompts.ts) offers starting points the
+user picks in the client (plan the day or week, weekly review, inbox triage,
+break down a task, brainstorm a mindmap). Each names the tools to use, asks
+the user before writing, and keeps each step to one call per tool. They are
+text only: they read nothing, so they cost no call until used.
 
 ## Transport and auth
 

@@ -14,10 +14,13 @@ import {
   stashEntryType,
   tasksTable,
   taskType,
+  trashedTasksTable,
+  trashedTaskType,
   type StashEntry,
+  type TrashedTaskRow,
   type Task,
 } from "@will-be-done/slices/space";
-import { stashTodoPage } from "./views";
+import { stashTodoPage, trashPage } from "./views";
 
 const entry = (taskId: string, orderToken: string): StashEntry => ({
   type: stashEntryType,
@@ -67,4 +70,41 @@ test("stash paging keeps entries that share a token across a page edge", () => {
   });
   expect(page.tasks.map((t) => t.id).sort()).toEqual(["t1", "t2"]);
   expect(page.hasMore).toBe(false);
+});
+
+test("trash pages continue past rows trashed at the same moment", () => {
+  const db = new SubscribableDB(new DB(new BptreeInmemDriver()));
+  execSync(db.loadTables([trashedTasksTable]));
+  const trashed = (id: string, trashedAt: number): TrashedTaskRow => ({
+    type: trashedTaskType,
+    id,
+    trashedAt,
+    snapshot: JSON.stringify({
+      task: task(id, "todo"),
+      checklistItems: [],
+      dailyEntry: null,
+      stashEntry: null,
+    }),
+  });
+  const seed = createAction({})({
+    name: "seed",
+    args: {},
+    handler: function* () {
+      yield* insert(trashedTasksTable, [
+        trashed("a", 1),
+        trashed("b", 2),
+        trashed("c", 2),
+        trashed("d", 3),
+      ]);
+    },
+  });
+  syncDispatch(db, seed({}));
+
+  const read = (cursor: { trashedAt: number; id: string } | null) =>
+    selectSync(db, { selector: trashPage, args: { limit: 2, cursor } });
+  const first = read(null);
+  expect(first.map((row) => row.id)).toEqual(["d", "c", "b"]);
+  const { trashedAt, id } = first[1]!;
+  const second = read({ trashedAt, id });
+  expect(second.map((row) => row.id)).toEqual(["b", "a"]);
 });

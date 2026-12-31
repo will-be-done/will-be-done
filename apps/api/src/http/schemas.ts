@@ -8,7 +8,7 @@ import {
   taskTimePattern,
 } from "@will-be-done/slices/space";
 
-const RepeatRuleSchema = z
+export const RepeatRuleSchema = z
   .string()
   .trim()
   .min(1)

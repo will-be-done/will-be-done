@@ -200,12 +200,13 @@ restoring it from the trash puts it back.
 
 Press `/`, or select Search in the sidebar or the search icon next to the page
 links, to search a space.
-Search finds tasks and notes by their titles and descriptions, and mindmap
-topics by title. It includes done tasks and works offline. Each word you type
+Search finds tasks, notes, recurring templates, and mindmap topics by their
+titles and descriptions, and comments by their text. It includes done tasks and works offline. Each word you type
 matches the start of a word, so `gro list` finds "Grocery list". Chinese,
 Japanese, Korean, and Thai text matches anywhere inside a word, and hiragana
-and katakana match each other. Select a task or
-note to open its page, or a topic to jump to it on its mindmap.
+and katakana match each other. Select a task,
+note, or template to open its page, a topic to jump to it on its mindmap, or a
+comment to open what it was left on.
 
 ## Stash
 
