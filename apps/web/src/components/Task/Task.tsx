@@ -79,6 +79,7 @@ import {
   dailyEntryType,
   projectOfProjectSectionOrDefault,
   removeFromDailyList,
+  removeFromStash,
   setListItemsSensitive,
   STASH_ID,
   stashEntryType,
@@ -812,6 +813,20 @@ export const PreloadedTaskComp = ({
       });
     })();
   }, [item, dispatch, lastScheduleTime, taskId]);
+
+  const handleUnstashTask = useCallback(() => {
+    const [upKey, downKey] = getDOMSiblings(focusableItemKey);
+
+    void dispatch(removeFromStash({ taskId }));
+
+    if (downKey) {
+      useFocusStore.getState().focusByKey(downKey);
+    } else if (upKey) {
+      useFocusStore.getState().focusByKey(upKey);
+    } else {
+      useFocusStore.getState().resetFocus();
+    }
+  }, [dispatch, focusableItemKey, taskId]);
 
   const handleStashTask = useCallback(() => {
     if (
@@ -1705,6 +1720,9 @@ export const PreloadedTaskComp = ({
                     item.state === "todo" &&
                     listItem.type !== stashEntryType
                   }
+                  canUnstashTask={
+                    isTask(item) && listItem.type === stashEntryType
+                  }
                   canConvertToTemplate={isTask(item) && !item.templateId}
                   canConvertToNote={isTask(item)}
                   canConvertToTask={isNote(item)}
@@ -1714,6 +1732,7 @@ export const PreloadedTaskComp = ({
                   onOpenPage={() => openItemPage(item)}
                   onMoveToProject={handleOpenMoveModal}
                   onStashTask={handleStashTask}
+                  onUnstashTask={handleUnstashTask}
                   onChangeDate={handleOpenDatePickerAfterActionsClose}
                   onScheduleToday={handleScheduleToday}
                   onResetSchedule={handleResetSchedule}

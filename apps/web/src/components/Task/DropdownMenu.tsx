@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowUp,
   Archive,
+  ArchiveRestore,
   Calendar,
   CalendarCheck,
   CalendarX,
@@ -95,6 +96,7 @@ export const TaskDropdownMenu = memo(function TaskDropdownMenu({
   canScheduleTask,
   canResetSchedule,
   canStashTask,
+  canUnstashTask,
   canConvertToTemplate,
   canConvertToNote,
   canConvertToTask,
@@ -107,6 +109,7 @@ export const TaskDropdownMenu = memo(function TaskDropdownMenu({
   onOpenPage,
   onMoveToProject,
   onStashTask,
+  onUnstashTask,
   onChangeDate,
   onScheduleToday,
   onResetSchedule,
@@ -133,6 +136,7 @@ export const TaskDropdownMenu = memo(function TaskDropdownMenu({
   canScheduleTask: boolean;
   canResetSchedule: boolean;
   canStashTask: boolean;
+  canUnstashTask: boolean;
   canConvertToTemplate: boolean;
   canConvertToNote: boolean;
   canConvertToTask: boolean;
@@ -146,6 +150,7 @@ export const TaskDropdownMenu = memo(function TaskDropdownMenu({
   onOpenPage: () => void;
   onMoveToProject: () => void;
   onStashTask: () => void;
+  onUnstashTask: () => void;
   onChangeDate: () => void;
   onScheduleToday: () => void;
   onResetSchedule: () => void;
@@ -258,17 +263,24 @@ export const TaskDropdownMenu = memo(function TaskDropdownMenu({
               Move to project
               <DropdownMenuShortcut>m</DropdownMenuShortcut>
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => {
-                shouldSkipNextCloseAutoFocusRef.current = true;
-                onStashTask();
-              }}
-              disabled={!canStashTask}
-            >
-              <Archive />
-              {isBulk ? "Stash tasks" : "Stash task"}
-              <DropdownMenuShortcut>S</DropdownMenuShortcut>
-            </DropdownMenuItem>
+            {canUnstashTask && !isBulk ? (
+              <DropdownMenuItem onSelect={onUnstashTask}>
+                <ArchiveRestore />
+                Remove from stash
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem
+                onSelect={() => {
+                  shouldSkipNextCloseAutoFocusRef.current = true;
+                  onStashTask();
+                }}
+                disabled={!canStashTask}
+              >
+                <Archive />
+                {isBulk ? "Stash tasks" : "Stash task"}
+                <DropdownMenuShortcut>S</DropdownMenuShortcut>
+              </DropdownMenuItem>
+            )}
             {isTemplate && !isBulk ? (
               <DropdownMenuItem onSelect={onChangeDate}>
                 <Clock />
