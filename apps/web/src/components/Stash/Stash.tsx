@@ -26,6 +26,7 @@ import {
   isActiveDropTarget,
 } from "@/lib/dnd/models";
 import { cn } from "@/lib/utils.ts";
+import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { isInputElement } from "@/utils/isInputElement.ts";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -120,6 +121,64 @@ const StashColumnView = ({
   );
 };
 
+const useAddStashTask = () => {
+  const dispatch = useAsyncDispatch();
+  const select = useSelectAsync();
+
+  return useCallback(() => {
+    prepareTextInputFocus();
+
+    void (async () => {
+      const inboxId = await select({ selector: inboxProjectId, args: {} });
+      const task = await dispatch(
+        createTaskInStash({
+          projectId: inboxId,
+          position: "prepend",
+          sectionPosition: "prepend",
+        }),
+      );
+      captureWebAnalytics({
+        name: "task_created",
+        properties: { creation_method: "add_button", location: "stash" },
+      });
+
+      const entry = await select({
+        selector: stashEntryByTaskId,
+        args: { taskId: task.id },
+      });
+      if (!entry) return;
+
+      const focusKey = buildFocusKey(entry.id, stashEntryType);
+      useFocusStore.getState().editByKey(focusKey);
+    })();
+  }, [dispatch, select]);
+};
+
+// Phones have no room for the side panel, so Today shows the stash as a
+// plain section under the day's tasks.
+export const StashSection = () => {
+  const { data: itemsForDisplay = [] } = useAsyncSelector({
+    selector: stashEntryChildrenForDisplay,
+    args: {},
+  });
+  const handleAddTask = useAddStashTask();
+
+  return (
+    <section
+      data-testid="stash-section"
+      className="mt-4 rounded-xl bg-surface/95 px-2 pt-3 ring-1 ring-inset ring-ring"
+    >
+      <h2 className="mb-2 text-center text-xl font-bold uppercase text-content select-none">
+        Stash
+      </h2>
+      <StashColumnView
+        onTaskAdd={handleAddTask}
+        itemsForDisplay={itemsForDisplay}
+      />
+    </section>
+  );
+};
+
 // belowViewTabs starts the open panel under the floating view tabs, level
 // with the sidebar, on pages that reach the window's top.
 export const Stash = ({
@@ -129,14 +188,13 @@ export const Stash = ({
 }) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const dispatch = useAsyncDispatch();
-  const select = useSelectAsync();
   const { data: itemsForDisplay = [] } = useAsyncSelector({
     selector: stashEntryChildrenForDisplay,
     args: {},
   });
   const stashTaskCount = itemsForDisplay.length;
   const { isOpen, toggle } = useStashOpen();
+  const isMobile = useIsMobile();
   const width = useStashSize((s) => s.width);
   const setWidth = useStashSize((s) => s.setWidth);
   const [isTaskOverButton, setIsTaskOverButton] = useState(false);
@@ -209,33 +267,7 @@ export const Stash = ({
     );
   }, []);
 
-  const handleAddTask = useCallback(() => {
-    prepareTextInputFocus();
-
-    void (async () => {
-      const inboxId = await select({ selector: inboxProjectId, args: {} });
-      const task = await dispatch(
-        createTaskInStash({
-          projectId: inboxId,
-          position: "prepend",
-          sectionPosition: "prepend",
-        }),
-      );
-      captureWebAnalytics({
-        name: "task_created",
-        properties: { creation_method: "add_button", location: "stash" },
-      });
-
-      const entry = await select({
-        selector: stashEntryByTaskId,
-        args: { taskId: task.id },
-      });
-      if (!entry) return;
-
-      const focusKey = buildFocusKey(entry.id, stashEntryType);
-      useFocusStore.getState().editByKey(focusKey);
-    })();
-  }, [dispatch, select]);
+  const handleAddTask = useAddStashTask();
 
   const handleResize = useCallback(
     (clientX: number) => {
@@ -321,10 +353,12 @@ export const Stash = ({
         >
           <div className="h-full overflow-hidden rounded-r-xl bg-surface/95 ring-1 ring-inset ring-ring backdrop-blur-sm safari:bg-surface safari:backdrop-blur-none">
             <ScrollArea rootClassName="h-full">
-              <StashColumnView
-                onTaskAdd={handleAddTask}
-                itemsForDisplay={itemsForDisplay}
-              />
+              {!isMobile && (
+                <StashColumnView
+                  onTaskAdd={handleAddTask}
+                  itemsForDisplay={itemsForDisplay}
+                />
+              )}
             </ScrollArea>
           </div>
         </div>
